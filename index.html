@@ -9849,5 +9849,59 @@ html body .blockbar{margin:0 8px 8px}
 })();
 </script>
 <!-- ===== END ABSOL SLATE · CHARMS ===== -->
+  <!-- ===== ABSOL SLATE · CHARMS AS A DIALOG + KEEP CARD CURVES ===== -->
+<style>
+/* the toggle keeps its exact size while editing, so the Slate no longer shrinks */
+#switch{display:flex!important}
+#charmOpen{display:none}
+#list.sled #switch>button:not(#charmOpen){display:none}
+#list.sled #charmOpen{display:block}
+
+/* the Slate card keeps its curves in edit mode; the dashed edit outline follows them */
+html body #list .card,html body #cardSlate{border-radius:var(--k5,30px)!important}
+html body #cardSlate{border:0!important;overflow:hidden}
+html body #cardSlate .slBoard,html body #cardSlate .slBoard.edit{border:0!important;outline:0!important;border-radius:inherit!important}
+#cardSlate::after{content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;border:1.5px dashed var(--accent);opacity:0;pointer-events:none;transition:opacity .2s}
+#cardSlate:has(.slBoard.edit)::after{opacity:1}
+
+/* the charms list dialog */
+#charmDlg #charmTray{margin:0;padding:0;background:none;border-radius:0}
+#charmDlg .cht{padding-bottom:10px}
+#charmDlg .chr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:visible;touch-action:auto}
+#charmDlg .cho{width:100%;height:auto;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#charmDlg .cho .chs{width:52px;height:52px}
+#charmDlg .cho::after{content:attr(title);font-size:11.5px;font-weight:700;color:var(--accent2);text-align:center;line-height:1.2}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__absolCharmDlg) return; window.__absolCharmDlg = true;
+  const tray = document.getElementById('charmTray'), sw = document.getElementById('switch');
+  if (!tray || !sw){ console.warn('[charms dialog] needs the Charms block'); return; }
+
+  /* icon */
+  ICONS.charm = '<path d="M12 3q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9z"/>';
+  const sp = document.querySelector('body > svg[aria-hidden]');
+  if (sp) sp.insertAdjacentHTML('beforeend', '<symbol id="i-charm" viewBox="0 0 24 24">' + ICONS.charm + '</symbol>');
+
+  /* one "Charms" pill, same size as the toggle buttons, shown only while editing */
+  const open = el('button', { id: 'charmOpen', type: 'button', className: 'on', textContent: '{{charm}} Charms' });
+  sw.append(open);
+
+  /* the list lives in a dialog (the old tray moves into it) */
+  const dlg = el('dialog', { id: 'charmDlg' },
+    el('h2', { textContent: 'Charms' }),
+    el('p', { className: 'hint', textContent: 'Tap a charm to add it to your Slate.' }),
+    tray,
+    el('div', { className: 'row', style: 'margin-top:10px' }, el('button', { className: 'ghost', textContent: 'Close', onclick: () => dlg.close() })));
+  document.body.appendChild(dlg);
+  tray.hidden = false;
+
+  /* picking a charm closes the dialog so you see it land on the Slate */
+  tray.querySelector('.chr').addEventListener('click', e => { if (e.target.closest('.cho')) dlg.close(); });
+  open.onclick = () => dlg.showModal();
+})();
+</script>
+<!-- ===== END ABSOL SLATE · CHARMS AS A DIALOG ===== -->
 </body>
 </html>
