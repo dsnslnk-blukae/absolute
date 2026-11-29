@@ -9525,5 +9525,29 @@ html #app,:root[data-theme] #app{background:var(--bg)!important}
 })();
 </script>
 <!-- ===== END ABSOL SLATE: tiny edit icon ===== -->
+  <!-- ===== ABSOL SLATE: centre the edit icon ===== -->
+<style>
+#slEdit{
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  width:34px;height:34px;
+  padding:0!important;
+  gap:0;
+  font-size:0!important;
+  line-height:0!important;
+  color:var(--accent2);
+}
+#slEdit::before{
+  flex:none;
+  width:17px;height:17px;
+  margin:0;
+}
+#slEdit.on{color:var(--accent-text)}
+#slEdit::after{inset:-7px}
+#cardSlate .slBar{align-items:center}
+#cardSlate .slBar b{line-height:34px}
+</style>
+<!-- ===== END ABSOL SLATE: centre the edit icon ===== -->
 </body>
 </html>
