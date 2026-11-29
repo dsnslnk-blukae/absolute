@@ -9498,5 +9498,32 @@ html #app,:root[data-theme] #app{background:var(--bg)!important}
 })();
 </script>
 <!-- ===== END ABSOL SLATE FIX ===== -->
+  <!-- ===== ABSOL SLATE: tiny edit icon ===== -->
+<style>
+#slEdit{
+  position:relative;width:32px;height:32px;padding:0!important;
+  border-radius:10px;font-size:0!important;line-height:0;
+  display:grid;place-items:center;
+  background:var(--surface2);color:var(--accent2);
+}
+#slEdit::before{
+  content:"";width:16px;height:16px;background:currentColor;
+  -webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;
+  --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E");
+}
+#slEdit.on{background:var(--accent);color:var(--accent-text)}
+#slEdit.on::before{
+  --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+}
+/* bigger invisible tap area */
+#slEdit::after{content:"";position:absolute;inset:-8px}
+</style>
+<script>
+(function(){
+  const b = document.getElementById('slEdit');
+  if (b) b.setAttribute('aria-label', 'Edit Slate');
+})();
+</script>
+<!-- ===== END ABSOL SLATE: tiny edit icon ===== -->
 </body>
 </html>
