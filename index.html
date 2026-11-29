@@ -9365,5 +9365,118 @@ html #app,:root[data-theme] #app{background:var(--bg)!important}
 })();
 </script>
 <!-- ===== END ABSOL: calmer loading screen ===== -->
+  <!-- ===== ABSOL SLATE · STEP 1: tab + empty board ===== -->
+<style>
+.switch .ind{display:none!important}
+.switch button{transition:background .2s,color .2s}
+.switch button.on{background:var(--accent)!important;color:var(--accent-text)!important}
+.viewport.v3{touch-action:pan-y}
+#cardSlate{background:var(--surface)}
+.slBar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 0;flex:none}
+.slBar b{font-size:15px}
+#slEdit{padding:8px 16px}
+#slEdit.on{background:var(--accent);color:var(--accent-text)}
+.slWrap{flex:1;min-height:0;display:grid;place-items:center;padding:10px 12px 14px}
+.slBoard{position:relative;overflow:hidden;border-radius:var(--r,12px);background:var(--surface2);border:1px solid var(--border);touch-action:pan-y}
+.slBoard.edit{touch-action:none;border:1.5px dashed var(--accent)}
+.slEmpty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted);font-size:14px;pointer-events:none}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__absolSlate) return; window.__absolSlate = true;
+  const U = id => document.getElementById(id);
+
+  /* icon */
+  ICONS.slate = '<rect x="5" y="3.5" width="14" height="17" rx="3.5"/><path d="M9 9h6M9 13h4"/>';
+  const sp = document.querySelector('body > svg[aria-hidden]');
+  if (sp) sp.insertAdjacentHTML('beforeend', '<symbol id="i-slate" viewBox="0 0 24 24">' + ICONS.slate + '</symbol>');
+
+  /* Slate card: title, Edit button, fixed 9:16 board */
+  const edit = el('button', { className: 'chip', id: 'slEdit', textContent: 'Edit' });
+  const empty = el('div', { className: 'slEmpty', textContent: 'Your Slate is empty' });
+  const board = el('div', { className: 'slBoard', id: 'slBoard' }, empty);
+  const wrap = el('div', { className: 'slWrap' }, board);
+  const card = el('div', { className: 'card', id: 'cardSlate' },
+    el('div', { className: 'slBar' }, el('b', { textContent: 'My Slate' }), edit), wrap);
+
+  /* new three-card swipe area; the old two-card one is hidden */
+  const oldVp = U('viewport'), cardChats = U('cardChats'), cardCalls = U('cardCalls');
+  const vp = el('div', { className: 'viewport v3' }), track = el('div', { className: 'track' });
+  track.append(card, cardChats, cardCalls); vp.append(track);
+  oldVp.after(vp); oldVp.style.display = 'none';
+
+  /* third tab, left of Chats */
+  const sw = U('switch'), old = [...sw.querySelectorAll('button')];
+  const bChats = old[0], bCalls = old[1];
+  const bSlate = el('button', { type: 'button', textContent: '{{slate}} Slate' });
+  sw.insertBefore(bSlate, bChats);
+  const btns = [bSlate, bChats, bCalls];
+
+  /* edit mode */
+  let editing = false;
+  function setEdit(v){
+    editing = v; window.__slateEditing = v;
+    board.classList.toggle('edit', v);
+    edit.classList.toggle('on', v);
+    edit.textContent = v ? 'Done' : 'Edit';
+    empty.textContent = v ? 'Editing. Adding things comes next.' : 'Your Slate is empty';
+  }
+  edit.onclick = () => setEdit(!editing);
+
+  /* fit the board to the space, always 9:16 */
+  function fit(){
+    const cs = getComputedStyle(wrap);
+    const aw = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const ah = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (aw <= 0 || ah <= 0) return;
+    const bw = Math.min(aw, ah * 9 / 16);
+    board.style.width = bw + 'px'; board.style.height = (bw * 16 / 9) + 'px';
+    board.style.setProperty('--u', (bw / 360) + 'px');
+  }
+  new ResizeObserver(fit).observe(wrap);
+
+  /* swipe: Slate | Chats | Calls, opens on Chats */
+  const EASE = 'cubic-bezier(.22,1,.36,1)';
+  let idx = 1, w = 0, sx = 0, sy = 0, dx = 0, drag = false, lock = null, raf = 0, want = 1;
+  const measure = () => { w = track.clientWidth; };
+  function paint(pos, anim){
+    if (w <= 0) measure();
+    track.style.transition = anim ? 'transform .38s ' + EASE : 'none';
+    track.style.transform = 'translate3d(' + (-pos * (w + 12)) + 'px,0,0)';
+    const r = Math.round(pos); btns.forEach((b, i) => b.classList.toggle('on', i === r));
+  }
+  function go(i){ idx = i; if (i !== 0 && editing) setEdit(false); paint(idx, true); }
+  btns.forEach((b, i) => { b.onclick = () => go(i); });
+  window.layoutHome = () => { measure(); paint(idx, false); fit(); };
+
+  vp.addEventListener('touchstart', e => {
+    if (window.__slateEditing && e.target.closest('#cardSlate')){ drag = false; return; }
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; lock = null; drag = true; measure();
+  }, { passive: true });
+  vp.addEventListener('touchmove', e => {
+    if (!drag) return;
+    const t = e.touches[0], ax = t.clientX - sx, ay = t.clientY - sy;
+    if (lock === null && (Math.abs(ax) > 8 || Math.abs(ay) > 8)) lock = Math.abs(ax) > Math.abs(ay) ? 'x' : 'y';
+    if (lock !== 'x') return;
+    dx = ax; want = Math.max(-.12, Math.min(2.12, idx - dx / w));
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(want, false); });
+  }, { passive: true });
+  const end = () => {
+    if (!drag) return; drag = false;
+    if (raf){ cancelAnimationFrame(raf); raf = 0; }
+    if (lock !== 'x') return;
+    if (dx < -w * .2) idx = Math.min(2, idx + 1); else if (dx > w * .2) idx = Math.max(0, idx - 1);
+    if (idx !== 0 && editing) setEdit(false);
+    paint(idx, true);
+  };
+  vp.addEventListener('touchend', end, { passive: true });
+  vp.addEventListener('touchcancel', end, { passive: true });
+  window.addEventListener('resize', () => { measure(); paint(idx, false); fit(); });
+
+  measure(); paint(idx, false); fit();
+})();
+</script>
+<!-- ===== END ABSOL SLATE · STEP 1 ===== -->
 </body>
 </html>
