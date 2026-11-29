@@ -9590,75 +9590,75 @@ html #msgs .b.them{border-radius:var(--o-them)!important}
 html .av,html .av.sm,html .av.big,html .av.grp,html #avatarBtn{border-radius:var(--o-av)}
 </style>
 <!-- ===== END ABSOL · ORGANIC MODERNISM ===== -->
-  <!-- ===== ABSOL · ONE CURVATURE SYSTEM ===== -->
+<!-- ===== ABSOL: borderless UI, light shadows, card look with a little more bottom space ===== -->
 <style>
-:root{--k1:10px;--k2:14px;--k3:18px;--k4:24px;--k5:30px}
+:root{
+  --soft:0 1px 2px rgba(0,0,0,.18),0 3px 8px -4px rgba(0,0,0,.28);
+  --lift:0 6px 18px -8px rgba(0,0,0,.45);
+}
 
-/* big surfaces */
-html .card{border-radius:var(--k5)!important}
-html .scard,html .dcard,html .mbox,html .gs-card{border-radius:var(--k4)!important}
-html dialog,html .abs-dialog,html .menu,html .menu.mactm{border-radius:var(--k4)!important}
-html #wpPrev .wpsheet{border-radius:var(--k5) var(--k5) 0 0!important}
+/* ---------- 1) remove outlines on every screen ---------- */
+html body .card:not(:has(.slBoard.edit)),
+html body .scard,html body .dcard,html body .mbox,html body .gs-card,
+html body .switch,html body .banner,html body .blockbar,
+html body .iconbtn,html body .searchpill,html body .chip,
+html body .act,html body .abs-action,html body .menu,
+html body dialog,html body .abs-dialog,html body .ssearch,
+html body #msgs .b.them,html body .ghost.wide,
+html body #absActionDock{border:0!important}
 
-/* mid surfaces and rows */
-html .switch{border-radius:var(--k3)!important}
-html .switch button{border-radius:var(--k2)!important}
-html .banner,html .blockbar,html .sres,html .lres,html #rbar,html #ebar,html #msgs .cl,
-html #convos .convo.abs-picked,html .gs-mail,html .nc-box,html .abs-delete-info,
-html .act,html .abs-action,html .cb,html .fab{border-radius:var(--k3)!important}
-
-/* controls */
-html button{border-radius:var(--k2)}
-html .iconbtn,html .searchpill,html #avatarBtn,html .chip,html #sendBtn,html #plusBtn,html #micBtn,
-html #slEdit,html .abs-dialog .abs-option,html .menu button,html .absol-expand-btn,html #recBar,
-html #lkDlg .lkt,html .att .ai,html .ssearch,
-html input:not([type=checkbox]):not([type=range]):not([type=radio]):not([type=file]),
-html textarea,html select{border-radius:var(--k2)!important}
-html #absSelectHead button,html .tag,html .ub,html .rxc,html #msgs .rq,html #msgs .rq.out{border-radius:var(--k1)!important}
-
-/* avatars by size */
-html .av,html #avatarBtn .av{border-radius:var(--k2)!important}
-html .av.sm,html .mstack .av{border-radius:var(--k1)!important}
-html .ritem .av{border-radius:var(--k3)!important}
-html .av.big{border-radius:var(--k5)!important}
-
-/* message bubbles: one curve, small tail */
-html #msgs .b.me{border-radius:var(--k3) var(--k3) 5px var(--k3)!important}
-html #msgs .b.them{border-radius:var(--k3) var(--k3) var(--k3) 5px!important}
-html #msgs a.lnk.lcard{border-radius:var(--k2)!important}
-html #msgs .mm img{border-radius:15px!important}
-html .mgrid .mm img{border-radius:var(--k2)!important}
-html #toast{border-radius:var(--k3)}
-</style>
-<!-- ===== END ABSOL · ONE CURVATURE SYSTEM ===== -->
-  <!-- ===== ABSOL: fill wasted space, borderless cards, soft depth ===== -->
-<style>
-/* 1) header and tab switch: tighter, no outline */
-html #list .top{padding:10px 14px 8px}
-html #list .switch{
-  margin:0 8px 10px;
+html body input:not([type=checkbox]):not([type=range]):not([type=radio]):not([type=file]),
+html body textarea,html body select{
   border:0!important;
-  box-shadow:inset 0 1px 4px rgba(0,0,0,.35)!important;
+  background:var(--surface2);
+}
+html body input:focus,html body textarea:focus,html body select:focus{
+  outline:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent);
+  outline-offset:0;
 }
 
-/* 2) cards stretch almost edge to edge */
-html #list .viewport.v3{padding:0 8px 12px}
-
-/* 3) remove the visible outline (Slate keeps its dashed edit outline) */
-html #list .card:not(:has(.slBoard.edit)){border-color:transparent!important}
-
-/* 4) soft depth: a lighter top edge and a shadow that falls downward */
-html #list .card{
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb,var(--text) 6%,transparent),
-    0 2px 4px rgba(0,0,0,.22),
-    0 12px 20px -8px rgba(0,0,0,.55)!important;
+/* selected chat: tint only, no outline */
+html body #convos .convo.abs-picked{
+  border:0!important;
+  background:color-mix(in srgb,var(--accent) 20%,var(--surface));
 }
 
-/* 5) quieter dividers between chats */
-html #convos .convo{
-  border-bottom-color:color-mix(in srgb,var(--border) 45%,transparent);
+/* dividers become very faint hairlines */
+html body .convo,html body .srow,html body .schrow,html body .mrow,html body .lk{
+  border-bottom-color:color-mix(in srgb,var(--border) 40%,transparent);
 }
+html body .scard>.srow:last-child,html body .convo:last-child{border-bottom:0}
+
+/* ---------- 2) shadows: one light shadow, nothing heavy ---------- */
+html body .card,html body .scard,html body .dcard,
+html body .mbox,html body .gs-card{box-shadow:var(--soft)!important}
+html body dialog,html body .abs-dialog,html body .menu,
+html body .menu.mactm{box-shadow:var(--lift)!important}
+html body .fab{box-shadow:var(--soft)!important}
+html body .switch,html body #absActionDock,html body .iconbtn,
+html body .chip,html body .act,html body .abs-action,
+html body .banner,html body #msgs .b{box-shadow:none!important}
+html body .switch{background:var(--surface)}
+
+/* ---------- 3) use the wasted space, keep the floating card look ---------- */
+html body .top{padding:10px 14px 8px}
+html body #list .switch{margin:0 8px 10px}
+html body #list .viewport{padding:0 8px 6px}      /* small gap under the card */
+html body #list .card{border-radius:var(--k5)!important}   /* rounded on all four corners */
+html body #convos{padding-bottom:76px}            /* last chat stays clear of the + button */
+
+/* settings, profile, contact info, group info: wider and tighter */
+html body .sbody,html body .dbody{padding-left:10px;padding-right:10px;padding-top:6px}
+html body .sbody{gap:10px}
+
+/* ---------- 4) chat screen: bigger message area and bottom bar ---------- */
+html body .chead{padding:8px 10px!important}
+html body #msgs{padding:8px 8px 6px;padding-right:6px}
+html body #composer{padding:6px 8px calc(8px + env(safe-area-inset-bottom,0px));gap:6px}
+html body #composer input{height:46px;font-size:15.5px}
+html body #sendBtn,html body #plusBtn,html body #micBtn{width:46px;height:46px}
+html body #rbar,html body #ebar{margin:0 8px 6px}
+html body .blockbar{margin:0 8px 8px}
 </style>
 <!-- ===== END ===== -->
 </body>
