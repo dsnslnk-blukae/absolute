@@ -8627,6 +8627,94 @@ html body dialog{padding:22px}
 html body dialog h2{margin:0 0 14px}
 html body dialog .row{gap:10px;margin-top:12px}
 </style>
+<style>
+#slDock{display:none;align-items:center;gap:8px;margin:0 8px 10px;padding:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;background:var(--surface);border-radius:26px}
+#slDock::-webkit-scrollbar{display:none}
+#slDock[data-r="1"]{-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent)}
+#slDock[data-l="1"]{-webkit-mask-image:linear-gradient(270deg,#000 86%,transparent);mask-image:linear-gradient(270deg,#000 86%,transparent)}
+#slDock[data-l="1"][data-r="1"]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 86%,transparent)}
+html body #list.sled #slDock{display:flex}
+html body #list.sled #switch{display:none!important}
+#slDock .dk{flex:none;scroll-snap-align:start;display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border-radius:18px;background:var(--surface2);color:var(--accent2);font-weight:700;font-size:14px;white-space:nowrap}
+#slDock .dk.main{background:var(--accent);color:var(--accent-text)}
+#slDock .dk:active{transform:scale(.95)}
+#slDock .dk b{font-size:16px;font-weight:400;line-height:1}
+#slDock .sep{flex:none;width:1.5px;height:22px;border-radius:2px;background:var(--border)}
+#slCatDlg{max-height:78vh}
+#slCatDlg .og{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px;overflow-y:auto}
+#slCatDlg .opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:20px;background:var(--surface2);color:var(--text);text-align:left;font-weight:700;font-size:14px;line-height:1.25}
+#slCatDlg .opt b{font-size:24px;font-weight:400;line-height:1}
+#slCatDlg .opt small{font-size:11px;font-weight:700;color:var(--muted)}
+#slCatDlg .opt.live small{color:var(--accent)}
+#slCatDlg .opt:active{transform:scale(.96)}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.SlateDock) return;
+  const sw = document.getElementById('switch'), list = document.getElementById('list');
+  if (!sw || !list){ console.warn('[slate dock] needs the home switch'); return; }
+  const say = t => { try { toast(t); } catch (e) {} };
+  const live = {};
+  const CATS = [
+    ['photos', 'Photos', '📷', [['polaroid', 'Polaroid', '🖼️'], ['frame', 'Photo frame', '🪟'], ['cutout', 'Photo sticker', '✂️']]],
+    ['voice', 'Voice', '🎙️', [['tape', 'Voice tape', '📼'], ['record', 'Now playing', '💿']]],
+    ['draw', 'Draw', '✏️', [['doodle', 'Doodle pad', '🖍️'], ['stamps', 'Stamps', '🔖']]],
+    ['cards', 'Cards', '🗂️', [['checklist', 'Checklist', '✅'], ['countdown', 'Countdown', '⏳'], ['mood', 'Mood dial', '🎚️'], ['ticket', 'Ticket stub', '🎟️']]],
+    ['decor', 'Decor', '📌', [['tape', 'Tape', '🩹'], ['pins', 'Pins', '📍'], ['clips', 'Paper clips', '📎'], ['strings', 'Strings', '🧵']]],
+    ['fun', 'Fun', '🎲', [['pet', 'Pet', '🐾'], ['capsule', 'Gacha capsule', '🎁'], ['ball', 'Magic 8-ball', '🎱'], ['timecap', 'Time capsule', '🔒'], ['secret', 'Secret item', '🗝️']]],
+    ['motion', 'Motion', '🌀', [['idle', 'Idle life', '🫧'], ['react', 'Tap reactions', '👆'], ['tilt', 'Tilt parallax', '📱'], ['gravity', 'Gravity mode', '🪂'], ['shake', 'Shake to scatter', '🫨'], ['haptic', 'Sound & haptics', '🔊']]],
+    ['board', 'Board', '🎨', [['looks', 'Board looks', '🪧'], ['templates', 'Templates', '📐'], ['daytime', 'Time of day', '🌅']]],
+    ['tools', 'Tools', '🧰', [['resize', 'Resize & rotate', '↔️'], ['front', 'Bring to front', '⬆️'], ['dup', 'Duplicate', '📄'], ['undo', 'Undo', '↩️'], ['combine', 'Combine charms', '🧪'], ['export', 'Save as image', '📸']]],
+    ['social', 'Social', '💬', [['share', 'Share my Slate', '🔗'], ['friends', 'Friends’ charms', '🤝'], ['daily', 'Daily charm', '🌟'], ['collect', 'Collection', '🏆']]]
+  ];
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+  const dlg = mk('dialog'); dlg.id = 'slCatDlg'; dlg.className = 'abSheet';
+  const h2 = mk('h2'), hint = mk('p', 'hint', 'Tap an option to add it. Items marked Soon are on the way.'), grid = mk('div', 'og');
+  const close = mk('button', 'ghost', 'Close'); close.onclick = () => dlg.close();
+  const row = mk('div', 'row'); row.append(close);
+  dlg.append(h2, hint, grid, row); document.body.appendChild(dlg);
+
+  function openCat(c){
+    h2.textContent = c[1];
+    grid.replaceChildren(...c[3].map(o => {
+      const id = c[0] + '.' + o[0], isLive = typeof live[id] === 'function';
+      const b = mk('button', 'opt' + (isLive ? ' live' : '')); b.type = 'button';
+      b.append(mk('b', '', o[2]), document.createTextNode(o[1]), mk('small', '', isLive ? 'Ready' : 'Soon'));
+      b.onclick = () => { if (isLive){ dlg.close(); live[id](); } else say(o[1] + ' is coming soon'); };
+      return b;
+    }));
+    dlg.showModal();
+  }
+
+  const dock = mk('div'); dock.id = 'slDock';
+  const direct = [['charmOpen', 'Charms', '✨'], ['noteOpen', 'Note', '📝'], ['bubbleOpen', 'Bubble', '💬']];
+  direct.forEach(([id, t, e]) => {
+    const b = mk('button', 'dk main'); b.type = 'button'; b.append(mk('b', '', e), document.createTextNode(t));
+    b.onclick = () => { const o = document.getElementById(id); if (o) o.click(); };
+    dock.append(b);
+  });
+  dock.append(mk('i', 'sep'));
+  CATS.forEach(c => {
+    const b = mk('button', 'dk'); b.type = 'button'; b.append(mk('b', '', c[2]), document.createTextNode(c[1]));
+    b.onclick = () => openCat(c); dock.append(b);
+  });
+  sw.after(dock);
+
+  function edges(){
+    dock.dataset.l = dock.scrollLeft > 8 ? '1' : '0';
+    dock.dataset.r = dock.scrollLeft + dock.clientWidth < dock.scrollWidth - 8 ? '1' : '0';
+  }
+  dock.addEventListener('scroll', edges, { passive: true });
+  window.addEventListener('resize', edges);
+  new MutationObserver(() => setTimeout(edges, 50)).observe(list, { attributes: true, attributeFilter: ['class'] });
+  edges();
+
+  /* Later patches plug in here: SlateDock.register('photos.polaroid', () => { ... }) turns "Soon" into "Ready". */
+  window.SlateDock = { register: (id, fn) => { live[id] = fn; } };
+})();
+</script>
 
 </body>
 </html>
