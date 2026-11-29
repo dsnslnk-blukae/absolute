@@ -9666,5 +9666,188 @@ html body .blockbar{margin:0 8px 8px}
 #cardSlate .slBar b{display:none}
 </style>
 <!-- ===== END ===== -->
+  <!-- ===== ABSOL SLATE · CHARMS ===== -->
+<style>
+#charmTray{margin:0 8px 10px;padding:8px 8px 10px;background:var(--surface);border-radius:var(--k4,24px)}
+#charmTray .cht{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
+#charmTray .chr{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+#charmTray .cht::-webkit-scrollbar,#charmTray .chr::-webkit-scrollbar{display:none}
+#charmTray .chip{flex:none}
+.cho{flex:none;width:58px;height:58px;padding:0;display:grid;place-items:center;background:var(--surface2);box-shadow:none;border-radius:var(--k3,18px)!important}
+.cho:active{transform:scale(.92)}
+.chs{display:block;overflow:visible}
+.cho .chs{width:42px;height:42px}
+.chs.rim{--rm:calc(var(--u,.7px)*2);filter:drop-shadow(var(--rm) 0 0 #fff7e6) drop-shadow(calc(var(--rm)*-1) 0 0 #fff7e6) drop-shadow(0 var(--rm) 0 #fff7e6) drop-shadow(0 calc(var(--rm)*-1) 0 #fff7e6) drop-shadow(0 1.5px 2px rgba(0,0,0,.35))}
+.chm{position:absolute;aspect-ratio:1;pointer-events:none;touch-action:none}
+#slBoard.edit .chm{pointer-events:auto}
+.chm .chs{width:100%;height:100%}
+.chm.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:12px}
+.chX,.chH{display:none;position:absolute;z-index:3;width:24px;height:24px;padding:0;place-items:center;border-radius:50%!important}
+.chm.sel .chX,.chm.sel .chH{display:grid}
+.chX{left:-12px;top:-12px;background:var(--danger);color:#fff;font-size:16px;line-height:1}
+.chH{right:-12px;bottom:-12px;background:var(--accent);color:var(--accent-text);font-size:13px;touch-action:none}
+.chH::after{content:"⤡"}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__absolCharms) return; window.__absolCharms = true;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit'), list = document.getElementById('list');
+  if (!board || !editBtn){ console.warn('[charms] needs the Slate blocks'); return; }
+
+  /* ---------- the charm artwork (each is its own pin) ---------- */
+  const GR = { Blue:['#6ab7ff','#2f6fe0'], Red:['#ff7a6a','#d6322b'], Fire:['#ffd35a','#ff6a1f'], Purple:['#c9a6ff','#7a49e6'],
+    Gold:['#ffe27a','#f2a81d'], Pink:['#ffb3cc','#f0648a'], Green:['#8fe08a','#2f9e57'], Cream:['#fff6e0','#f0dcb0'],
+    Cloud:['#e4dfff','#aaa1f2'], Sky:['#d6eaff','#8fb8f0'], Night:['#6b5bdc','#241a63'], Sun:['#ffd35a','#ff7a6a'], Cat:['#ffd08a','#f08a3d'] };
+  const L = (c, d) => '<g fill="none" stroke="' + c + '" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">' + d + '</g>';
+  const CLOUD = 'M18 46a10 10 0 01-1-20 14 14 0 0127-3 11 11 0 013 23z';
+  const cl = g => '<path transform="translate(0 4)" d="' + CLOUD + '" fill="url(#cg' + g + ')"/>';
+  const ln = d => '<path d="' + d + '" fill="none" stroke="#3a2f7a" stroke-width="2.6" stroke-linecap="round"/>';
+  const pet = (n, r) => Array.from({ length: n }, (_, i) => '<ellipse cx="32" cy="19" rx="10" ry="13" transform="rotate(' + (i * r) + ' 32 32)"/>').join('');
+  const CH = {
+    whale:{n:'Whale',c:'e',d:'<path d="M6 36c0-14 12-22 26-22 10 0 18 5 22 13l6-8c2 6 1 12-3 16-4 12-14 17-27 17C14 52 6 46 6 36z" fill="url(#cgBlue)"/><path d="M14 42c8 6 22 6 32-2-4 8-14 12-24 10-4-1-7-4-8-8z" fill="#dff1ff"/><circle cx="21" cy="32" r="2.6" fill="#1b2a55"/>'},
+    mushroom:{n:'Mushroom',c:'e',d:'<path d="M24 34h16v10c0 5-3 8-8 8s-8-3-8-8z" fill="url(#cgCream)"/><path d="M8 36C8 20 18 10 32 10s24 10 24 26z" fill="url(#cgRed)"/><g fill="#fff"><circle cx="22" cy="25" r="4"/><circle cx="36" cy="18" r="3.2"/><circle cx="46" cy="29" r="3.6"/><circle cx="30" cy="31" r="2.4"/></g>'},
+    flame:{n:'Flame',c:'e',d:'<path d="M32 6c2 10 14 16 14 32 0 10-6 18-14 18S18 48 18 38c0-8 4-12 7-16 1 5 3 7 5 8-2-10-1-18 2-24z" fill="url(#cgFire)"/><path d="M32 56c-5 0-8-4-8-9 0-5 4-8 8-14 4 6 8 9 8 14 0 5-3 9-8 9z" fill="url(#cgGold)"/>'},
+    crystal:{n:'Crystal',c:'e',d:'<path d="M32 6l10 14-4 32H26l-4-32z" fill="url(#cgPurple)"/><path d="M18 26l8-2 4 28-14-6z" fill="#a47cf0"/><path d="M46 26l-8-2-4 28 14-6z" fill="#8d5fe8"/><path d="M32 6l-3 14" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>'},
+    planet:{n:'Planet',c:'e',d:'<g transform="rotate(-18 32 34)" fill="none" stroke="#ffc94d" stroke-width="4"><path d="M5 34a27 8 0 0 1 54 0"/></g><circle cx="32" cy="32" r="15" fill="url(#cgNight)"/><circle cx="26" cy="26" r="3" fill="#fff" fill-opacity=".4"/><g transform="rotate(-18 32 34)" fill="none" stroke="#ffc94d" stroke-width="4"><path d="M5 34a27 8 0 0 0 54 0"/></g>'},
+    boba:{n:'Boba',c:'e',d:'<path d="M36 16l4-12 4 1-3 11z" fill="#ff7aa0"/><path d="M18 22h28l-3 32c0 2-2 4-4 4H25c-2 0-4-2-4-4z" fill="url(#cgCream)"/><path d="M20 30h24l-1.8 22H21.8z" fill="#c98a5b"/><rect x="16" y="16" width="32" height="7" rx="3" fill="#ff9db8"/><g fill="#3a2418"><circle cx="27" cy="46" r="3"/><circle cx="35" cy="48" r="3"/><circle cx="31" cy="40" r="3"/><circle cx="39" cy="42" r="2.8"/></g>'},
+    camera:{n:'Camera',c:'e',d:'<path d="M20 18l4-7h16l4 7z" fill="#e59a96"/><rect x="6" y="18" width="52" height="34" rx="8" fill="#f4b6b0"/><circle cx="32" cy="35" r="12" fill="#3b3b4f"/><circle cx="32" cy="35" r="8" fill="#2a2f5e"/><circle cx="29" cy="32" r="2.5" fill="#fff" fill-opacity=".8"/><rect x="46" y="23" width="6" height="4" rx="1.5" fill="#fff"/>'},
+    mount:{n:'Sunrise peaks',c:'a',d:'<path d="M6 52C6 30 18 12 32 12s26 18 26 40z" fill="url(#cgSun)"/><path d="M8 52l17-24 8 10 6-9 17 23z" fill="#2f6fa8"/><path d="M25 28l-5 7 5-2 3 3 2-5z" fill="#fff"/>'},
+    sunflower:{n:'Sunflower',c:'a',d:'<g fill="#ffc83d" stroke="#e8a31a" stroke-width="1"><ellipse cx="32" cy="32" rx="6.5" ry="26"/><ellipse cx="32" cy="32" rx="6.5" ry="26" transform="rotate(45 32 32)"/><ellipse cx="32" cy="32" rx="6.5" ry="26" transform="rotate(90 32 32)"/><ellipse cx="32" cy="32" rx="6.5" ry="26" transform="rotate(135 32 32)"/></g><circle cx="32" cy="32" r="11" fill="#7a4a24"/><circle cx="32" cy="32" r="6" fill="#4a2a14"/>'},
+    blossom:{n:'Blossom',c:'a',d:'<g fill="url(#cgPink)" stroke="#f0648a" stroke-width="1">' + pet(5, 72) + '</g><circle cx="32" cy="32" r="4.5" fill="#ffd35a"/>'},
+    rocket:{n:'Rocket',c:'a',d:'<path d="M27 46h10l-5 13z" fill="url(#cgFire)"/><path d="M20 32l-9 12 5 4 4-4zM44 32l9 12-5 4-4-4z" fill="#e8453c"/><path d="M32 5c10 7 14 19 12 35H20C18 24 22 12 32 5z" fill="#f4f1ff" stroke="#cfc8f0" stroke-width="1.5"/><rect x="25" y="40" width="14" height="5" rx="1.5" fill="#b9b4d6"/><circle cx="32" cy="24" r="5.5" fill="#6ec3ff" stroke="#3a4a8a" stroke-width="1.5"/>'},
+    leaf:{n:'Leaf',c:'a',d:'<path d="M10 54C8 28 26 8 54 8c2 28-14 46-40 46z" fill="url(#cgGreen)"/><path d="M12 52L44 20M26 38l-1-10M34 30l-1-10M22 42l-10-1" stroke="#1f7a3f" stroke-width="2.4" stroke-linecap="round" fill="none"/>'},
+    knit:{n:'Knit heart',c:'a',d:'<path d="M32 54C10 38 6 24 14 16c7-6 15-2 18 5 3-7 11-11 18-5 8 8 4 22-18 38z" fill="#f08a7a"/><path d="M32 54C10 38 6 24 14 16c7-6 15-2 18 5 3-7 11-11 18-5 8 8 4 22-18 38z" fill="none" stroke="#ffc4b8" stroke-width="1.6" stroke-dasharray="2 3" transform="translate(6.4 7) scale(.8)"/>'},
+    moon:{n:'Moon',c:'l',d:L('#ffd35a','<path d="M44 10a22 22 0 1 0 12 30 18 18 0 0 1-12-30z"/><path d="M50 22v8M46 26h8"/>')},
+    sprout:{n:'Sprout',c:'l',d:L('#8fe08a','<path d="M32 56V32M32 32C32 20 22 14 10 16c0 12 8 18 22 16M32 38c0-10 8-16 20-14 0 10-8 16-20 14"/>')},
+    peak:{n:'Peak',c:'l',d:L('#e9e6ff','<path d="M6 52L26 18l10 16 6-8 16 26zM18 34l8 6 6-8"/>')},
+    sun:{n:'Sunrise',c:'l',d:L('#ffd35a','<path d="M12 46a20 20 0 0 1 40 0M4 46h56M32 8v8M12 16l6 6M52 16l-6 6M6 30h8M50 30h8"/>')},
+    waves:{n:'Waves',c:'l',d:L('#5db3ff','<path d="M6 24q6.5-8 13 0t13 0t13 0t13 0M6 40q6.5-8 13 0t13 0t13 0t13 0"/>')},
+    heartline:{n:'Heart',c:'l',d:L('#ff6b81','<path d="M32 54C10 38 6 24 14 16c7-6 15-2 18 5 3-7 11-11 18-5 8 8 4 22-18 38z"/>')},
+    sparkline:{n:'Sparkles',c:'l',d:L('#ffd35a','<path d="M26 8q2 16 18 18-16 2-18 18-2-16-18-18 16-2 18-18zM48 40q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8z"/>')},
+    phones:{n:'Headphones',c:'l',d:L('#e9e6ff','<path d="M12 40v-8a20 20 0 0 1 40 0v8"/><rect x="8" y="38" width="10" height="16" rx="5"/><rect x="46" y="38" width="10" height="16" rx="5"/>')},
+    happy:{n:'Happy cloud',c:'f',d:cl('Cloud') + ln('M23 33q3-4 6 0M35 33q3-4 6 0M29 41q3 3 6 0') + '<g fill="#ff9fc0" fill-opacity=".75"><circle cx="21" cy="39" r="3"/><circle cx="43" cy="39" r="3"/></g>'},
+    angry:{n:'Angry flame',c:'f',d:'<use href="#ch-flame"/><path d="M24 38l6 3M40 38l-6 3M28 49q4-4 8 0" fill="none" stroke="#5a1a10" stroke-width="2.6" stroke-linecap="round"/><g fill="#5a1a10"><circle cx="27" cy="43" r="2"/><circle cx="37" cy="43" r="2"/></g>'},
+    cool:{n:'Cool star',c:'f',d:'<path d="M32 5l8 17 19 2-14 13 4 19-17-10-17 10 4-19L5 24l19-2z" fill="url(#cgGold)"/><rect x="17" y="28" width="13" height="8" rx="3" fill="#222"/><rect x="34" y="28" width="13" height="8" rx="3" fill="#222"/><path d="M30 31h4M26 43q6 5 12 0" stroke="#7a4a10" stroke-width="2.4" stroke-linecap="round" fill="none"/>'},
+    sad:{n:'Sad cloud',c:'f',d:cl('Sky') + '<g fill="#2a3f7a"><circle cx="26" cy="34" r="2.4"/><circle cx="38" cy="34" r="2.4"/></g>' + ln('M29 43q3-3 6 0') + '<path d="M25 40q-3 6 0 8 3-2 0-8z" fill="#5db3ff"/>'},
+    sleepy:{n:'Sleepy cloud',c:'f',d:cl('Sky') + ln('M23 33q3 3 6 0M35 33q3 3 6 0M30 41h4') + '<text x="44" y="16" font-size="13" font-weight="800" fill="#8a7dff">z</text>'},
+    cat:{n:'Happy cat',c:'f',d:'<path d="M10 26l3-18 13 8h12l13-8 3 18c3 16-7 28-22 28S7 42 10 26z" fill="url(#cgCat)"/><path d="M20 32q3-4 6 0M38 32q3-4 6 0M32 41q-3 5-8 2M32 41q3 5 8 2" fill="none" stroke="#5a2a10" stroke-width="2.4" stroke-linecap="round"/><path d="M30 37h4l-2 3z" fill="#ff7a9a"/>'},
+    love:{n:'Love cloud',c:'f',d:cl('Pink') + ln('M23 34q3-4 6 0M35 34q3-4 6 0M29 41q3 3 6 0') + '<path d="M50 8c-2-3-7 0-4 4l4 4 4-4c3-4-2-7-4-4z" fill="#ff4d6d"/>'},
+    sparkle:{n:'Sparkle',c:'x',d:'<path d="M32 4q3 22 24 28-21 6-24 28-3-22-24-28 21-6 24-28z" fill="url(#cgGold)"/>'},
+    rainbow:{n:'Rainbow',c:'x',d:'<g fill="none" stroke-width="5"><path d="M8 46a24 24 0 0 1 48 0" stroke="#ff6b6b"/><path d="M13 46a19 19 0 0 1 38 0" stroke="#ffc83d"/><path d="M18 46a14 14 0 0 1 28 0" stroke="#4cc38a"/><path d="M23 46a9 9 0 0 1 18 0" stroke="#4c9bff"/></g><g fill="#fff"><circle cx="10" cy="48" r="6"/><circle cx="17" cy="50" r="5"/><circle cx="54" cy="48" r="6"/><circle cx="47" cy="50" r="5"/></g>'},
+    snow:{n:'Snowflake',c:'x',d:'<g stroke="#7fd4ff" stroke-width="3.2" stroke-linecap="round" fill="none"><path d="M32 6v52M9.5 19l45 26M9.5 45l45-26M26 10l6 5 6-5M26 54l6-5 6 5"/></g>'},
+    paw:{n:'Paw',c:'x',d:'<path d="M32 33c-9 0-15 8-13 14 2 5 8 4 13 4s11 1 13-4c2-6-4-14-13-14z" fill="url(#cgPink)"/><g fill="url(#cgPink)"><circle cx="16" cy="29" r="5.5"/><circle cx="26" cy="17" r="5.5"/><circle cx="38" cy="17" r="5.5"/><circle cx="48" cy="29" r="5.5"/></g>'},
+    tape:{n:'Washi tape',c:'x',d:'<g transform="rotate(-18 32 32)"><rect x="4" y="22" width="56" height="20" fill="#c9b2ff"/><path d="M16 22l-8 20M28 22l-8 20M40 22l-8 20M52 22l-8 20" stroke="#fff" stroke-opacity=".5" stroke-width="5"/></g>'}
+  };
+
+  /* shared sprite (added at the end so the icon sprite stays first) */
+  const sp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  sp.setAttribute('width', '0'); sp.setAttribute('height', '0'); sp.setAttribute('style', 'position:absolute');
+  sp.innerHTML = '<defs>' + Object.entries(GR).map(([k, v]) => '<linearGradient id="cg' + k + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + v[0] + '"/><stop offset="1" stop-color="' + v[1] + '"/></linearGradient>').join('') + '</defs>'
+    + Object.entries(CH).map(([k, v]) => '<symbol id="ch-' + k + '" viewBox="0 0 64 64">' + v.d + '</symbol>').join('');
+  document.body.append(sp);
+  const svgOf = k => '<svg class="chs' + (CH[k].c === 'l' ? '' : ' rim') + '" viewBox="0 0 64 64"><use href="#ch-' + k + '"/></svg>';
+
+  /* ---------- tray: replaces the Slate / Chats / Calls toggle while editing ---------- */
+  const CATS = [['all', 'All'], ['e', 'Enamel'], ['a', 'Art'], ['l', 'Line'], ['f', 'Faces'], ['x', 'Extras']];
+  let cat = 'all';
+  const tabs = el('div', { className: 'cht' }), row = el('div', { className: 'chr' });
+  const tray = el('div', { id: 'charmTray', hidden: true }, tabs, row);
+  document.getElementById('switch').after(tray);
+  function drawTray(){
+    tabs.replaceChildren(...CATS.map(([k, t]) => el('button', { className: 'chip' + (cat === k ? ' on' : ''), textContent: t, onclick: () => { cat = k; drawTray(); } })));
+    row.replaceChildren(...Object.entries(CH).filter(([, v]) => cat === 'all' || v.c === cat).map(([k, v]) => {
+      const b = el('button', { className: 'cho', title: v.n, onclick: () => add(k) }); b.setAttribute('aria-label', v.n); b.innerHTML = svgOf(k); return b;
+    }));
+  }
+  drawTray();
+
+  /* ---------- board ---------- */
+  let items = [], sel = null, editing = false, loaded = null;
+  const empty = board.querySelector('.slEmpty');
+  const KEY = () => 'absol-slate:' + me.id;
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(items)); } catch {} };
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const place = (d, it) => {
+    d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%';
+    d.style.transform = 'translate(-50%,-50%) rotate(' + it.r + 'deg)';
+  };
+  function syncEmpty(){
+    empty.style.display = items.length ? 'none' : '';
+    empty.textContent = editing ? 'Tap a charm below to add it' : 'Your Slate is empty';
+  }
+  function select(id){
+    sel = id;
+    if (id){ const i = items.findIndex(x => x.id === id); if (i >= 0) items.push(items.splice(i, 1)[0]); }
+    board.querySelectorAll('.chm').forEach(d => {
+      d.classList.toggle('sel', d.dataset.id === sel);
+      d.style.zIndex = items.findIndex(x => x.id === d.dataset.id) + 1;
+    });
+  }
+  function build(it){
+    const d = document.createElement('div'); d.className = 'chm'; d.dataset.id = it.id;
+    d.innerHTML = svgOf(it.c) + '<button class="chX" aria-label="Remove charm">×</button><span class="chH"></span>';
+    place(d, it);
+    const x = d.querySelector('.chX'), h = d.querySelector('.chH');
+    x.addEventListener('pointerdown', e => e.stopPropagation());
+    x.addEventListener('click', e => { e.stopPropagation(); items = items.filter(i => i !== it); d.remove(); sel = null; save(); syncEmpty(); });
+    d.addEventListener('pointerdown', e => {
+      if (!editing || e.target.closest('.chX,.chH')) return;
+      e.preventDefault(); select(it.id);
+      const r = board.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = it.x, oy = it.y;
+      d.setPointerCapture(e.pointerId);
+      const mv = ev => { it.x = clamp(ox + (ev.clientX - sx) / r.width); it.y = clamp(oy + (ev.clientY - sy) / r.height); place(d, it); };
+      const up = () => { d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); save(); };
+      d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+      const r = board.getBoundingClientRect();
+      const mv = ev => {
+        const dx = ev.clientX - (r.left + it.x * r.width), dy = ev.clientY - (r.top + it.y * r.height);
+        it.s = clamp(Math.hypot(dx, dy) * Math.SQRT2 / r.width, .08, .9);
+        it.r = Math.round(Math.atan2(dy, dx) * 180 / Math.PI - 45); place(d, it);
+      };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    return d;
+  }
+  function draw(){
+    board.querySelectorAll('.chm').forEach(d => d.remove());
+    items.forEach(it => board.appendChild(build(it)));
+    select(sel && items.some(i => i.id === sel) ? sel : null); syncEmpty();
+  }
+  function add(c){
+    if (items.length >= 40) return toast('A Slate holds up to 40 charms');
+    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), c,
+      x: .5 + (Math.random() - .5) * .2, y: .45 + (Math.random() - .5) * .2, s: .28, r: Math.round((Math.random() - .5) * 16) };
+    items.push(it); draw(); select(it.id); save();
+  }
+  board.addEventListener('pointerdown', e => { if (editing && !e.target.closest('.chm')) select(null); });
+
+  /* edit button on  ->  tray replaces the toggle;  off  ->  toggle comes back and the Slate is saved */
+  function setMode(on){
+    editing = on; list.classList.toggle('sled', on);
+    document.getElementById('switch').style.display = on ? 'none' : '';
+    tray.hidden = !on;
+    if (!on){ select(null); save(); toast('Slate saved'); }
+    syncEmpty();
+  }
+  let was = false;
+  new MutationObserver(() => { const on = editBtn.classList.contains('on'); if (on !== was){ was = on; setMode(on); } })
+    .observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* load this account's Slate on login (stored on this device) */
+  setInterval(() => {
+    if (me && loaded !== me.id){
+      loaded = me.id;
+      try { items = JSON.parse(localStorage.getItem(KEY()) || '[]'); } catch { items = []; }
+      sel = null; draw();
+    } else if (!me && loaded){ loaded = null; items = []; draw(); }
+  }, 1000);
+})();
+</script>
+<!-- ===== END ABSOL SLATE · CHARMS ===== -->
 </body>
 </html>
