@@ -9549,5 +9549,46 @@ html #app,:root[data-theme] #app{background:var(--bg)!important}
 #cardSlate .slBar b{line-height:34px}
 </style>
 <!-- ===== END ABSOL SLATE: centre the edit icon ===== -->
+  <!-- ===== ABSOL · ORGANIC MODERNISM · visual layer only ===== -->
+<style>
+:root{
+  /* curvature system: top-left, top-right, bottom-right, bottom-left (x / y) */
+  --o-xl:30px 34px 30px 36px / 33px 30px 36px 32px;
+  --o-lg:22px 25px 22px 27px / 24px 22px 27px 23px;
+  --o-md:14px 16px 14px 17px / 15px 14px 17px 15px;
+  --o-sm:9px 10px 9px 11px / 10px 9px 11px 9px;
+  --o-me:17px 18px 5px 17px / 16px 17px 5px 18px;
+  --o-them:18px 17px 17px 5px / 17px 16px 18px 5px;
+  --o-av:34% 38% 34% 40% / 38% 34% 40% 36%;
+  /* matte, restrained depth */
+  --o-sh-1:0 1px 2px rgba(0,0,0,.16),0 6px 14px -8px rgba(0,0,0,.32),inset 0 1px 0 color-mix(in srgb,var(--text) 4%,transparent);
+  --o-sh-2:0 2px 4px rgba(0,0,0,.18),0 14px 28px -14px rgba(0,0,0,.5),inset 0 1px 0 color-mix(in srgb,var(--text) 4%,transparent);
+}
+
+/* ---- large surfaces ---- */
+html .card{border-radius:var(--o-xl)!important;box-shadow:var(--o-sh-1)!important}
+html .scard,html .dcard,html .mbox{border-radius:var(--o-lg)!important;box-shadow:var(--o-sh-1)!important}
+html .gs-card{border-radius:var(--o-lg)}
+html .gs-mail,html .nc-box{border-radius:var(--o-md)}
+html dialog,html .abs-dialog{border-radius:var(--o-lg)!important;box-shadow:var(--o-sh-2)!important}
+html .menu,html .menu.mactm{border-radius:var(--o-lg)!important;box-shadow:var(--o-sh-2)!important}
+html #wpPrev .wpsheet{border-radius:30px 34px 0 0 / 30px 28px 0 0}
+
+/* ---- small surfaces ---- */
+html .switch{border-radius:var(--o-md)}
+html .switch button{border-radius:10px 12px 10px 13px / 11px 10px 13px 11px}
+html .banner,html .blockbar,html .sres,html .lres,html #rbar,html #ebar,html #msgs .cl,
+html #msgs a.lnk.lcard,html #msgs .mm img{border-radius:var(--o-md)}
+html #msgs .rq,html #msgs .rq.out{border-radius:var(--o-sm)}
+html #convos .convo.abs-picked{border-radius:var(--o-lg)!important}
+
+/* ---- message bubbles: organic curves, tail corner kept ---- */
+html #msgs .b.me{border-radius:var(--o-me)!important}
+html #msgs .b.them{border-radius:var(--o-them)!important}
+
+/* ---- avatars ---- */
+html .av,html .av.sm,html .av.big,html .av.grp,html #avatarBtn{border-radius:var(--o-av)}
+</style>
+<!-- ===== END ABSOL · ORGANIC MODERNISM ===== -->
 </body>
 </html>
