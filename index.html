@@ -8600,5 +8600,33 @@ googleBtn.addEventListener('click', async function () {
   }, 1000);
 })();
 </script>
+  <style>
+/* Curves: inputs, selects, search bars, chips, buttons */
+:root{--pc-sm:14px;--pc-md:18px;--pc-pill:999px}
+html body input:not([type=checkbox]):not([type=range]):not([type=radio]):not([type=file]),
+html body textarea,html body select{border-radius:var(--pc-md)}
+html body .searchpill,html body .ssearch,html body .top input,html body #composer input{border-radius:var(--pc-pill)}
+html body .ssearch input{border-radius:var(--pc-pill)!important}
+html body .chip,html body .iconbtn,html body button.ghost,html body .row button,html body #sendBtn,html body #plusBtn,html body #micBtn{border-radius:var(--pc-sm)}
+html body .chip{padding:9px 16px;white-space:nowrap}
+html body .srow input[type=range]{flex:1 1 140px;min-width:120px;width:auto;padding:0;border-radius:var(--pc-pill)}
+
+/* Text placement inside settings rows: words wrap between words, never mid-word */
+html body .srow{align-items:center;gap:16px;padding:16px 18px;min-height:60px}
+html body .srow>span:first-child{flex:1 1 auto;min-width:0;overflow-wrap:normal;word-break:normal;hyphens:none;line-height:1.35}
+html body .srow select{width:auto;flex:0 1 auto;min-width:116px;max-width:56%;min-height:46px;text-overflow:ellipsis}
+html body .srow .r{text-align:right;flex:none}
+
+/* Spacing for the overall UI (settings and detail pages) */
+html body .sbody,html body .dbody{padding:12px 14px calc(36px + env(safe-area-inset-bottom,0px));gap:14px}
+html body .sbody .hint,html body .dbody .hint{margin:0;padding:0 8px;line-height:1.5}
+html body .sbody .sec,html body .dbody .sec{padding:20px 8px 4px}
+html body .scard.pad{padding:16px 18px}
+html body header{padding:14px 16px;gap:12px}
+html body dialog{padding:22px}
+html body dialog h2{margin:0 0 14px}
+html body dialog .row{gap:10px;margin-top:12px}
+</style>
+
 </body>
 </html>
