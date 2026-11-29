@@ -8715,6 +8715,175 @@ html body #list.sled #switch{display:none!important}
   window.SlateDock = { register: (id, fn) => { live[id] = fn; } };
 })();
 </script>
+<style>
+#slLookDlg,#slTplDlg{max-height:80vh}
+.lkg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px;overflow-y:auto}
+.lkt{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:20px;background:var(--surface2);color:var(--text);text-align:left;font-weight:700;font-size:14px}
+.lkt.on{outline:2px solid var(--accent)}
+.lkt:active{transform:scale(.97)}
+.lkSw{height:64px;border-radius:14px;background:var(--surface)}
+.lkt span{padding:0 4px 2px}
+.lkt small{display:block;font-size:11px;font-weight:600;color:var(--muted);padding:0 4px 2px}
+html body #cardSlate[data-look] .slEmpty{color:var(--ink,var(--muted))}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slateBoard) return; window.__slateBoard = true;
+  const card = document.getElementById('cardSlate');
+  if (!card || !window.SlateDock){ console.warn('[slate board] needs the Slate and the dock patch'); return; }
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const STARS = 'radial-gradient(1.6px 1.6px at 18% 14%,#fff,transparent),radial-gradient(1.3px 1.3px at 72% 10%,#fff,transparent),radial-gradient(1.8px 1.8px at 40% 30%,#fff,transparent),radial-gradient(1.2px 1.2px at 85% 38%,#fff,transparent),radial-gradient(1.5px 1.5px at 12% 55%,#fff,transparent),radial-gradient(1.3px 1.3px at 60% 66%,#fff,transparent),radial-gradient(1.7px 1.7px at 30% 82%,#fff,transparent),radial-gradient(1.2px 1.2px at 90% 88%,#fff,transparent)';
+  const NIGHT = STARS + ',linear-gradient(180deg,#0e0b24,#241a4d)';
+  const LOOKS = {
+    paper:   { n: 'Paper', d: 'Warm ruled page', ink: '#6b5a40', bg: 'repeating-linear-gradient(0deg,transparent 0 27px,rgba(120,100,70,.14) 27px 28px),#fbf6ea' },
+    cork:    { n: 'Corkboard', d: 'Pin things up', ink: '#4a2f14', bg: 'radial-gradient(rgba(90,55,20,.35) 1.2px,transparent 1.7px) 0 0/11px 11px,radial-gradient(rgba(255,230,190,.28) 1px,transparent 1.5px) 5px 5px/13px 13px,#c8985f' },
+    chalk:   { n: 'Chalkboard', d: 'Dusty and dark', ink: '#cfe0d6', bg: 'radial-gradient(120% 90% at 50% 15%,#34503f,#1c2a23)' },
+    glass:   { n: 'Glass', d: 'Soft frosted tint', ink: 'var(--muted)', bg: 'linear-gradient(150deg,color-mix(in srgb,var(--accent) 45%,var(--surface)),var(--surface) 55%,color-mix(in srgb,var(--accent) 25%,var(--surface2)))' },
+    night:   { n: 'Night sky', d: 'Tiny stars', ink: '#c9c2ee', bg: NIGHT },
+    auto:    { n: 'Time of day', d: 'Changes with the clock', ink: '#5b4a6e', bg: '' },
+    sunrise: { hide: 1, ink: '#7a4a52', bg: 'linear-gradient(180deg,#ffd9b8,#ffb7a8 45%,#d8b4f0)' },
+    day:     { hide: 1, ink: '#47617a', bg: 'linear-gradient(180deg,#cfe9ff,#e9f5ff 60%,#fff6dc)' },
+    sunset:  { hide: 1, ink: '#ffe9dc', bg: 'linear-gradient(180deg,#ff9f7a,#e8628f 50%,#5b3a8f)' }
+  };
+  const phase = () => { const h = new Date().getHours(); return h >= 5 && h < 9 ? 'sunrise' : h < 17 ? 'day' : h < 20 ? 'sunset' : 'night'; };
+  const bgOf = k => k === 'auto' ? (phase() === 'night' ? NIGHT : LOOKS[phase()].bg) : (k === 'night' ? NIGHT : LOOKS[k].bg);
+  const inkOf = k => k === 'auto' ? (phase() === 'night' ? LOOKS.night.ink : LOOKS[phase()].ink) : LOOKS[k].ink;
+  const css = mk('style'); css.id = 'slLooks';
+  css.textContent = Object.keys(LOOKS).filter(k => LOOKS[k].bg).map(k => 'html body #cardSlate[data-look="' + k + '"],.lkSw[data-look="' + k + '"]{background:' + LOOKS[k].bg + '!important;--ink:' + LOOKS[k].ink + '}').join('\n');
+  document.head.appendChild(css);
+
+  const LK = () => 'absol-slate-look:' + me.id;
+  let look = '', loadedFor = null;
+  function paint(){
+    const k = look === 'auto' ? phase() : look;
+    if (k) card.dataset.look = k; else delete card.dataset.look;
+  }
+  function setLook(k){
+    look = k || '';
+    try { if (look) localStorage.setItem(LK(), look); else localStorage.removeItem(LK()); } catch (e) {}
+    paint();
+  }
+  setInterval(() => {
+    if (typeof me !== 'undefined' && me && loadedFor !== me.id){
+      loadedFor = me.id;
+      try { look = localStorage.getItem(LK()) || ''; } catch (e) { look = ''; }
+      paint();
+    } else if (look === 'auto') paint();
+  }, 1000);
+
+  const sheet = (id, title, hintTxt) => {
+    const d = mk('dialog'); d.id = id; d.className = 'abSheet';
+    d.append(mk('h2', '', title), mk('p', 'hint', hintTxt));
+    document.body.appendChild(d); return d;
+  };
+  const closeRow = d => { const b = mk('button', 'ghost', 'Close'); b.onclick = () => d.close(); const r = mk('div', 'row'); r.append(b); return r; };
+
+  /* ---------- Board looks ---------- */
+  const lkDlg = sheet('slLookDlg', 'Board looks', 'Pick how your Slate looks. Your charms and notes stay where they are.');
+  const lkGrid = mk('div', 'lkg');
+  lkDlg.append(lkGrid, closeRow(lkDlg));
+  function openLooks(){
+    const keys = [''].concat(Object.keys(LOOKS).filter(k => !LOOKS[k].hide));
+    lkGrid.replaceChildren(...keys.map(k => {
+      const t = mk('button', 'lkt' + (look === k ? ' on' : '')); t.type = 'button';
+      const sw = mk('div', 'lkSw'); if (k) sw.dataset.look = k === 'auto' ? phase() : k;
+      t.append(sw, mk('span', '', k ? LOOKS[k].n : 'Default'), mk('small', '', k ? LOOKS[k].d : 'Your theme colour'));
+      t.onclick = () => { setLook(k); lkDlg.close(); say((k ? LOOKS[k].n : 'Default') + ' board'); };
+      return t;
+    }));
+    lkDlg.showModal();
+  }
+
+  /* ---------- Templates ---------- */
+  const C = (c, x, y, s, r) => ({ c, x, y, s, r: r || 0 });
+  const T = (k, txt, c, x, y, s, r) => ({ k, txt, c, x, y, s, r: r || 0 });
+  const TPL = [
+    { n: 'Cozy desk', d: 'Paper, a note and little things', look: 'paper',
+      ch: [C('boba', .24, .6, .26, -8), C('camera', .74, .56, .3, 7), C('sunflower', .5, .84, .28, 0), C('tape', .5, .13, .3, -4)],
+      tx: [T('note', 'Today’s wins', 0, .5, .3, .5, -3), T('bub', 'Make today count', 'y', .5, .46, .5, 2)] },
+    { n: 'Night sky', d: 'Moon, planets and a dream', look: 'night',
+      ch: [C('moon', .72, .2, .3, 0), C('planet', .26, .36, .3, -10), C('rocket', .62, .62, .3, 18), C('sparkle', .22, .74, .18, 0), C('sparkle', .84, .8, .16, 0)],
+      tx: [T('bub', 'Dream big ✨', 'l', .42, .52, .5, -3), T('note', 'Stay curious', 3, .5, .8, .4, 2)] },
+    { n: 'Good vibes', d: 'Rainbow cloud and cool star', look: 'glass',
+      ch: [C('rainbow', .5, .22, .38, 0), C('happy', .24, .5, .28, -6), C('cool', .76, .56, .28, 8), C('paw', .5, .8, .2, 0)],
+      tx: [T('bub', 'Vibes only ✨', 'l', .5, .38, .5, 2), T('note', 'Be kind to yourself', 1, .5, .66, .5, -2)] },
+    { n: 'Scrapbook', d: 'Cork, notes and tape', look: 'cork',
+      ch: [C('camera', .3, .26, .3, -9), C('blossom', .74, .5, .28, 8), C('tape', .3, .14, .28, 12), C('leaf', .26, .78, .24, -14)],
+      tx: [T('note', 'Things I love', 0, .66, .24, .46, 5), T('note', 'Weekend plans', 2, .36, .56, .46, -6), T('bub', 'Plot twist 😎', 'a', .64, .84, .5, 3)] },
+    { n: 'Calm morning', d: 'Sunrise colours that follow the clock', look: 'auto',
+      ch: [C('sun', .5, .22, .38, 0), C('sprout', .24, .56, .26, -6), C('leaf', .76, .6, .26, 10), C('waves', .5, .84, .34, 0)],
+      tx: [T('bub', 'Good morning ☀️', 'y', .5, .42, .5, -2), T('note', 'One step at a time', 2, .5, .68, .46, 3)] }
+  ];
+  const tpDlg = sheet('slTplDlg', 'Templates', 'Start from a ready-made layout. You can move and edit everything afterwards.');
+  const tpGrid = mk('div', 'lkg'), tpAsk = mk('div'), tpRow = closeRow(tpDlg);
+  tpDlg.append(tpGrid, tpAsk, tpRow);
+  const BK = () => 'absol-slate-bak:' + me.id;
+  const raw = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  function stage(ch, tx, lk){
+    const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try {
+      localStorage.setItem(BK(), JSON.stringify({ a: raw('absol-slate:' + me.id), b: raw('absol-slate-x:' + me.id), l: raw(LK()) }));
+      localStorage.setItem('absol-slate:' + me.id, JSON.stringify(ch.map(o => ({ id: id(), ...o }))));
+      localStorage.setItem('absol-slate-x:' + me.id, JSON.stringify(tx.map(o => ({ id: id(), ...o }))));
+      if (lk) localStorage.setItem(LK(), lk); else localStorage.removeItem(LK());
+      sessionStorage.setItem('absol-open-slate', '1');
+    } catch (e) { say('Could not save the template'); return; }
+    location.reload();
+  }
+  function restore(){
+    let b; try { b = JSON.parse(raw(BK())); } catch (e) { b = null; }
+    if (!b) return;
+    const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+    put('absol-slate:' + me.id, b.a); put('absol-slate-x:' + me.id, b.b); put(LK(), b.l);
+    try { localStorage.removeItem(BK()); sessionStorage.setItem('absol-open-slate', '1'); } catch (e) {}
+    location.reload();
+  }
+  function ask(text, yes){
+    tpGrid.hidden = true; tpRow.hidden = true;
+    const p = mk('p', 'hint', text), r = mk('div', 'row');
+    const no = mk('button', 'ghost', 'Back'), ok = mk('button', '', 'Apply');
+    no.onclick = () => { tpAsk.replaceChildren(); tpGrid.hidden = false; tpRow.hidden = false; };
+    ok.onclick = yes; r.append(no, ok); tpAsk.replaceChildren(p, r);
+  }
+  function openTemplates(){
+    tpAsk.replaceChildren(); tpGrid.hidden = false; tpRow.hidden = false;
+    const tiles = TPL.map(t => {
+      const b = mk('button', 'lkt'); b.type = 'button';
+      const sw = mk('div', 'lkSw'); sw.dataset.look = t.look === 'auto' ? phase() : t.look;
+      b.append(sw, mk('span', '', t.n), mk('small', '', t.d));
+      b.onclick = () => ask('Replace your current Slate with “' + t.n + '”? Your old one is kept, and you can bring it back from this screen.', () => stage(t.ch, t.tx, t.look));
+      return b;
+    });
+    if (raw(BK())){
+      const b = mk('button', 'lkt'); b.type = 'button';
+      b.append(mk('span', '', 'Bring back my last Slate'), mk('small', '', 'Undo the last template'));
+      b.onclick = () => ask('Bring back the Slate you had before the last template?', restore);
+      tiles.push(b);
+    }
+    tpGrid.replaceChildren(...tiles);
+    tpDlg.showModal();
+  }
+
+  /* ---------- Open Slate again after a template reload ---------- */
+  try {
+    if (sessionStorage.getItem('absol-open-slate')){
+      sessionStorage.removeItem('absol-open-slate');
+      let n = 0;
+      const iv = setInterval(() => {
+        const b = [...document.querySelectorAll('#switch button')].find(x => /Slate/.test(x.textContent));
+        const list = document.getElementById('list');
+        if (b && list && !list.hidden){ b.click(); clearInterval(iv); } else if (++n > 40) clearInterval(iv);
+      }, 500);
+    }
+  } catch (e) {}
+
+  SlateDock.register('board.looks', openLooks);
+  SlateDock.register('board.templates', openTemplates);
+  SlateDock.register('board.daytime', () => { setLook('auto'); say('Your board now follows the time of day'); });
+})();
+</script>
 
 </body>
 </html>
