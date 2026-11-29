@@ -9478,5 +9478,25 @@ html #app,:root[data-theme] #app{background:var(--bg)!important}
 })();
 </script>
 <!-- ===== END ABSOL SLATE · STEP 1 ===== -->
+  <!-- ===== ABSOL SLATE · FIX: the card itself is the board ===== -->
+<style>
+#cardSlate{position:relative}
+#cardSlate .slBar{position:absolute;left:0;right:0;top:0;z-index:5;padding:12px 14px 0;pointer-events:none}
+#cardSlate .slBar>*{pointer-events:auto}
+#cardSlate .slWrap{position:absolute!important;inset:0!important;display:block!important;padding:0!important}
+#cardSlate .slBoard{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;border:0!important;border-radius:0!important;background:transparent!important}
+#cardSlate .slBoard.edit{border:0!important}
+#cardSlate:has(.slBoard.edit){border:1.5px dashed var(--accent)}
+</style>
+<script>
+(function(){
+  const board = document.getElementById('slBoard');
+  if (!board) return;
+  /* board units: 1 unit = card width / 360 */
+  const set = () => board.style.setProperty('--u', (board.clientWidth / 360) + 'px');
+  new ResizeObserver(set).observe(board); set();
+})();
+</script>
+<!-- ===== END ABSOL SLATE FIX ===== -->
 </body>
 </html>
