@@ -10270,6 +10270,107 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   }, { passive: false });
 })();
 </script>
+<!-- Paste this at the very bottom of your file, just before </body> (after the other patches) -->
+<script>
+(function(){
+  'use strict';
+  if (window.__slatePinch) return; window.__slatePinch = true;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!board || !editBtn){ console.warn('[pinch] needs the Slate'); return; }
+
+  const ITEM = '.chm,.txm,.pxm';                 /* charms, notes and bubbles, photos and decor */
+  const CONTROLS = '.chX,.chH,.pxE,.pxe,.pxd';   /* corner buttons and string handles: never part of a pinch */
+  const ROTATE = false;                          /* set true if you also want two fingers to rotate */
+  const SID = 9991;                              /* id for the synthetic handle drag */
+  const editing = () => editBtn.classList.contains('on');
+  const down = new Map();                        /* pointerId -> { x, y } for fingers that landed on the board */
+  let pin = null;
+
+  const itemAt = (x, y) => {
+    for (const n of document.elementsFromPoint(x, y)){
+      const it = n.closest && n.closest(ITEM);
+      if (it && board.contains(it)) return it;
+    }
+    return null;
+  };
+  const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type,
+    { pointerId: SID, pointerType: 'touch', isPrimary: false, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  const hideMenu = () => { const lp = document.getElementById('slLP'); if (lp) lp.classList.remove('show'); };
+
+  /* The pinch drives each item's own corner handle, so the size limits and saving of each kind stay exactly as they are. */
+  function start(e){
+    const ids = [...down.keys()], a = down.get(ids[0]), b = down.get(ids[1]);
+    const d0 = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d0 < 24) return false;
+    const first = itemAt(a.x, a.y);
+    const el = first || itemAt(b.x, b.y) || itemAt((a.x + b.x) / 2, (a.y + b.y) / 2) || board.querySelector('.chm.sel,.txm.sel,.pxm.sel');
+    if (!el) return false;
+    const h = el.querySelector('.chH'); if (!h) return false;
+    const br = board.getBoundingClientRect();
+    const s0 = parseFloat(el.style.width) / 100;
+    const m = /rotate\((-?[\d.]+)deg\)/.exec(el.style.transform || ''), r0 = m ? +m[1] : 0;
+    const cx = br.left + parseFloat(el.style.left) / 100 * br.width, cy = br.top + parseFloat(el.style.top) / 100 * br.height;
+    if (!(s0 > 0) || !isFinite(cx + cy)) return false;
+
+    e.preventDefault(); e.stopImmediatePropagation();           /* the second finger must not start a second drag */
+    if (first) first.dispatchEvent(new PointerEvent('pointercancel', { pointerId: ids[0], bubbles: false }));  /* stop the first finger's drag and save */
+
+    const th0 = (r0 + 45) * Math.PI / 180, L0 = s0 * br.width / Math.SQRT2;
+    h.setPointerCapture = () => {};                             /* the handle drag is synthetic, there is no real pointer to capture */
+    const x0 = cx + L0 * Math.cos(th0), y0 = cy + L0 * Math.sin(th0);
+    fire(h, 'pointerdown', x0, y0);
+    pin = { ids, h, d0, cx, cy, th0, L0, ang0: Math.atan2(b.y - a.y, b.x - a.x), x: x0, y: y0, raf: 0 };
+    hideMenu();
+    return true;
+  }
+  function apply(){
+    if (!pin) return; pin.raf = 0;
+    const a = down.get(pin.ids[0]), b = down.get(pin.ids[1]); if (!a || !b) return;
+    const ratio = Math.max(.15, Math.min(8, Math.hypot(a.x - b.x, a.y - b.y) / pin.d0));
+    let th = pin.th0; if (ROTATE) th += Math.atan2(b.y - a.y, b.x - a.x) - pin.ang0;
+    const L = pin.L0 * ratio;
+    pin.x = pin.cx + L * Math.cos(th); pin.y = pin.cy + L * Math.sin(th);
+    fire(pin.h, 'pointermove', pin.x, pin.y);
+    hideMenu();
+  }
+  function end(){
+    if (!pin) return;
+    cancelAnimationFrame(pin.raf);
+    fire(pin.h, 'pointerup', pin.x, pin.y);
+    delete pin.h.setPointerCapture;
+    pin = null; hideMenu(); setTimeout(hideMenu, 560);
+  }
+
+  /* Window capture runs before every other handler, so the second finger can be claimed first. */
+  window.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    if (!editing()){ down.clear(); return; }
+    if (!board.contains(e.target) || (e.target.closest && e.target.closest(CONTROLS))) return;
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pin && down.size === 2) start(e);
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!e.isTrusted) return;
+    const p = down.get(e.pointerId); if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (!pin || pin.ids.indexOf(e.pointerId) < 0) return;
+    e.stopImmediatePropagation();
+    if (!pin.raf) pin.raf = requestAnimationFrame(apply);
+  }, true);
+  const lift = e => {
+    if (!e.isTrusted) return;
+    down.delete(e.pointerId);
+    if (pin && pin.ids.indexOf(e.pointerId) >= 0) end();
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  new MutationObserver(() => { if (!editing()){ end(); down.clear(); } }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* Safari's own page pinch-zoom must not run on the board while editing. */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(n =>
+    document.addEventListener(n, e => { if (editing() && board.contains(e.target)) e.preventDefault(); }, { passive: false }));
+})();
+</script>
 
 </body>
 </html>
