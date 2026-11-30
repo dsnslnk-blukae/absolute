@@ -9582,5 +9582,256 @@ html body #list #slDock .dk{align-self:stretch;padding:0 14px;font-size:14px;fon
   try { if (fixed && !sessionStorage.getItem('absol-mvfix')){ sessionStorage.setItem('absol-mvfix', '1'); location.reload(); } } catch (e) {}
 })();
 </script> 
+  <!-- START PATCH 1 · PART 1/3 · Fun core + Magic 8-ball -->
+<style>
+.att.fun{cursor:default;min-width:200px}
+.att.fun b{white-space:normal;max-width:none;overflow:visible;word-break:break-word}
+.att.fun .as{white-space:normal;word-break:break-word}
+.att.fun .ai{font-size:24px}
+.fun-a0{color:#5fd38d}.fun-a1{color:#f2c14e}.fun-a2{color:#f0707a}
+#funDlg .fball{display:grid;place-items:center;font-size:60px;height:96px;margin:6px 0 10px}
+#funDlg .fball .i{width:72px;height:72px;margin:0}
+#funDlg p{margin:0 0 8px;color:var(--muted);font-size:13px}
+#funDlg textarea,#funDlg input{margin:4px 0}
+@keyframes funShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-10deg)}80%{transform:rotate(8deg)}}
+.fshake{animation:funShake .5s ease-in-out 2}
+@keyframes funGlow{50%{box-shadow:0 0 14px 2px rgba(255,194,77,.55)}}
+.att.glow{animation:funGlow 1.8s ease-in-out infinite;border-radius:14px}
+</style>
+<script>
+(function(){
+  const U = id => document.getElementById(id), P2 = window.P2, MARK = '\u2064';
+  const sheet = U('attSheet');
+  if (!P2 || !sheet){ console.warn('[fun] needs the media sharing block above this one'); return; }
+  if (window.FUN) return;
+  Object.assign(ICONS, {
+    ball8: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="1.8"/><circle cx="12" cy="14.3" r="2.1"/>',
+    hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 3 6 5 9-2 3-5 4-5 9M17 3c0 5-3 6-5 9 2 3 5 4 5 9"/>',
+    gift: '<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8C9 8 7 6.5 8 5s3 0 4 3zM12 8c3 0 5-1.5 4-3s-3 0-4 3z"/>'
+  });
+  const sprite = document.querySelector('body > svg[aria-hidden]');
+  if (sprite) ['ball8', 'hourglass', 'gift'].forEach(k => sprite.insertAdjacentHTML('beforeend', `<symbol id="i-${k}" viewBox="0 0 24 24">${ICONS[k]}</symbol>`));
+  const FUN = window.FUN = { r: {} };
+  FUN.rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  const tgt = () => curGroup ? { kind: 'group', id: curGroup } : (current ? { kind: 'dm', id: current } : null);
+  function attOf(m){
+    if (m._att !== undefined) return m._att;
+    decrypt(m);
+    if (typeof m._t !== 'string' || m._t.charCodeAt(0) !== 0x2064) return null;
+    let a = null;
+    try {
+      let pt;
+      if (m.group_id) pt = nacl.secretbox.open(unb64(m.ciphertext), unb64(m.nonce), gkeys[m.group_id + ':' + m.epoch]);
+      else pt = nacl.box.open(unb64(m.ciphertext), unb64(m.nonce), unb64(profiles[otherId(m)].public_key), me.sk);
+      const s = pt && nacl.util.encodeUTF8(pt);
+      if (s && s.startsWith(P2.PFX)) a = JSON.parse(s.slice(P2.PFX.length)).a || null;
+    } catch {}
+    return (m._att = a);
+  }
+  FUN.send = async function(att, text){
+    const t = tgt(); if (!t){ toast('Open a chat first'); return false; }
+    if (t.kind === 'dm' && st(t.id).blocked){ toast('Unblock this user first'); return false; }
+    try {
+      const packed = P2.PFX + JSON.stringify({ t: MARK + text, a: att }), data = nacl.util.decodeUTF8(packed);
+      let row, arr;
+      if (t.kind === 'group'){
+        let g = groups[t.id], K = g && gkeys[g.id + ':' + g.epoch];
+        if (!K){ await loadGroups(false); g = groups[t.id]; K = g && gkeys[g.id + ':' + g.epoch]; }
+        if (!K) throw new Error('Group key not ready');
+        const n2 = nacl.randomBytes(nacl.secretbox.nonceLength);
+        const r = await sb.from('group_messages').insert({ group_id: t.id, sender_id: me.id, epoch: g.epoch, ciphertext: b64(nacl.secretbox(data, n2, K)), nonce: b64(n2) }).select().single();
+        if (r.error) throw r.error; row = r.data; arr = gmsgs;
+      } else {
+        await loadProfiles([t.id]);
+        const n2 = nacl.randomBytes(nacl.box.nonceLength);
+        const r = await sb.from('messages').insert({ sender_id: me.id, recipient_id: t.id, ciphertext: b64(nacl.box(data, n2, unb64(profiles[t.id].public_key), me.sk)), nonce: b64(n2) }).select().single();
+        if (r.error) throw r.error; row = r.data; arr = msgs;
+      }
+      let ex = arr.find(x => x.id === row.id);
+      if (!ex){ row._t = packed; arr.push(row); ex = row; }
+      ex._att = att;
+      renderList(); if (!U('chat').hidden) renderMsgs();
+      return true;
+    } catch (e){ toast('Could not send: ' + friendly(e)); return false; }
+  };
+  const dlg = el('dialog', { id: 'funDlg' }); document.body.appendChild(dlg);
+  FUN.close = () => dlg.close();
+  FUN.show = (title, kids, btns) => {
+    dlg.replaceChildren(el('h2', { textContent: title }), ...kids,
+      el('div', { className: 'row', style: 'margin-top:12px' }, el('button', { className: 'ghost', textContent: 'Cancel', onclick: () => dlg.close() }), ...(btns || [])));
+    if (!dlg.open) dlg.showModal();
+  };
+  FUN.add = (ic, text, fn) => sheet.querySelector('.grid').append(
+    el('button', { className: 'act', onclick: () => { sheet.close(); fn(); } }, el('span', { textContent: '{{' + ic + '}}' }), text));
+  P2.decor.unshift((b, m) => {
+    try {
+      if (b.querySelector('.att,.mm') || P2.isGone(m)) return;
+      const a = attOf(m); if (!a || !a.fun || !FUN.r[a.fun]) return;
+      const tx = [...b.children].find(c => c.tagName === 'SPAN' && !c.classList.contains('fwdl')); if (!tx) return;
+      tx.replaceWith(FUN.r[a.fun](a, m));
+    } catch (e) { console.warn('[fun]', e); }
+  });
+  /* ---- Magic 8-ball ---- */
+  const ANS = [
+    ['It is certain', 'It is decidedly so', 'Without a doubt', 'Yes, definitely', 'You may rely on it', 'As I see it, yes', 'Most likely', 'Outlook good', 'Yes', 'Signs point to yes'],
+    ['Reply hazy, try again', 'Ask again later', 'Better not tell you now', 'Cannot predict now', 'Concentrate and ask again'],
+    ["Don't count on it", 'My reply is no', 'My sources say no', 'Outlook not so good', 'Very doubtful']];
+  FUN.r['8'] = a => el('div', { className: 'att fun' },
+    el('div', { className: 'ai', textContent: '{{ball8}}' }),
+    el('div', { className: 'tx' },
+      el('b', { className: 'fun-a' + ([0, 1, 2].includes(a.k) ? a.k : 1), textContent: String(a.r || '').slice(0, 60) }),
+      el('span', { className: 'as', textContent: '“' + String(a.q || '').slice(0, 200) + '”' })));
+  function ask(){
+    const q = el('input', { placeholder: 'Ask a yes/no question…', maxLength: 120 });
+    const ball = el('div', { className: 'fball', textContent: '{{ball8}}' });
+    const go = el('button', { textContent: 'Shake' });
+    go.onclick = async () => {
+      const text = q.value.trim(); if (!text) return toast('Type a question first');
+      go.disabled = true; ball.classList.add('fshake');
+      await new Promise(r => setTimeout(r, 1000));
+      const all = ANS.flat(), i = FUN.rnd(all.length), k = i < 10 ? 0 : i < 15 ? 1 : 2;
+      const ok = await FUN.send({ fun: '8', q: text, r: all[i], k }, '8-ball');
+      if (ok) FUN.close(); else { go.disabled = false; ball.classList.remove('fshake'); }
+    };
+    FUN.show('Magic 8-ball', [ball, q], [go]);
+  }
+  FUN.add('ball8', '8-ball', ask);
+})();
+</script>
+<!-- END PATCH 1 · PART 1/3 -->
+  <!-- START PATCH 1 · PART 2/3 · Secret message + Time capsule -->
+<script>
+(function(){
+  const FUN = window.FUN; if (!FUN){ console.warn('[fun] paste Part 1 first'); return; }
+  const pad = n => String(n).padStart(2, '0');
+  const note = t => el('p', { textContent: t });
+  /* ---- Secret message ---- */
+  FUN.r.sec = a => {
+    const b = el('b', { textContent: 'Secret message' }), s = el('span', { className: 'as', textContent: 'Tap to reveal' });
+    const row = el('div', { className: 'att fun', style: 'cursor:pointer' }, el('div', { className: 'ai', textContent: '{{key}}' }), el('div', { className: 'tx' }, b, s));
+    let tm = 0;
+    const hide = () => { clearTimeout(tm); b.textContent = 'Secret message'; s.textContent = 'Tap to reveal'; row.dataset.o = ''; };
+    row.onclick = () => {
+      if (row.dataset.o) return hide();
+      row.dataset.o = '1'; b.textContent = String(a.x || '').slice(0, 600); s.textContent = 'Tap to hide · hides itself in 8s';
+      tm = setTimeout(hide, 8000);
+    };
+    return row;
+  };
+  function secret(){
+    const x = el('textarea', { placeholder: 'Write your secret message…', maxLength: 500, rows: 4 });
+    const go = el('button', { textContent: 'Send secret' });
+    go.onclick = async () => {
+      const text = x.value.trim(); if (!text) return toast('Write something first');
+      go.disabled = true;
+      const ok = await FUN.send({ fun: 'sec', x: text }, 'Secret message');
+      if (ok) FUN.close(); else go.disabled = false;
+    };
+    FUN.show('Secret message', [note('They see a covered card and tap to reveal it. It hides again after 8 seconds.'), x], [go]);
+  }
+  FUN.add('key', 'Secret', secret);
+  /* ---- Time capsule ---- */
+  const local = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const when = u => new Date(u).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const left = ms => {
+    const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return d ? d + 'd ' + h + 'h ' + m + 'm' : h ? h + 'h ' + m + 'm ' + pad(x) + 's' : m + 'm ' + pad(x) + 's';
+  };
+  function paint(row){
+    if (row._st === 'o') return;
+    const u = Number(row.dataset.u), ms = u - Date.now();
+    if (!row._b){
+      row._ai = el('div', { className: 'ai' }); row._b = el('b'); row._s = el('span', { className: 'as' });
+      row.append(row._ai, el('div', { className: 'tx' }, row._b, row._s));
+    }
+    if (ms > 0){
+      if (row._st !== 'l'){ row._st = 'l'; row._ai.textContent = '{{hourglass}}'; row._b.textContent = 'Sealed until ' + when(u); }
+      row._s.textContent = 'Opens in ' + left(ms);
+    } else {
+      row._st = 'o'; row._ai.textContent = '{{check-circle}}'; row._b.textContent = row._x; row._s.textContent = 'Time capsule · opened ' + when(u);
+    }
+  }
+  FUN.r.cap = a => {
+    const row = el('div', { className: 'att fun cap' });
+    row.dataset.u = Number(a.u) || 0; row._x = String(a.x == null ? '' : a.x).slice(0, 600);
+    paint(row); return row;
+  };
+  setInterval(() => document.querySelectorAll('.att.cap[data-u]').forEach(paint), 1000);
+  function capsule(){
+    const x = el('textarea', { placeholder: 'Write a message to open later…', maxLength: 500, rows: 3 });
+    const d = el('input', { type: 'datetime-local' });
+    d.min = local(new Date(Date.now() + 60000)); d.value = local(new Date(Date.now() + 86400000));
+    const go = el('button', { textContent: 'Seal it' });
+    go.onclick = async () => {
+      const text = x.value.trim(), u = new Date(d.value).getTime();
+      if (!text) return toast('Write something first');
+      if (!u || u < Date.now() + 30000) return toast('Pick a time in the future');
+      go.disabled = true;
+      const ok = await FUN.send({ fun: 'cap', x: text, u }, 'Time capsule');
+      if (ok) FUN.close(); else go.disabled = false;
+    };
+    FUN.show('Time capsule', [note('The message stays sealed for both of you until the time you pick.'), x, d], [go]);
+  }
+  FUN.add('hourglass', 'Time capsule', capsule);
+})();
+</script>
+<!-- END PATCH 1 · PART 2/3 -->
+  <!-- START PATCH 1 · PART 3/3 · Gacha capsule -->
+<script>
+(function(){
+  const FUN = window.FUN; if (!FUN){ console.warn('[fun] paste Part 1 first'); return; }
+  const DAILY = 3;
+  const RAR = { c: ['Common', '#9aa3b2'], r: ['Rare', '#5aa9ff'], e: ['Epic', '#b57bff'], l: ['Legendary', '#ffc24d'] };
+  const POOL = {
+    c: [['🍀', 'Lucky clover'], ['🧸', 'Tiny teddy'], ['🍪', 'Warm cookie'], ['🎈', 'Red balloon'], ['🌼', 'Daisy'], ['🍓', 'Strawberry'], ['🎀', 'Pink ribbon']],
+    r: [['🦋', 'Butterfly'], ['🌈', 'Rainbow'], ['🍩', 'Golden donut'], ['🔮', 'Crystal ball'], ['🛸', 'Friendly UFO']],
+    e: [['💎', 'Moon diamond'], ['🦄', 'Unicorn'], ['🌟', 'Wishing star']],
+    l: [['👑', 'Royal crown'], ['🐉', 'Dragon egg']]
+  };
+  const roll = () => {
+    const x = FUN.rnd(100), k = x < 60 ? 'c' : x < 87 ? 'r' : x < 97 ? 'e' : 'l', p = POOL[k][FUN.rnd(POOL[k].length)];
+    return { fun: 'gacha', e: p[0], n: p[1], q: k };
+  };
+  const day = () => new Date().toDateString();
+  const key = () => 'absol-gacha:' + (me ? me.id : '_');
+  const used = () => { try { const o = JSON.parse(localStorage.getItem(key()) || '{}'); return o.d === day() ? o.n : 0; } catch { return 0; } };
+  const bump = () => { try { localStorage.setItem(key(), JSON.stringify({ d: day(), n: used() + 1 })); } catch {} };
+  FUN.r.gacha = a => {
+    const r = RAR[a.q] || RAR.c, s = el('span', { className: 'as', textContent: r[0] + ' prize' });
+    s.style.color = r[1]; s.style.opacity = 1;
+    const row = el('div', { className: 'att fun' },
+      el('div', { className: 'ai', textContent: [...String(a.e || '🎁')].slice(0, 2).join('') }),
+      el('div', { className: 'tx' }, el('b', { textContent: String(a.n || 'Mystery prize').slice(0, 40) }), s));
+    if (a.q === 'l') row.classList.add('glow');
+    return row;
+  };
+  function open(){
+    const left = () => Math.max(0, DAILY - used());
+    const stage = el('div', { className: 'fball', textContent: '{{gift}}' });
+    const info = el('p', { style: 'text-align:center;font-weight:600' });
+    const sub = () => { info.textContent = left() ? left() + ' of ' + DAILY + ' capsules left today' : 'No capsules left today. Come back tomorrow!'; };
+    sub();
+    const go = el('button', { textContent: 'Open capsule' }); go.disabled = !left();
+    let prize = null;
+    go.onclick = async () => {
+      if (prize){
+        go.disabled = true;
+        const ok = await FUN.send(prize, 'Gacha prize');
+        if (ok) FUN.close(); else go.disabled = false;
+        return;
+      }
+      go.disabled = true; stage.classList.add('fshake');
+      await new Promise(r => setTimeout(r, 1000));
+      bump(); prize = roll();
+      stage.classList.remove('fshake'); stage.textContent = prize.e;
+      info.textContent = prize.n + ' · ' + RAR[prize.q][0]; info.style.color = RAR[prize.q][1];
+      go.textContent = 'Send to chat'; go.disabled = false;
+    };
+    FUN.show('Gacha capsule', [stage, info], [go]);
+  }
+  FUN.add('gift', 'Gacha', open);
+})();
+</script>
+<!-- END PATCH 1 · PART 3/3 -->
 </body>
 </html>
