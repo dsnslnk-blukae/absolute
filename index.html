@@ -10133,5 +10133,875 @@ html body #msgs .att.fun .fball8{filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
   if (t) t.onclick = () => { sheet.close(); ask(); };
 })();
 </script>
+  
+<!-- =====================================================
+ ABSOL · REFINEMENT PATCH V1
+ Slate gestures / Custom SVG dock / Conversation Snapshot
+===================================================== -->
+
+<style>
+/* Slate gesture handling */
+#slBoard.edit {
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+#slBoard .ab-snapshot {
+  position:absolute;
+  z-index:30;
+  width:72%;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:18px;
+  background:var(--surface);
+  box-shadow:0 5px 16px rgba(0,0,0,.2);
+  touch-action:none;
+  cursor:grab;
+}
+#slBoard .ab-snapshot-title {
+  color:var(--accent);
+  font-weight:800;
+  font-size:11px;
+  margin-bottom:8px;
+}
+#slBoard .ab-snapshot-body {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+#slBoard .ab-snapshot-line {
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  max-width:94%;
+}
+#slBoard .ab-snapshot-line.mine {
+  align-self:flex-end;
+  align-items:flex-end;
+}
+#slBoard .ab-snapshot-line.theirs {
+  align-self:flex-start;
+  align-items:flex-start;
+}
+#slBoard .ab-snapshot-line small {
+  font-size:8px;
+  color:var(--muted);
+  padding:0 4px;
+}
+#slBoard .ab-snapshot-bubble {
+  padding:7px 10px;
+  border-radius:15px;
+  background:var(--theirs);
+  color:var(--text);
+  font-size:10px;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+#slBoard .ab-snapshot-line.mine .ab-snapshot-bubble {
+  background:var(--mine);
+  color:var(--mine-text);
+  border-bottom-right-radius:7px;
+}
+#slBoard .ab-snapshot-line.theirs .ab-snapshot-bubble {
+  border-bottom-left-radius:7px;
+}
+#slBoard .ab-snapshot-foot {
+  text-align:center;
+  color:var(--muted);
+  font-size:7px;
+  padding-top:7px;
+}
+
+/* Snapshot design templates */
+#slBoard .ab-snapshot-paper {
+  background:#eee8dc;
+  color:#29251f;
+}
+#slBoard .ab-snapshot-paper .ab-snapshot-bubble {
+  background:#ded6c9;
+  color:#29251f;
+}
+#slBoard .ab-snapshot-paper .ab-snapshot-line.mine .ab-snapshot-bubble {
+  background:#c5b9a7;
+}
+#slBoard .ab-snapshot-soft {
+  box-shadow:0 9px 24px rgba(0,0,0,.24);
+}
+#slBoard .ab-snapshot-mono .ab-snapshot-bubble {
+  background:#303039;
+  color:white;
+}
+#slBoard .ab-snapshot-mono .ab-snapshot-line.mine .ab-snapshot-bubble {
+  background:#555560;
+}
+
+/* Share dialog */
+#abSlateShareDlg {
+  width:min(94vw,430px);
+  max-height:88vh;
+  overflow-y:auto;
+}
+#abSlateShareDlg .ab-share-preview {
+  padding:14px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:20px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  max-height:40vh;
+  overflow-y:auto;
+}
+#abSlateShareDlg .ab-snap-head {
+  color:var(--muted);
+  font-size:11px;
+  font-weight:800;
+}
+#abSlateShareDlg .ab-designs {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:7px;
+  margin:12px 0;
+}
+#abSlateShareDlg .ab-design {
+  background:var(--surface2);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:13px;
+  padding:10px 4px;
+  font-size:11px;
+}
+#abSlateShareDlg .ab-design[aria-pressed="true"] {
+  border:1.5px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 16%,var(--surface2));
+}
+#abSlateShareDlg .ab-design i {
+  display:block;
+  height:4px;
+  border-radius:5px;
+  background:var(--accent);
+  margin-bottom:6px;
+}
+
+/* Custom dock icons */
+#slDock .dk b,
+#slCatDlg .opt b,
+#slLP button b {
+  display:grid;
+  place-items:center;
+  font-size:0!important;
+  width:23px;
+  height:23px;
+}
+#slDock svg,
+#slCatDlg svg,
+#slLP svg {
+  width:21px;
+  height:21px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#slBoard .ab-snapshot.ab-selected {
+  outline:1.5px dashed var(--accent);
+  outline-offset:4px;
+}
+.ab-gesture-hint {
+  position:absolute;
+  bottom:10px;
+  left:50%;
+  transform:translateX(-50%);
+  background:var(--surface);
+  color:var(--muted);
+  padding:7px 12px;
+  border-radius:14px;
+  font-size:11px;
+  pointer-events:none;
+  z-index:50;
+}
+</style>
+
+<script>
+(function(){
+'use strict';
+
+if(window.__absolRefinementV1) return;
+window.__absolRefinementV1=true;
+
+const $=id=>document.getElementById(id);
+const say=t=>{try{toast(t)}catch(e){}};
+const NS='http://www.w3.org/2000/svg';
+
+/* -----------------------------------------------------
+ 1. DISABLE SYSTEM BACK WHILE SLATE IS BEING EDITED
+----------------------------------------------------- */
+
+(function(){
+  let armed=false;
+  const active=()=>!!window.__slateEditing;
+
+  function arm(){
+    if(!active()||armed)return;
+    try{
+      history.pushState(
+        {absolSlateEditGuard:true},
+        '',
+        '#slate-edit'
+      );
+      armed=true;
+    }catch(e){}
+  }
+
+  window.addEventListener('popstate',function(e){
+    if(!active())return;
+
+    // Stop the existing application history handler
+    // from interpreting this as normal navigation.
+    e.stopImmediatePropagation();
+    armed=false;
+    arm();
+  },true);
+
+  const edit=$('slEdit');
+
+  if(edit){
+    new MutationObserver(()=>{
+      if(active())arm();
+      else armed=false;
+    }).observe(edit,{
+      attributes:true,
+      attributeFilter:['class']
+    });
+  }
+
+  arm();
+})();
+
+/* -----------------------------------------------------
+ 2. CUSTOM SVG ICON SYSTEM FOR SLATE DOCK
+----------------------------------------------------- */
+
+const ICON={
+  charms:'<path d="M12 3l2.5 6L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-3z"/>',
+  create:'<path d="M12 4v16M4 12h16"/>',
+  note:'<path d="M5 3h10l4 4v14H5z"/><path d="M9 12h6M9 16h6"/>',
+  bubble:'<path d="M4 5h16v12H10l-6 4z"/><path d="M8 10h8M8 13h5"/>',
+  photos:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 17 5-5 4 3 3-4 4 5"/>',
+  voice:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',
+  draw:'<path d="m4 20 4-1 12-12-3-3L5 16z"/>',
+  cards:'<rect x="4" y="4" width="14" height="16" rx="2"/><path d="M8 9h6M8 13h6"/>',
+  decor:'<path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>',
+  fun:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h.01M16 9h.01M9 15q3 3 6 0"/>',
+  motion:'<path d="M4 12a8 8 0 0114-5l2 2M20 4v5h-5M20 12a8 8 0 01-14 5l-2-2M4 20v-5h5"/>',
+  board:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 15l4-4 3 2 4-5"/>',
+  tools:'<path d="M14 6a4 4 0 00-5 5l-5 5 4 4 5-5a4 4 0 005-5l-3 3-3-3z"/>',
+  social:'<path d="M4 5h16v12H10l-6 4z"/><path d="M8 9h8M8 13h5"/>',
+  front:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  back:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+  duplicate:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5H4v12h4"/>',
+  delete:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14"/>'
+};
+
+function svgIcon(key){
+  const s=document.createElementNS(NS,'svg');
+  s.setAttribute('viewBox','0 0 24 24');
+  s.setAttribute('aria-hidden','true');
+  s.innerHTML=ICON[key]||ICON.tools;
+  return s;
+}
+
+function replaceIcon(node,key){
+  if(!node)return;
+  node.replaceChildren(svgIcon(key));
+}
+
+(function(){
+  const dock=$('slDock');
+  if(!dock)return;
+
+  const mapping={
+    Charms:'charms',
+    Create:'create',
+    Note:'note',
+    Bubble:'bubble',
+    Photos:'photos',
+    Voice:'voice',
+    Draw:'draw',
+    Cards:'cards',
+    Decor:'decor',
+    Fun:'fun',
+    Motion:'motion',
+    Board:'board',
+    Tools:'tools',
+    Social:'social'
+  };
+
+  function update(){
+    dock.querySelectorAll('.dk').forEach(b=>{
+      const label=b.textContent.trim().replace(/^[^\w]+/,'');
+      const key=mapping[label];
+      if(key)replaceIcon(b.querySelector('b'),key);
+    });
+
+    const cat=$('slCatDlg');
+
+    if(cat){
+      cat.querySelectorAll('.opt').forEach(b=>{
+        const t=Array.from(b.childNodes)
+          .filter(n=>n.nodeType===3)
+          .map(n=>n.textContent).join(' ').trim();
+
+        const key=
+          /Photo|Polaroid/.test(t)?'photos':
+          /Voice|playing/.test(t)?'voice':
+          /Doodle|Stamps/.test(t)?'draw':
+          /Checklist|Countdown|Mood|Ticket/.test(t)?'cards':
+          /Tape|Pins|Paper|Strings/.test(t)?'decor':
+          /Pet|Gacha|capsule|Secret|8-ball/.test(t)?'fun':
+          /Idle|Tilt|Gravity|Shake|haptic|reaction/.test(t)?'motion':
+          /Board|Templates|daytime/.test(t)?'board':
+          /Resize|Front|Duplicate|Undo|Combine|image/.test(t)?'tools':
+          'social';
+
+        replaceIcon(b.querySelector('b'),key);
+      });
+    }
+  }
+
+  update();
+
+  new MutationObserver(update).observe(dock,{
+    childList:true,
+    subtree:true
+  });
+
+  if($('slCatDlg')){
+    new MutationObserver(update).observe($('slCatDlg'),{
+      childList:true,
+      subtree:true
+    });
+  }
+})();
+
+/* -----------------------------------------------------
+ 3. TWO-FINGER PINCH AND ROTATION
+----------------------------------------------------- */
+
+(function(){
+  const board=$('slBoard');
+  const edit=$('slEdit');
+
+  if(!board||!edit)return;
+
+  const ITEM='.chm,.txm,.pxm';
+  const points=new Map();
+
+  let gesture=null;
+  let hint=null;
+
+  function current(d){
+    const v=(d.dataset.abGesture||'').split(',');
+    return v.length===2
+      ? {scale:+v[0],rotate:+v[1]}
+      : {scale:1,rotate:0};
+  }
+
+  function apply(d,s,r){
+    // Individual CSS transforms preserve each object's
+    // original position, shape and base transform.
+    d.style.scale=String(s);
+    d.style.rotate=r+'deg';
+  }
+
+  function save(d,s,r){
+    d.dataset.abGesture=s+','+r;
+    apply(d,s,r);
+
+    try{
+      const key='absol-slate-gestures:'+me.id;
+      const data=JSON.parse(localStorage.getItem(key)||'{}');
+      data[d.dataset.id]=d.dataset.abGesture;
+      localStorage.setItem(key,JSON.stringify(data));
+    }catch(e){}
+  }
+
+  function restore(){
+    if(!window.me)return;
+
+    try{
+      const data=JSON.parse(
+        localStorage.getItem('absol-slate-gestures:'+me.id)||'{}'
+      );
+
+      board.querySelectorAll(ITEM).forEach(d=>{
+        const v=data[d.dataset.id];
+        if(!v)return;
+        d.dataset.abGesture=v;
+        const t=current(d);
+        apply(d,t.scale,t.rotate);
+      });
+    }catch(e){}
+  }
+
+  function showHint(){
+    if(!hint){
+      hint=document.createElement('div');
+      hint.className='ab-gesture-hint';
+      hint.textContent='Pinch to resize · Twist to rotate';
+      board.append(hint);
+    }
+
+    hint.hidden=false;
+    clearTimeout(showHint.timer);
+    showHint.timer=setTimeout(()=>hint.hidden=true,1800);
+  }
+
+  board.addEventListener('pointerdown',e=>{
+    if(!edit.classList.contains('on'))return;
+
+    const d=e.target.closest(ITEM);
+
+    if(!d||e.target.closest('button'))return;
+
+    points.set(e.pointerId,{
+      x:e.clientX,
+      y:e.clientY,
+      target:d
+    });
+
+    if(points.size===2){
+      const p=[...points.values()];
+
+      if(p[0].target!==p[1].target){
+        points.clear();
+        return;
+      }
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const t=current(d);
+
+      gesture={
+        d,
+        distance:Math.hypot(
+          p[0].x-p[1].x,
+          p[0].y-p[1].y
+        ),
+        angle:Math.atan2(
+          p[1].y-p[0].y,
+          p[1].x-p[0].x
+        ),
+        scale:t.scale,
+        rotate:t.rotate
+      };
+
+      showHint();
+    }
+  },true);
+
+  board.addEventListener('pointermove',e=>{
+    if(!gesture||!points.has(e.pointerId))return;
+
+    const p=points.get(e.pointerId);
+    p.x=e.clientX;
+    p.y=e.clientY;
+
+    const a=[...points.values()];
+    if(a.length!==2)return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const distance=Math.max(1,Math.hypot(
+      a[0].x-a[1].x,
+      a[0].y-a[1].y
+    ));
+
+    const angle=Math.atan2(
+      a[1].y-a[0].y,
+      a[1].x-a[0].x
+    );
+
+    const scale=Math.max(.5,Math.min(
+      2.5,
+      gesture.scale*distance/gesture.distance
+    ));
+
+    const rotate=gesture.rotate+
+      (angle-gesture.angle)*180/Math.PI;
+
+    gesture.pending={scale,rotate};
+    apply(gesture.d,scale,rotate);
+  },true);
+
+  function finish(e){
+    points.delete(e.pointerId);
+
+    if(gesture&&points.size<2){
+      if(gesture.pending){
+        save(
+          gesture.d,
+          gesture.pending.scale,
+          gesture.pending.rotate
+        );
+      }
+      gesture=null;
+    }
+  }
+
+  ['pointerup','pointercancel','lostpointercapture']
+    .forEach(n=>board.addEventListener(n,finish,true));
+
+  new MutationObserver(restore).observe(board,{
+    childList:true,
+    subtree:true
+  });
+
+  restore();
+})();
+
+/* -----------------------------------------------------
+ 4. SHARE MESSAGE TO SLATE
+----------------------------------------------------- */
+
+(function(){
+  const P2=window.P2;
+  const board=$('slBoard');
+  const edit=$('slEdit');
+
+  if(!P2||!board||!edit)return;
+
+  const dlg=document.createElement('dialog');
+  dlg.id='abSlateShareDlg';
+
+  const heading=document.createElement('h2');
+  heading.textContent='Share to Slate';
+
+  const hint=document.createElement('p');
+  hint.className='hint';
+  hint.textContent='Create a Message Snapshot or combine two sides of a conversation.';
+
+  const preview=document.createElement('div');
+  preview.className='ab-share-preview';
+
+  const designs=document.createElement('div');
+  designs.className='ab-designs';
+
+  const actions=document.createElement('div');
+  actions.className='row';
+
+  const cancel=document.createElement('button');
+  cancel.className='ghost';
+  cancel.textContent='Cancel';
+  cancel.onclick=()=>dlg.close();
+
+  const add=document.createElement('button');
+  add.textContent='Add to Slate';
+
+  actions.append(cancel,add);
+  dlg.append(heading,hint,preview,designs,actions);
+  document.body.append(dlg);
+
+  let selected='classic';
+  let messages=[];
+
+  const templates=[
+    ['classic','Absol'],
+    ['soft','Soft'],
+    ['paper','Paper'],
+    ['mono','Mono']
+  ];
+
+  function sender(m){
+    return m.sender_id===me.id
+      ? 'You'
+      : dname(m.sender_id);
+  }
+
+  function messageText(m){
+    const t=curGroup?decryptG(m):decrypt(m);
+    return String(t||'').slice(0,1200);
+  }
+
+  function time(m){
+    try{return fmtTime(m.created_at)}
+    catch(e){return ''}
+  }
+
+  function render(){
+    preview.replaceChildren();
+
+    const header=document.createElement('div');
+    header.className='ab-snap-head';
+    header.textContent=messages.length===2
+      ? 'Conversation Snapshot'
+      : 'Message Snapshot';
+
+    preview.append(header);
+
+    messages.forEach(m=>{
+      const line=document.createElement('div');
+
+      line.className='ab-snap-msg '+
+        (m.sender_id===me.id?'mine':'theirs');
+
+      const name=document.createElement('div');
+      name.className='ab-snap-name';
+      name.textContent=sender(m);
+
+      const bubble=document.createElement('div');
+      bubble.className='ab-snap-bubble';
+      bubble.textContent=messageText(m);
+
+      const stamp=document.createElement('div');
+      stamp.className='ab-snap-time';
+      stamp.textContent=time(m);
+
+      line.append(name,bubble,stamp);
+      preview.append(line);
+    });
+
+    const foot=document.createElement('div');
+    foot.className='ab-snap-foot';
+    foot.textContent='Shared from Absol';
+
+    preview.append(foot);
+
+    preview.dataset.design=selected;
+
+    renderDesigns();
+  }
+
+  function renderDesigns(){
+    designs.replaceChildren();
+
+    templates.forEach(([id,label])=>{
+      const b=document.createElement('button');
+
+      b.className='ab-design';
+      b.type='button';
+      b.setAttribute(
+        'aria-pressed',
+        String(selected===id)
+      );
+
+      const stripe=document.createElement('i');
+      stripe.style.background=
+        id==='paper'?'#b9a98f':
+        id==='mono'?'#888':'var(--accent)';
+
+      b.append(stripe,document.createTextNode(label));
+
+      b.onclick=()=>{
+        selected=id;
+        render();
+      };
+
+      designs.append(b);
+    });
+  }
+
+  function open(c){
+    if(!c||c.gone||c.t==null){
+      return say('This message cannot be shared');
+    }
+
+    const original=c.m;
+    messages=[original];
+
+    const include=document.createElement('button');
+    include.className='ghost';
+    include.textContent='Include reply';
+
+    const holder=document.createElement('div');
+    holder.className='row';
+    holder.append(include);
+
+    hint.after(holder);
+
+    include.onclick=()=>{
+      const arr=curGroup?gmsgs:msgs;
+      const i=arr.findIndex(
+        m=>String(m.id)===String(original.id)
+      );
+
+      const choices=[arr[i-1],arr[i+1]].filter(
+        m=>m&&!m.pending&&!P2.isGone(m)
+      );
+
+      if(!choices.length)return say('No adjacent reply found');
+
+      const chooser=document.createElement('dialog');
+      chooser.className='abSheet';
+
+      const h=document.createElement('h2');
+      h.textContent='Choose the other message';
+
+      const list=document.createElement('div');
+      list.className='sbody';
+
+      choices.forEach(m=>{
+        const b=document.createElement('button');
+        b.className='srow';
+        b.style.cssText='display:block;width:100%;text-align:left;background:var(--surface2);color:var(--text);margin:5px 0';
+        b.textContent=sender(m)+': '+messageText(m).slice(0,90);
+
+        b.onclick=()=>{
+          messages=[original,m].sort(
+            (a,z)=>new Date(a.created_at)-new Date(z.created_at)
+          );
+
+          chooser.close();
+          chooser.remove();
+
+          render();
+          hint.textContent='Both participants are now included in the snapshot.';
+        };
+
+        list.append(b);
+      });
+
+      const close=document.createElement('button');
+      close.className='ghost';
+      close.textContent='Cancel';
+      close.onclick=()=>{
+        chooser.close();
+        chooser.remove();
+      };
+
+      chooser.append(h,list,close);
+      document.body.append(chooser);
+      chooser.showModal();
+    };
+
+    render();
+
+    dlg.addEventListener('close',()=>holder.remove(),{once:true});
+    dlg.showModal();
+  }
+
+  /* Save snapshots separately, without changing chat history. */
+  function storageKey(){
+    return 'absol-slate-snapshots:'+me.id;
+  }
+
+  function saveSnapshot(){
+    if(!messages.length)return;
+
+    const snapshot={
+      id:'snap-'+Date.now().toString(36),
+      design:selected,
+      messages:messages.map(m=>({
+        sender_id:m.sender_id,
+        text:messageText(m),
+        time:time(m)
+      }))
+    };
+
+    let data=[];
+
+    try{
+      data=JSON.parse(localStorage.getItem(storageKey())||'[]');
+    }catch(e){}
+
+    data.push(snapshot);
+
+    try{
+      localStorage.setItem(storageKey(),JSON.stringify(data));
+    }catch(e){
+      return say('Not enough local storage space');
+    }
+
+    renderSaved();
+    dlg.close();
+    say('Conversation Snapshot added to Slate');
+  }
+
+  function renderSaved(){
+    if(!window.me)return;
+
+    board.querySelectorAll('.ab-snapshot').forEach(x=>x.remove());
+
+    let data=[];
+
+    try{
+      data=JSON.parse(localStorage.getItem(storageKey())||'[]');
+    }catch(e){}
+
+    data.forEach((snapshot,index)=>{
+      const card=document.createElement('article');
+      card.className='ab-snapshot ab-snapshot-'+snapshot.design;
+      card.dataset.id=snapshot.id;
+      card.style.left=(50+(index%3)*4)+'%';
+      card.style.top=(25+index*13)+'%';
+      card.style.transform='translate(-50%,-50%)';
+
+      const title=document.createElement('div');
+      title.className='ab-snapshot-title';
+      title.textContent=snapshot.messages.length===2
+        ? 'A conversation'
+        : 'A message';
+
+      const body=document.createElement('div');
+      body.className='ab-snapshot-body';
+
+      snapshot.messages.forEach(m=>{
+        const line=document.createElement('div');
+        line.className='ab-snapshot-line '+
+          (m.sender_id===me.id?'mine':'theirs');
+
+        const name=document.createElement('small');
+        name.textContent=m.sender_id===me.id?'You':'Contact';
+
+        const bubble=document.createElement('div');
+        bubble.className='ab-snapshot-bubble';
+        bubble.textContent=m.text;
+
+        const stamp=document.createElement('small');
+        stamp.textContent=m.time;
+
+        line.append(name,bubble,stamp);
+        body.append(line);
+      });
+
+      const foot=document.createElement('div');
+      foot.className='ab-snapshot-foot';
+      foot.textContent='Absol · Conversation Snapshot';
+
+      card.append(title,body,foot);
+      board.append(card);
+    });
+  }
+
+  add.onclick=saveSnapshot;
+
+  P2.menu.push({
+    order:35,
+    label:'{{slate}} Share to Slate',
+    show:c=>!c.gone&&c.t!=null,
+    run:open
+  });
+
+  // Restore saved snapshots when the user opens their Slate.
+  let lastUser=null;
+
+  setInterval(()=>{
+    if(window.me&&lastUser!==me.id){
+      lastUser=me.id;
+      renderSaved();
+    }
+    if(!window.me&&lastUser){
+      lastUser=null;
+    }
+  },1000);
+
+})();
+</script>
+
+<!-- END ABSOL REFINEMENT PATCH -->
+
 </body>
 </html>
