@@ -9370,60 +9370,6 @@ html body #cardSlate[data-look] .slEmpty{color:var(--ink,var(--muted))}
         const tile = [...dlg.querySelectorAll('.bubp')].find(b => b.textContent.trim() === txt && (!st || b.innerHTML.includes(st)));
         if (tile) tile.click();
         else { const inp = dlg.querySelector('input'); inp.value = txt; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
-        closeDlgs(); return;
-      }
-    } catch (e) { closeDlgs(); say('Could not duplicate that'); }
-  }
-
-  /* ---------- the menu ---------- */
-  let menu = null, target = null;
-  const closeMenu = () => { if (menu){ menu.remove(); menu = null; target = null; } };
-  function place(){
-    if (!menu || !target || !target.isConnected) return closeMenu();
-    const c = card.getBoundingClientRect(), r = target.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
-    let x = r.left + r.width / 2 - c.left - mw / 2; x = Math.max(8, Math.min(c.width - mw - 8, x));
-    let y = r.top - c.top - mh - 12;
-    if (y < 56){ y = r.bottom - c.top + 12; if (y + mh > c.height - 8) y = 56; }
-    menu.style.left = x + 'px'; menu.style.top = y + 'px';
-  }
-  function open(d){
-    closeMenu(); target = d; menu = mk('div'); menu.id = 'slTools'; card.append(menu); main(); try { navigator.vibrate && navigator.vibrate(14); } catch (e) {}
-  }
-  const btn = (icon, label, fn, cls) => { const b = mk('button', cls || ''); b.type = 'button'; b.append(mk('b', '', icon), document.createTextNode(label)); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
-  function main(){
-    const d = target, id = d.dataset.id;
-    menu.className = ''; menu.replaceChildren(
-      btn('⬆️', 'Front', () => { Z[id] = ++top; saveZ(); paintZ(); closeMenu(); }),
-      btn('⬇️', 'Back', () => { Z[id] = --bot; saveZ(); paintZ(); closeMenu(); }),
-      btn('📄', 'Duplicate', () => { closeMenu(); duplicate(d); }),
-      btn('🌀', 'Motion', motion),
-      btn('🗑️', 'Delete', () => { const x = d.querySelector('.chX'); closeMenu(); if (x) x.click(); }, 'del')
-    ); place();
-  }
-  const NAMES = { auto: 'Auto', still: 'Still', float: 'Float', pulse: 'Pulse', spin: 'Spin', wobble: 'Wobble' };
-  function motion(){
-    const d = target, id = d.dataset.id, M = window.SlateMotion;
-    if (!M){ say('Motion patch is missing'); return closeMenu(); }
-    const cur = M.get(id); menu.className = 'chips';
-    menu.replaceChildren(btn('‹', '', main), ...M.styles.map(s => { const b = mk('button', s === cur ? 'on' : '', NAMES[s]); b.type = 'button'; b.onclick = e => { e.stopPropagation(); M.set(id, s); closeMenu(); }; return b; }));
-    place();
-  }
-
-  /* ---------- long press ---------- */
-  let tm = null, sx = 0, sy = 0;
-  board.addEventListener('pointerdown', e => {
-    if (!editing()) return;
-    clearTimeout(tm); tm = null;
-    const d = e.target.closest(ITEM);
-    if (!d || e.target.closest('.chX,.chH,.pxE')) return;
-    sx = e.clientX; sy = e.clientY;
-    tm = setTimeout(() => { tm = null; open(d); }, 480);
-  }, true);
-  board.addEventListener('pointermove', e => { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 10){ clearTimeout(tm); tm = null; } }, true);
-  ['pointerup', 'pointercancel'].forEach(t => board.addEventListener(t, () => { clearTimeout(tm); tm = null; }, true));
-  card.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && e.target.closest(ITEM) !== target) closeMenu(); }, true);
-  new MutationObserver(() => { if (!editing()) closeMenu(); }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
-})();
 </script>
 
 </body>
