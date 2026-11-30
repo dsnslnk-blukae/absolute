@@ -8884,6 +8884,279 @@ html body #cardSlate[data-look] .slEmpty{color:var(--ink,var(--muted))}
   SlateDock.register('board.daytime', () => { setLook('auto'); say('Your board now follows the time of day'); });
 })();
 </script>
+<style>
+#slBoard{isolation:isolate}
+#slBoard:has(.pxm) .slEmpty,#slBoard:has(.pxs path) .slEmpty{display:none!important}
+.pxm{position:absolute;z-index:-1;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none}
+.pxc{container-type:inline-size;width:100%}
+.pxm>svg{display:block;width:100%!important;height:auto!important;max-height:none!important}
+.pxm.pxu{z-index:3;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28))}
+.pxm.pxsm::before{content:"";position:absolute;inset:-12px}
+#slBoard.edit .pxm{pointer-events:auto}
+.pxm.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:10px}
+.pxm.sel .chX,.pxm.sel .chH,.pxm.sel .pxE{display:grid}
+.pxm img{display:block;width:100%;aspect-ratio:1;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.pxE{display:none;position:absolute;z-index:3;right:-12px;top:-12px;width:24px;height:24px;padding:0;place-items:center;border-radius:50%!important;background:var(--accent);color:var(--accent-text);font-size:13px}
+.pxpol{background:#fff;padding:6cqw 6cqw 0;border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.28)}
+.pxpol img{border-radius:2px;background:#ddd}
+.pcap{height:17cqw;display:grid;place-items:center;color:#3b3b44;font:600 8.5cqw "Segoe Print","Bradley Hand","Comic Sans MS",cursive;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pxfrm.pxarch img{border:4.5cqw solid #fff;border-radius:50% 50% 8px 8px/42% 42% 8px 8px;box-shadow:0 8px 18px rgba(0,0,0,.28);background:#fff}
+.pxfrm.pxcircle img{border:4cqw solid #fff;border-radius:50%;box-shadow:0 8px 18px rgba(0,0,0,.28);background:#fff}
+.pxfrm.pxfilm{position:relative;background:#1b1b1f;padding:7cqw 17cqw;border-radius:5px;box-shadow:0 8px 18px rgba(0,0,0,.3)}
+.pxfrm.pxfilm::before,.pxfrm.pxfilm::after{content:"";position:absolute;top:3cqw;bottom:3cqw;width:7cqw;background:repeating-linear-gradient(180deg,#efece2 0 5cqw,transparent 5cqw 10cqw);border-radius:2px;opacity:.9}
+.pxfrm.pxfilm::before{left:5cqw}.pxfrm.pxfilm::after{right:5cqw}
+.pxfrm.pxfilm img{border-radius:2px}
+.pxs{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;overflow:visible}
+.pxs .th{fill:none;stroke-width:2.4;stroke-linecap:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 2px 1px rgba(0,0,0,.25))}
+.pxs .hit{fill:none;stroke:transparent;stroke-width:22;vector-effect:non-scaling-stroke}
+#slBoard.edit .pxs .hit{pointer-events:stroke}
+.pxs .on{stroke-dasharray:6 5}
+.pxl{position:absolute;inset:0;z-index:4;pointer-events:none}
+.pxe,.pxd{position:absolute;display:grid;place-items:center;width:24px;height:24px;padding:0;border-radius:50%!important;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;font-size:15px;line-height:1}
+.pxe{background:var(--accent);border:2px solid #fff}
+.pxd{background:var(--danger);color:#fff}
+#slPhotoDlg,#slDecDlg{max-height:80vh}
+.pxg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 4px}
+.pxt{display:grid;place-items:center;gap:6px;padding:14px 6px;border-radius:18px;background:var(--surface2);color:var(--text);font-weight:700;font-size:13px}
+.pxt:active{transform:scale(.95)}
+.pxt svg{width:44px;height:44px}
+.pxt b{font-size:26px;font-weight:400;line-height:1}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slatePX) return; window.__slatePX = true;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!board || !editBtn || !window.SlateDock){ console.warn('[slate photos/decor] needs the Slate and the dock patch'); return; }
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const NS = 'http://www.w3.org/2000/svg';
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const editing = () => editBtn.classList.contains('on');
+  const KEY = () => 'absol-slate-p:' + me.id;
+  const MAXP = 8, MAXN = 30;
+  const COL = {
+    tape: ['#ff9ec4', '#8fe3c8', '#ffe08a', '#9ccfff', '#c9b3ff'],
+    pin: ['#ef5350', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc'],
+    clip: ['#9aa3b2', '#e0b04a', '#ff7aa8', '#4fc3f7', '#7bd88f'],
+    str: ['#e5484d', '#f5a524', '#3b82f6', '#22c55e', '#f5f5f5']
+  };
+  const ART = {
+    tape: c => '<svg viewBox="0 0 90 30" style="aspect-ratio:90/30"><path d="M4 4H86L88 8L86 12L88 16L86 20L88 24L86 26H4L2 22L4 18L2 14L4 10L2 6Z" fill="' + c + '" fill-opacity=".82"/><path d="M18 4L10 26M40 4L32 26M62 4L54 26M84 4L76 26" stroke="#fff" stroke-opacity=".28" stroke-width="3"/></svg>',
+    pin: c => '<svg viewBox="0 0 32 44" style="aspect-ratio:32/44"><path d="M16 22V41" stroke="#8b8f98" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="16" cy="27" rx="7" ry="2.2" fill="' + c + '"/><circle cx="16" cy="14" r="11" fill="' + c + '"/><circle cx="12" cy="10" r="3.4" fill="#fff" fill-opacity=".55"/></svg>',
+    clip: c => '<svg viewBox="0 0 24 48" style="aspect-ratio:24/48"><path d="M8 32V12a6 6 0 0 1 12 0v25a9 9 0 0 1-18 0V16" fill="none" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  let items = [], sel = null, loadedFor = null;
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(items)); return true; } catch (e) { return false; } };
+  const hasImg = it => it.k === 'pol' || it.k === 'frm';
+
+  /* ---------- layers ---------- */
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'pxs'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+  const lay = mk('div', 'pxl');
+  const sref = {};
+  const place = (d, it) => {
+    d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%';
+    d.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
+  };
+  const pathOf = it => {
+    const x1 = it.x1 * 100, y1 = it.y1 * 100, x2 = it.x2 * 100, y2 = it.y2 * 100;
+    const sag = 6 + Math.hypot(x2 - x1, y2 - y1) * .16;
+    return 'M' + x1 + ' ' + y1 + 'Q' + (x1 + x2) / 2 + ' ' + ((y1 + y2) / 2 + sag) + ' ' + x2 + ' ' + y2;
+  };
+  const midOf = it => [(it.x1 + it.x2) / 2, (it.y1 + it.y2) / 2 + (6 + Math.hypot(it.x2 - it.x1, it.y2 - it.y1) * 100 * .16) / 200];
+  const at = (e, x, y) => { e.style.left = x * 100 + '%'; e.style.top = y * 100 + '%'; };
+
+  function build(it){
+    const d = mk('div', 'pxm'); d.dataset.id = it.id;
+    if (it.k === 'pol'){
+      const c = mk('div', 'pxc'), f = mk('div', 'pxpol'), im = mk('img'); im.src = it.src; im.draggable = false;
+      f.append(im, mk('div', 'pcap', it.txt || '')); c.append(f); d.append(c);
+    } else if (it.k === 'frm'){
+      const c = mk('div', 'pxc'), f = mk('div', 'pxfrm px' + it.f), im = mk('img'); im.src = it.src; im.draggable = false;
+      f.append(im); c.append(f); d.append(c);
+    } else {
+      d.classList.add('pxu', 'pxk-' + it.k); if (it.k !== 'tape') d.classList.add('pxsm');
+      d.insertAdjacentHTML('beforeend', ART[it.k](it.c));
+    }
+    place(d, it);
+    const x = mk('button', 'chX', '×'), h = mk('button', 'chH');
+    x.type = h.type = 'button';
+    x.onpointerdown = e => e.stopPropagation();
+    x.onclick = e => { e.stopPropagation(); remove(it.id); };
+    h.onpointerdown = e => scaleStart(e, it, d);
+    d.append(x, h);
+    if (it.k === 'pol'){
+      const ed = mk('button', 'pxE', '✎'); ed.type = 'button';
+      ed.onpointerdown = e => e.stopPropagation();
+      ed.onclick = e => { e.stopPropagation(); caption(it, d); };
+      d.append(ed);
+    }
+    d.addEventListener('pointerdown', e => {
+      if (!editing() || e.target.closest('.chX,.chH,.pxE')) return;
+      select(it.id); moveStart(e, d, it);
+    });
+    return d;
+  }
+  function buildStr(it){
+    const g = document.createElementNS(NS, 'g');
+    const th = document.createElementNS(NS, 'path'), hit = document.createElementNS(NS, 'path');
+    th.setAttribute('class', 'th'); th.setAttribute('stroke', it.c); hit.setAttribute('class', 'hit');
+    g.append(th, hit); svg.append(g);
+    const h1 = mk('button', 'pxe'), h2 = mk('button', 'pxe'), dx = mk('button', 'pxd', '×');
+    [h1, h2, dx].forEach(b => { b.type = 'button'; b.hidden = true; lay.append(b); });
+    sref[it.id] = { th, hit, h1, h2, dx };
+    hit.addEventListener('pointerdown', e => {
+      if (!editing()) return; e.stopPropagation(); select(it.id);
+      dragPts(e, hit, it, [['x1', 'y1'], ['x2', 'y2']]);
+    });
+    h1.onpointerdown = e => { e.stopPropagation(); dragPts(e, h1, it, [['x1', 'y1']]); };
+    h2.onpointerdown = e => { e.stopPropagation(); dragPts(e, h2, it, [['x2', 'y2']]); };
+    dx.onpointerdown = e => e.stopPropagation();
+    dx.onclick = e => { e.stopPropagation(); remove(it.id); };
+    paintStr(it);
+  }
+  function paintStr(it){
+    const r = sref[it.id]; if (!r) return;
+    const dd = pathOf(it); r.th.setAttribute('d', dd); r.hit.setAttribute('d', dd);
+    at(r.h1, it.x1, it.y1); at(r.h2, it.x2, it.y2); const m = midOf(it); at(r.dx, m[0], m[1] + .06);
+    const on = sel === it.id; r.th.classList.toggle('on', on && editing()); r.h1.hidden = r.h2.hidden = r.dx.hidden = !(on && editing());
+  }
+  function draw(){
+    board.querySelectorAll('.pxm').forEach(d => d.remove());
+    svg.replaceChildren(); lay.replaceChildren(); Object.keys(sref).forEach(k => delete sref[k]);
+    items.forEach(it => it.k === 'str' ? buildStr(it) : board.appendChild(build(it)));
+    board.append(svg, lay);
+    select(sel && items.some(i => i.id === sel) ? sel : null);
+  }
+  function select(id){
+    sel = id;
+    board.querySelectorAll('.pxm').forEach(d => d.classList.toggle('sel', d.dataset.id === id));
+    items.forEach(it => { if (it.k === 'str') paintStr(it); });
+  }
+  function remove(id){ items = items.filter(i => i.id !== id); sel = null; draw(); save(); }
+
+  /* ---------- dragging ---------- */
+  function frac(e){ const r = board.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+  function moveStart(e, d, it){
+    e.preventDefault(); const p0 = frac(e), x0 = it.x, y0 = it.y;
+    try { d.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => { const p = frac(ev); it.x = clamp(x0 + p[0] - p0[0], .03, .97); it.y = clamp(y0 + p[1] - p0[1], .05, .97); place(d, it); };
+    const up = () => { d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); save(); };
+    d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+  }
+  function scaleStart(e, it, d){
+    e.preventDefault(); e.stopPropagation();
+    const h = e.currentTarget, rc = d.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+    const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0 = Math.atan2(e.clientY - cy, e.clientX - cx), s0 = it.s, r0 = it.r || 0;
+    try { h.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => {
+      it.s = clamp(s0 * Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0, .06, .9);
+      it.r = Math.round(r0 + (Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0) * 180 / Math.PI);
+      place(d, it);
+    };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  }
+  function dragPts(e, el, it, keys){
+    e.preventDefault(); const p0 = frac(e), o = keys.map(k => [it[k[0]], it[k[1]]]);
+    try { el.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => {
+      const p = frac(ev);
+      keys.forEach((k, i) => { it[k[0]] = clamp(o[i][0] + p[0] - p0[0], .02, .98); it[k[1]] = clamp(o[i][1] + p[1] - p0[1], .04, .98); });
+      paintStr(it);
+    };
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); save(); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  board.addEventListener('pointerdown', e => { if (editing() && !e.target.closest('.pxm,.pxs .hit,.pxl button')) select(null); });
+  new MutationObserver(() => { if (!editing()) select(null); else select(sel); }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- adding ---------- */
+  function add(o){
+    if (items.length >= MAXN) return say('A Slate holds up to ' + MAXN + ' photos and decorations');
+    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...o };
+    items.push(it);
+    if (!save()){ items.pop(); return say('Not enough storage space for that'); }
+    draw(); select(it.id);
+  }
+  const photoCount = () => items.filter(hasImg).length;
+  async function shrink(file){
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(img.naturalWidth, img.naturalHeight), px = Math.min(440, s), c = mk('canvas');
+    c.width = c.height = px; c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, px, px);
+    URL.revokeObjectURL(url); return c.toDataURL('image/jpeg', .72);
+  }
+  function pick(cb){
+    if (photoCount() >= MAXP) return say('A Slate holds up to ' + MAXP + ' photos');
+    const f = mk('input'); f.type = 'file'; f.accept = 'image/*';
+    f.onchange = () => { const file = f.files && f.files[0]; if (file) shrink(file).then(cb).catch(() => say('Could not read that photo')); };
+    f.click();
+  }
+  const dlg = (id, title, hintTxt) => {
+    const d = mk('dialog'); d.id = id; d.className = 'abSheet';
+    const g = mk('div', 'pxg'), b = mk('button', 'ghost', 'Close'), r = mk('div', 'row'); b.onclick = () => d.close(); r.append(b);
+    d.append(mk('h2', '', title), mk('p', 'hint', hintTxt), g, r); document.body.appendChild(d); return [d, g];
+  };
+
+  /* caption editor */
+  function caption(it, d){
+    const dd = mk('dialog'); dd.className = 'abSheet';
+    const inp = mk('input'); inp.maxLength = 28; inp.value = it.txt || ''; inp.placeholder = 'Write a caption';
+    const done = v => { dd.close(); dd.remove(); if (v !== null){ it.txt = v; const c = d.querySelector('.pcap'); if (c) c.textContent = v; save(); } };
+    const no = mk('button', 'ghost', 'Cancel'), ok = mk('button', '', 'Save'), r = mk('div', 'row'); r.style.marginTop = '12px';
+    no.onclick = () => done(null); ok.onclick = () => done(inp.value.trim());
+    dd.addEventListener('cancel', () => done(null));
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value.trim()); });
+    r.append(no, ok); dd.append(mk('h2', '', 'Caption'), inp, r); document.body.appendChild(dd); dd.showModal(); inp.focus();
+  }
+
+  /* polaroid + frames */
+  const [fd, fg] = dlg('slPhotoDlg', 'Photo frame', 'Pick a frame, then choose a photo from your phone.');
+  [['arch', 'Arch', '⛩️'], ['circle', 'Circle', '⚪'], ['film', 'Film strip', '🎞️']].forEach(([f, n, e]) => {
+    const t = mk('button', 'pxt'); t.type = 'button'; t.append(mk('b', '', e), document.createTextNode(n));
+    t.onclick = () => { fd.close(); pick(src => add({ k: 'frm', f, src, x: rnd(.4, .6), y: rnd(.35, .55), s: .42, r: Math.round(rnd(-8, 8)) })); };
+    fg.append(t);
+  });
+  /* decor pickers */
+  const [dd, dg] = dlg('slDecDlg', 'Decor', '');
+  const dh = dd.querySelector('.hint');
+  function decor(kind, title){
+    dd.querySelector('h2').textContent = title; dh.textContent = 'Tap a colour to add one. Add as many as you like.';
+    dg.replaceChildren(...COL[kind].map(c => {
+      const t = mk('button', 'pxt'); t.type = 'button';
+      if (kind === 'str'){ const s = mk('b', '', '〰️'); s.style.color = c; t.append(s); t.insertAdjacentHTML('beforeend', '<i style="display:block;width:34px;height:6px;border-radius:4px;background:' + c + '"></i>'); }
+      else t.insertAdjacentHTML('beforeend', ART[kind](c));
+      t.onclick = () => {
+        dd.close();
+        if (kind === 'tape') add({ k: 'tape', c, x: rnd(.35, .65), y: rnd(.3, .5), s: .3, r: Math.round(rnd(-14, 14)) });
+        else if (kind === 'pin') add({ k: 'pin', c, x: rnd(.35, .65), y: rnd(.3, .5), s: .09, r: 0 });
+        else if (kind === 'clip') add({ k: 'clip', c, x: rnd(.35, .65), y: rnd(.3, .5), s: .07, r: Math.round(rnd(-25, 25)) });
+        else { const o = rnd(-.05, .08); add({ k: 'str', c, x1: .18, y1: .3 + o, x2: .82, y2: .42 + o }); }
+      };
+      return t;
+    }));
+    dd.showModal();
+  }
+
+  /* ---------- load per account ---------- */
+  setInterval(() => {
+    if (typeof me !== 'undefined' && me && loadedFor !== me.id){
+      loadedFor = me.id;
+      try { items = JSON.parse(localStorage.getItem(KEY()) || '[]'); if (!Array.isArray(items)) items = []; } catch (e) { items = []; }
+      draw();
+    }
+  }, 1000);
+
+  SlateDock.register('photos.polaroid', () => pick(src => add({ k: 'pol', src, txt: '', x: rnd(.42, .58), y: rnd(.36, .5), s: .46, r: Math.round(rnd(-8, 8)) })));
+  SlateDock.register('photos.frame', () => fd.showModal());
+  SlateDock.register('decor.tape', () => decor('tape', 'Washi tape'));
+  SlateDock.register('decor.pins', () => decor('pin', 'Pins'));
+  SlateDock.register('decor.clips', () => decor('clip', 'Paper clips'));
+  SlateDock.register('decor.strings', () => decor('str', 'Strings'));
+})();
+</script>
 
 </body>
 </html>
