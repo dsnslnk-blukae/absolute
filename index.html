@@ -9371,6 +9371,194 @@ html body #cardSlate[data-look] .slEmpty{color:var(--ink,var(--muted))}
         if (tile) tile.click();
         else { const inp = dlg.querySelector('input'); inp.value = txt; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
 </script>
+<style>
+html body #list #slDock{margin:0 8px 10px;padding:4px;gap:6px;align-items:stretch;border:0;background:var(--surface);border-radius:var(--o-md,26px);height:var(--swh,auto)}
+html body #list #slDock .dk{align-self:stretch;padding:0 14px;font-size:14px;font-weight:700;background:var(--surface2);color:var(--accent2);border-radius:10px 12px 10px 13px/11px 10px 13px 11px}
+#list.sled #cardSlate .slEmpty::after{content:"Tap Charms or Create to decorate"}
+#slBoard{isolation:isolate}
+#slBoard.edit .chm,#slBoard.edit .txm,#slBoard.edit .pxm{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion:no-preference){#slBoard.mvidle:not(.edit) .pxm>.pxc{animation:mvSwayI 6s ease-in-out infinite}}
+#slBoard .mvoff,#slBoard .mvoff *{animation:none!important}
+#slBoard .mvoff{translate:none!important}
+#slLP{position:fixed;z-index:2147483000;display:none;gap:2px;padding:4px;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none;border-radius:20px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.3)}
+#slLP::-webkit-scrollbar{display:none}
+#slLP.show{display:flex;animation:lpIn .14s ease-out}
+#slLP button{flex:none;display:grid;justify-items:center;gap:3px;min-width:54px;padding:8px 10px;border-radius:16px;background:transparent;color:var(--text);font-size:11px;font-weight:700;white-space:nowrap}
+#slLP button b{font-size:18px;font-weight:400;line-height:1}
+#slLP button:active{background:var(--surface2)}
+#slLP button.on{background:var(--accent);color:var(--accent-text)}
+#slLP button.del{color:var(--danger)}
+@keyframes lpIn{from{opacity:0;transform:translateY(6px) scale(.96)}}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slateLP) return; window.__slateLP = true;
+  const $ = id => document.getElementById(id);
+  const board = $('slBoard'), editBtn = $('slEdit'), dock = $('slDock'), sw = $('switch'), cat = $('slCatDlg');
+  if (!board || !editBtn || !dock || !cat){ console.warn('[slate tools] needs the Slate and the dock'); return; }
+  const say = t => { try { toast(t); } catch (e) {} };
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const ITEM = '.chm,.txm,.pxm';
+  const editing = () => editBtn.classList.contains('on');
+  const uid = () => (typeof me !== 'undefined' && me) ? me.id : null;
+  const click = id => { const o = $(id); if (o) o.click(); };
 
+  dock.querySelectorAll('.sep,.dk.main').forEach(n => n.remove());
+  [...dock.querySelectorAll('.dk')].forEach(b => { if (/(Draw|Motion|Tools)$/.test(b.textContent.trim())) b.remove(); });
+  const dk = (emoji, label, fn) => { const b = mk('button', 'dk'); b.type = 'button'; b.append(mk('b', '', emoji), document.createTextNode(label)); b.onclick = fn; return b; };
+  function openCreate(){
+    cat.querySelector('h2').textContent = 'Create';
+    cat.querySelector('.og').replaceChildren(...[['📝', 'Note', 'noteOpen'], ['💬', 'Bubble', 'bubbleOpen'], ['✏️', 'Draw', null]].map(([e, t, id]) => {
+      const b = mk('button', 'opt' + (id ? ' live' : '')); b.type = 'button';
+      b.append(mk('b', '', e), document.createTextNode(t), mk('small', '', id ? 'Ready' : 'Soon'));
+      b.onclick = () => { if (id){ cat.close(); click(id); } else say('Draw is coming soon'); };
+      return b;
+    }));
+    cat.showModal();
+  }
+  dock.prepend(dk('✨', 'Charms', () => click('charmOpen')), dk('✏️', 'Create', openCreate));
+  dock.dispatchEvent(new Event('scroll'));
+
+  if (sw){
+    const syncH = () => { const h = sw.getBoundingClientRect().height; if (h > 20) dock.style.setProperty('--swh', h + 'px'); };
+    new ResizeObserver(syncH).observe(sw); syncH();
+  }
+
+  const ZK = () => 'absol-slate-z:' + uid(), MK = () => 'absol-slate-mv:' + uid();
+  let Z = {}, MV = {}, top = 1000, bot = -1000, loaded = null;
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const get = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
+  function paint(){
+    board.querySelectorAll(ITEM).forEach(d => {
+      const id = d.dataset.id, z = Z[id];
+      if (z != null && d.style.zIndex !== String(z)) d.style.zIndex = z;
+      const off = !!MV[id]; if (d.classList.contains('mvoff') !== off) d.classList.toggle('mvoff', off);
+    });
+  }
+  let rq = 0;
+  new MutationObserver(() => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; paint(); }); })
+    .observe(board, { childList: true, attributes: true, attributeFilter: ['style'], subtree: true });
+  setInterval(() => {
+    const u = uid();
+    if (u && loaded !== u){
+      loaded = u; Z = get(ZK()); MV = get(MK());
+      const v = Object.values(Z); top = Math.max(1000, ...v); bot = Math.min(-1000, ...v); paint();
+    }
+  }, 1000);
+
+  const reactOn = () => get('absol-motion').react !== false;
+  const hitItem = e => [...board.querySelectorAll(ITEM)].filter(d => { const r = d.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; })
+    .sort((a, b) => (+getComputedStyle(b).zIndex || 0) - (+getComputedStyle(a).zIndex || 0))[0];
+  function spark(d){
+    let l = board.querySelector('.mvfx'); if (!l){ l = mk('div', 'mvfx'); board.append(l); }
+    const b = board.getBoundingClientRect(), r = d.getBoundingClientRect();
+    for (let i = 0; i < 4; i++){
+      const s = mk('span', '', '✨');
+      s.style.left = (r.left - b.left + r.width * (.3 + Math.random() * .4)) + 'px'; s.style.top = (r.top - b.top + r.height / 3) + 'px';
+      s.style.setProperty('--dx', (Math.random() * 68 - 34) + 'px'); s.style.setProperty('--dy', (-45 - Math.random() * 45) + 'px');
+      s.style.animationDelay = (i * 60) + 'ms'; l.append(s); setTimeout(() => s.remove(), 1200);
+    }
+  }
+  board.addEventListener('click', e => {
+    if (editing()) return;
+    const d = hitItem(e); if (!d) return;
+    const off = d.classList.contains('mvoff');
+    if (d.classList.contains('chm')){ if (off) e.stopImmediatePropagation(); return; }
+    if (off || !reactOn()) return;
+    d.classList.remove('mvr-pop'); void d.offsetWidth; d.classList.add('mvr-pop'); setTimeout(() => d.classList.remove('mvr-pop'), 700);
+    spark(d);
+  }, true);
+
+  const lp = mk('div'); lp.id = 'slLP'; document.body.append(lp);
+  let target = null, timer = 0, p0 = null;
+  const hide = () => { lp.classList.remove('show'); target = null; };
+  const rgb = c => { const e = document.createElement('i'); e.style.color = c; document.body.appendChild(e); const v = getComputedStyle(e).color; e.remove(); return v; };
+  const closeDlgs = () => ['charmDlg', 'noteDlg', 'bubDlg', 'slCatDlg', 'slDecDlg'].forEach(id => { const x = $(id); if (x && x.open) x.close(); });
+
+  function dup(d){
+    try {
+      if (d.classList.contains('chm')){
+        const u = d.querySelector('use'), key = u ? (u.getAttribute('href') || '').replace('#ch-', '') : '';
+        click('charmOpen');
+        const all = document.querySelector('#charmTray .cht .chip'); if (all) all.click();
+        const tile = [...document.querySelectorAll('#charmTray .cho')].find(b => { const x = b.querySelector('use'); return x && x.getAttribute('href') === '#ch-' + key; });
+        if (!tile) throw 0; tile.click(); closeDlgs(); return;
+      }
+      if (d.classList.contains('pxm')){
+        const k = [...d.classList].find(c => /^pxk-/.test(c));
+        if (!k) return say('Pick the photo again to add another one');
+        const label = { 'pxk-tape': 'Tape', 'pxk-pin': 'Pins', 'pxk-clip': 'Paper clips' }[k];
+        const dec = [...dock.querySelectorAll('.dk')].find(b => /Decor$/.test(b.textContent.trim()));
+        if (!dec || !label) throw 0;
+        dec.click();
+        const opt = [...cat.querySelectorAll('.opt')].find(b => b.textContent.includes(label)); if (!opt) throw 0; opt.click();
+        const art = d.querySelector('svg').innerHTML;
+        const tile = [...$('slDecDlg').querySelectorAll('.pxt')].find(t => { const s = t.querySelector('svg'); return s && s.innerHTML === art; });
+        if (!tile) throw 0; tile.click(); closeDlgs(); return;
+      }
+      const note = d.querySelector('.note'), bub = d.querySelector('.bub');
+      if (note){
+        click('noteOpen');
+        const dlg = $('noteDlg'), ta = dlg.querySelector('textarea');
+        ta.value = note.textContent; ta.dispatchEvent(new Event('input'));
+        const want = rgb(note.style.getPropertyValue('--nb').trim()), s = [...dlg.querySelectorAll('.nsb')];
+        const i = s.findIndex(b => rgb(b.style.background) === want); if (i >= 0) s[i].click();
+        const add = [...dlg.querySelectorAll('button')].find(b => b.textContent === 'Add note'); if (!add) throw 0; add.click(); closeDlgs(); return;
+      }
+      if (bub){
+        const txt = bub.textContent, st = [...bub.classList].find(c => /^b-/.test(c));
+        click('bubbleOpen');
+        const dlg = $('bubDlg'), all = dlg.querySelector('.cht .chip'); if (all) all.click();
+        const tile = [...dlg.querySelectorAll('.bubp')].find(b => b.textContent.trim() === txt && (!st || b.innerHTML.includes(st)));
+        if (tile) tile.click();
+        else { const inp = dlg.querySelector('input'); inp.value = txt; inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
+        closeDlgs();
+      }
+    } catch (e) { closeDlgs(); say('Could not duplicate that one'); }
+  }
+  const setZ = (d, z) => { if (!uid()) return; Z[d.dataset.id] = z; put(ZK(), Z); paint(); };
+  function toggleMotion(d){
+    if (!uid()) return; const id = d.dataset.id;
+    if (MV[id]) delete MV[id]; else MV[id] = 1;
+    put(MK(), MV); paint(); say('Motion ' + (MV[id] ? 'off' : 'on'));
+  }
+  const del = d => { const x = d.querySelector('.chX'); if (x) x.click(); };
+
+  function show(d){
+    target = d;
+    const acts = [['⬆️', 'Front', () => setZ(d, ++top)], ['⬇️', 'Back', () => setZ(d, --bot)], ['📄', 'Duplicate', () => dup(d)],
+      ['🫧', 'Motion', () => toggleMotion(d), !d.classList.contains('mvoff') ? 'on' : ''], ['🗑️', 'Delete', () => del(d), 'del']];
+    lp.replaceChildren(...acts.map(([e, t, fn, cls]) => {
+      const b = mk('button', cls || ''); b.type = 'button'; b.append(mk('b', '', e), document.createTextNode(t));
+      b.onclick = () => { hide(); fn(); }; return b;
+    }));
+    lp.style.left = '0px'; lp.style.top = '0px'; lp.classList.add('show');
+    const r = d.getBoundingClientRect(), mw = lp.offsetWidth, mh = lp.offsetHeight, vw = window.innerWidth, vh = window.innerHeight, pad = 8, minY = 60;
+    let y = r.top - mh - 10;
+    if (y < minY){
+      y = r.bottom + 10;
+      if (y + mh > vh - pad) y = Math.min(vh - mh - pad, Math.max(minY, r.top + r.height / 2 - mh / 2));
+    }
+    const x = Math.max(pad, Math.min(vw - mw - pad, r.left + r.width / 2 - mw / 2));
+    lp.style.left = x + 'px'; lp.style.top = y + 'px';
+    try { navigator.vibrate && navigator.vibrate(10); } catch (e) {}
+  }
+  board.addEventListener('pointerdown', e => {
+    clearTimeout(timer); timer = 0;
+    const d = e.target.closest ? e.target.closest(ITEM) : null;
+    if (!d || !editing() || e.target.closest('.chX,.chH,.pxE')) return;
+    p0 = [e.clientX, e.clientY];
+    timer = setTimeout(() => { timer = 0; if (d.isConnected && editing()) show(d); }, 480);
+  }, true);
+  board.addEventListener('pointermove', e => { if (timer && p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 9){ clearTimeout(timer); timer = 0; } }, true);
+  ['pointerup', 'pointercancel'].forEach(n => board.addEventListener(n, () => { clearTimeout(timer); timer = 0; }, true));
+  board.addEventListener('contextmenu', e => { if (editing()) e.preventDefault(); });
+  document.addEventListener('pointerdown', e => { if (target && !lp.contains(e.target)) hide(); }, true);
+  window.addEventListener('resize', hide);
+  new MutationObserver(() => { if (!editing()) hide(); }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
+  
 </body>
 </html>
