@@ -10053,6 +10053,85 @@ html body #msgs .att.fun.sec{cursor:pointer}
   }
 })();
 </script>
-  
+  <!-- PATCH 3 · Flat re-skin of the Fun UI with Absol's own tokens (no gradients). Paste under the last line, below Patch 2 -->
+<style>
+/* Share sheet: flat surface2 tiles, organic radii, your --o-sh shadows, theme accent only */
+html body #attSheet{background:var(--surface)!important;border-radius:var(--o-lg)!important;box-shadow:var(--o-sh-2)!important}
+html body #attSheet .act{background:var(--surface2)!important;color:var(--accent2);border-radius:var(--o-md);box-shadow:var(--o-sh-1)!important}
+html body #attSheet .act:active{transform:scale(.96);box-shadow:none!important}
+html body #attSheet .act>span{background:color-mix(in srgb,var(--accent) 18%,var(--surface));color:var(--accent2);border-radius:var(--o-av);box-shadow:none}
+
+/* Fun dialog */
+html body #funDlg{background:var(--surface)!important;border-radius:var(--o-lg)!important;box-shadow:var(--o-sh-2)!important}
+#funDlg .fgem{background:color-mix(in srgb,var(--accent) 18%,var(--surface2));color:var(--accent2);border-radius:var(--o-av);box-shadow:var(--o-sh-1)}
+html body #funDlg textarea,html body #funDlg input{background:var(--surface2)!important;border-radius:var(--o-md);box-shadow:none}
+html body #funDlg .row button{border-radius:var(--o-md)}
+html body #funDlg .row button:not(.ghost){background:var(--accent)!important;color:var(--accent-text);box-shadow:var(--o-sh-1)!important}
+html body #funDlg .row button:not(.ghost):active{transform:scale(.97);box-shadow:none!important}
+html body #funDlg .row button.ghost{background:transparent!important;color:var(--accent);box-shadow:none!important}
+#funDlg .fball{background:var(--surface2);color:var(--accent2);border-radius:var(--o-av);box-shadow:var(--o-sh-2)}
+#funDlg .fans{background:var(--surface2);color:var(--muted);border-radius:var(--o-md);box-shadow:var(--o-sh-1)}
+#funDlg .fstage .fb8{filter:drop-shadow(0 10px 8px rgba(0,0,0,.35))}
+
+/* Cards in the chat */
+html body #msgs .att.fun{background:var(--surface);color:var(--text);border-radius:var(--o-md);box-shadow:var(--o-sh-1)}
+html body #msgs .att.fun .ai,html body #msgs .att.fun.gx .ai{background:color-mix(in srgb,var(--accent) 18%,var(--surface2))!important;color:var(--accent2)!important;border-radius:var(--o-av);box-shadow:none}
+html body #msgs .att.fun b{color:var(--text)}
+html body #msgs .att.fun .as,html body #msgs .att.fun .fq{color:var(--muted);opacity:1}
+html body #msgs .att.fun .fball8{filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}
+.att.fun .fbar{background:var(--accent)}
+</style>
+<script>
+(function(){
+  const FUN = window.FUN, sheet = document.getElementById('attSheet');
+  if (!FUN || !FUN.v2 || !sheet){ console.warn('[fun patch 3] paste Patch 2 first'); return; }
+  if (FUN.v3) return; FUN.v3 = 1;
+  /* Flat 8-ball: solid shapes only; the answer window uses your accent colour */
+  const ANS = [
+    ['It is certain', 'It is decidedly so', 'Without a doubt', 'Yes, definitely', 'You may rely on it', 'As I see it, yes', 'Most likely', 'Outlook good', 'Yes', 'Signs point to yes'],
+    ['Reply hazy, try again', 'Ask again later', 'Better not tell you now', 'Cannot predict now', 'Concentrate and ask again'],
+    ["Don't count on it", 'My reply is no', 'My sources say no', 'Outlook not so good', 'Very doubtful']];
+  const SYM = ['\u2713', '?', '\u2715'], COL = ['#3f9a6b', '#c8963e', '#c4575c'];
+  const ball = () =>
+    '<svg class="fb8" viewBox="0 0 160 160" aria-hidden="true">' +
+    '<ellipse cx="80" cy="152" rx="46" ry="6" fill="#000" opacity=".25"/>' +
+    '<circle cx="80" cy="78" r="70" fill="#17142a"/>' +
+    '<ellipse cx="54" cy="38" rx="24" ry="11" transform="rotate(-28 54 38)" fill="#fff" opacity=".14"/>' +
+    '<circle cx="80" cy="80" r="36" fill="#0a0814"/>' +
+    '<g class="face"><circle cx="80" cy="80" r="25" fill="#fff"/><text x="80" y="91" text-anchor="middle" font-size="32" font-weight="800" font-family="system-ui,sans-serif" fill="#111">8</text></g>' +
+    '<g class="tri"><polygon points="54,60 106,60 80,104" style="fill:var(--accent)" stroke-linejoin="round"/>' +
+    '<text class="sym" x="80" y="84" text-anchor="middle" font-size="24" font-weight="800" font-family="system-ui,sans-serif" style="fill:var(--accent-text)"></text></g></svg>';
+  FUN.r['8'] = a => {
+    const k = [0, 1, 2].includes(a.k) ? a.k : 1;
+    const b = el('div', { className: 'fball8' }); b.innerHTML = ball();
+    b.firstChild.classList.add('rev'); b.querySelector('.sym').textContent = SYM[k];
+    const fa = el('span', { className: 'fa', textContent: String(a.r || '').slice(0, 60) }); fa.style.setProperty('color', COL[k], 'important');
+    return el('div', { className: 'att fun f8' }, b,
+      el('div', { className: 'tx' }, el('span', { className: 'fq', textContent: '\u201c' + String(a.q || '').slice(0, 200) + '\u201d' }), fa));
+  };
+  function ask(){
+    const q = el('input', { placeholder: 'Ask a yes/no question\u2026', maxLength: 120 });
+    const stage = el('div', { className: 'fstage' }); stage.innerHTML = ball();
+    const svg = stage.firstChild, sym = svg.querySelector('.sym');
+    const ans = el('div', { className: 'fans', textContent: 'Think of a question\u2026' });
+    const go = el('button', { textContent: 'Shake' }); let res = null;
+    go.onclick = async () => {
+      if (res){ go.disabled = true; const ok = await FUN.send({ fun: '8', q: res.q, r: res.r, k: res.k }, '\ud83c\udfb1 ' + res.r); if (ok) FUN.close(); else go.disabled = false; return; }
+      const text = q.value.trim(); if (!text) return toast('Type a question first');
+      go.disabled = true; q.disabled = true; svg.classList.add('fshake');
+      await FUN.sleep(1100);
+      const all = ANS.flat(), i = FUN.rnd(all.length), k = i < 10 ? 0 : i < 15 ? 1 : 2;
+      res = { q: text, r: all[i], k };
+      svg.classList.remove('fshake'); sym.textContent = SYM[k]; svg.classList.add('rev');
+      ans.textContent = res.r; ans.style.color = COL[k]; ans.classList.add('on');
+      go.textContent = 'Send to chat'; go.disabled = false;
+    };
+    q.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+    FUN.show('Magic 8-ball', [q, stage, ans], [go], { sub: 'Ask it anything, then shake' });
+  }
+  const t = [...sheet.querySelectorAll('.grid .act')].find(b => b.textContent.trim() === '8-ball');
+  if (t) t.onclick = () => { sheet.close(); ask(); };
+})();
+</script>
 </body>
 </html>
