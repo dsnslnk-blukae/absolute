@@ -9833,5 +9833,226 @@ html body #list #slDock .dk{align-self:stretch;padding:0 14px;font-size:14px;fon
 })();
 </script>
 <!-- END PATCH 1 · PART 3/3 -->
+  <!-- PATCH 2 · Fun polish: password Secret, new 8-ball, design + shadows, Pet moved to Charms (paste under the last line) -->
+<style>
+html body #attSheet{padding:18px 16px 14px!important;border-radius:32px!important;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 12%,var(--surface)),var(--surface) 42%)!important}
+html body #attSheet .grid{gap:12px}
+html body #attSheet .act{--fx:var(--accent);gap:9px;padding:14px 6px 12px;border-radius:22px;color:var(--text);font-weight:700;background:linear-gradient(180deg,color-mix(in srgb,var(--fx) 17%,var(--surface2)),var(--surface2) 75%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -3px 0 rgba(0,0,0,.2),0 10px 18px -8px rgba(0,0,0,.7),0 3px 6px rgba(0,0,0,.3)!important;transition:transform .15s,box-shadow .15s}
+html body #attSheet .act:active{transform:translateY(2px) scale(.97);box-shadow:inset 0 3px 8px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.25)!important}
+html body #attSheet .act>span{width:48px;height:48px;border-radius:17px;display:grid;place-items:center;color:#150b2e;background:linear-gradient(145deg,color-mix(in srgb,var(--fx) 58%,#fff),var(--fx));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 9px 14px -5px color-mix(in srgb,var(--fx) 65%,#000)}
+html body #attSheet .grid>.act:nth-child(1){--fx:#6aa8ff}html body #attSheet .grid>.act:nth-child(2){--fx:#ffa24d}html body #attSheet .grid>.act:nth-child(3){--fx:#ff6b7a}html body #attSheet .grid>.act:nth-child(4){--fx:#52d49b}html body #attSheet .grid>.act:nth-child(5){--fx:#4fc3f7}html body #attSheet .grid>.act:nth-child(6){--fx:#b28cff}
+html body #funDlg{--fx:var(--accent);padding:0!important;border-radius:32px!important;overflow-x:hidden;background:linear-gradient(180deg,color-mix(in srgb,var(--fx) 13%,var(--surface)),var(--surface) 46%)!important;box-shadow:0 36px 70px -14px rgba(0,0,0,.78),0 14px 28px -10px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--fx) 24%,transparent)!important}
+#funDlg .fh{display:flex;align-items:center;gap:13px;padding:20px 18px 12px}
+#funDlg .fh h2{margin:0;font-size:19px;line-height:1.15}
+#funDlg .fh small{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:600}
+#funDlg .fgem{flex:none;width:50px;height:50px;border-radius:18px;display:grid;place-items:center;color:#150b2e;background:linear-gradient(145deg,color-mix(in srgb,var(--fx) 58%,#fff),var(--fx));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 11px 16px -6px color-mix(in srgb,var(--fx) 68%,#000)}
+#funDlg .fgem .i{width:27px;height:27px;margin:0}
+#funDlg .fb{padding:2px 18px 0}
+html body #funDlg textarea,html body #funDlg input{margin:5px 0;border-radius:16px;color:var(--text);background:color-mix(in srgb,var(--fx) 7%,var(--bg))!important;box-shadow:inset 0 3px 8px rgba(0,0,0,.42),inset 0 0 0 1px color-mix(in srgb,var(--fx) 22%,transparent)}
+#funDlg .row{margin:0;padding:12px 18px 18px}
+html body #funDlg .row button{border-radius:18px;padding:13px 10px;font-weight:800;transition:transform .12s,box-shadow .12s}
+html body #funDlg .row button:not(.ghost){color:#150b2e;background:linear-gradient(180deg,color-mix(in srgb,var(--fx) 52%,#fff),var(--fx))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 11px 18px -7px color-mix(in srgb,var(--fx) 70%,#000)!important}
+html body #funDlg .row button:not(.ghost):active{transform:translateY(2px)}
+html body #funDlg .row button.ghost{color:var(--text);background:var(--surface2)!important;box-shadow:0 7px 12px -7px rgba(0,0,0,.7)!important}
+html body #funDlg .row button:disabled{opacity:.5}
+#funDlg .fball{display:grid;place-items:center;font-size:58px;width:112px;height:112px;margin:8px auto 12px;border-radius:50%;color:#150b2e;background:radial-gradient(circle at 34% 28%,color-mix(in srgb,var(--fx) 55%,#fff),var(--fx) 58%,color-mix(in srgb,var(--fx) 55%,#000));box-shadow:inset -9px -11px 18px rgba(0,0,0,.28),inset 7px 7px 12px rgba(255,255,255,.35),0 24px 22px -12px rgba(0,0,0,.65)}
+#funDlg .fball .i{width:52px;height:52px;margin:0}
+.fb8{display:block;width:100%;height:100%}
+.fb8 .face{transition:opacity .3s}
+.fb8 .tri{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.4);transition:opacity .45s,transform .5s cubic-bezier(.2,1.5,.4,1)}
+.fb8.rev .face{opacity:0}.fb8.rev .tri{opacity:1;transform:scale(1)}
+#funDlg .fstage{display:grid;place-items:center;margin:2px 0 4px}
+#funDlg .fstage .fb8{width:172px;height:172px;filter:drop-shadow(0 18px 14px rgba(0,0,0,.5));transform-origin:50% 90%}
+#funDlg .fans{width:max-content;max-width:100%;margin:2px auto 8px;padding:9px 18px;border-radius:999px;text-align:center;font-weight:800;font-size:16px;color:var(--muted);background:rgba(0,0,0,.28);box-shadow:inset 0 3px 8px rgba(0,0,0,.45)}
+#funDlg .fans.on{animation:funPop .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes funPop{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes funNo{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.fno{animation:funNo .4s}
+html body #msgs .att.fun{--fx:var(--accent);cursor:default;min-width:210px;max-width:100%;gap:11px;padding:10px 12px;border-radius:18px;color:#f4f0ff;background:linear-gradient(155deg,color-mix(in srgb,var(--fx) 36%,#1a1533),#0d0b1d 82%);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 20px -8px rgba(0,0,0,.75),0 3px 6px rgba(0,0,0,.35)}
+html body #msgs .att.fun .ai{width:42px;height:42px;border-radius:15px;font-size:24px;color:#150b2e!important;background:linear-gradient(145deg,color-mix(in srgb,var(--fx) 58%,#fff),var(--fx))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 9px 13px -5px color-mix(in srgb,var(--fx) 65%,#000)}
+html body #msgs .att.fun.gx .ai{background:rgba(255,255,255,.1)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 12px -6px rgba(0,0,0,.6)}
+html body #msgs .att.fun b{display:block;white-space:normal;max-width:none;overflow:visible;word-break:break-word;font-size:14px;color:#f4f0ff}
+html body #msgs .att.fun .as{display:block;white-space:normal;word-break:break-word;font-size:11.5px;color:#f4f0ff;opacity:.74}
+html body #msgs .att.fun .fq{display:block;font-size:12px;font-style:italic;color:#f4f0ff;opacity:.82;margin-bottom:3px;word-break:break-word}
+html body #msgs .att.fun .fa{display:block;font-size:16px;font-weight:800;line-height:1.2;word-break:break-word}
+html body #msgs .att.fun .fball8{flex:none;width:52px;height:52px;filter:drop-shadow(0 8px 6px rgba(0,0,0,.5))}
+html body #msgs .att.fun.sec{cursor:pointer}
+.att.fun .fbar{display:block;height:3px;border-radius:3px;margin-top:7px;background:var(--fx);transform-origin:left;animation:funBar linear forwards}
+@keyframes funBar{to{transform:scaleX(0)}}
+</style>
+<script>
+(function(){
+  const FUN = window.FUN, U = id => document.getElementById(id), sheet = U('attSheet'), dlg = U('funDlg');
+  if (!FUN || !sheet || !dlg){ console.warn('[fun patch 2] needs the Fun blocks above'); return; }
+  if (FUN.v2) return; FUN.v2 = 1;
+  FUN.ok = {}; FUN.sleep = ms => new Promise(r => setTimeout(r, ms));
+  const EIGHT = '#8b7bff', SEC = '#ff6fa5', CAP = '#2fd3c4', GOLD = '#ffc24d';
+  const THEME = { 'Magic 8-ball': [EIGHT, 'ball8'], 'Secret message': [SEC, 'key'], 'Time capsule': [CAP, 'hourglass', 'Opens at the time you choose'], 'Gacha capsule': [GOLD, 'gift', 'Three free capsules a day'] };
+  FUN.show = (title, kids, btns, o) => {
+    o = o || {}; const t = THEME[title] || [];
+    dlg.style.setProperty('--fx', o.fx || t[0] || 'var(--accent)');
+    const sub = o.sub || t[2];
+    dlg.replaceChildren(
+      el('div', { className: 'fh' }, el('div', { className: 'fgem', textContent: '{{' + (o.ic || t[1] || 'gift') + '}}' }),
+        el('div', {}, el('h2', { textContent: title }), sub ? el('small', { textContent: sub }) : null)),
+      el('div', { className: 'fb' }, ...kids),
+      el('div', { className: 'row' }, el('button', { className: 'ghost', textContent: 'Cancel', onclick: () => dlg.close() }), ...(btns || [])));
+    if (!dlg.open) dlg.showModal();
+  };
+  const note = t => el('p', { textContent: t, style: 'margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.4' });
+
+  /* ---------- Magic 8-ball ---------- */
+  const ANS = [
+    ['It is certain', 'It is decidedly so', 'Without a doubt', 'Yes, definitely', 'You may rely on it', 'As I see it, yes', 'Most likely', 'Outlook good', 'Yes', 'Signs point to yes'],
+    ['Reply hazy, try again', 'Ask again later', 'Better not tell you now', 'Cannot predict now', 'Concentrate and ask again'],
+    ["Don't count on it", 'My reply is no', 'My sources say no', 'Outlook not so good', 'Very doubtful']];
+  const SYM = ['\u2713', '?', '\u2715'], COL = ['#5fd38d', '#f2c14e', '#f0707a'];
+  let uid = 0;
+  function ballSvg(k){
+    const i = ++uid;
+    return '<svg class="fb8" viewBox="0 0 160 160" aria-hidden="true"><defs>' +
+      '<radialGradient id="fbg' + i + '" cx="36%" cy="28%" r="80%"><stop offset="0" stop-color="#6a6a8c"/><stop offset=".4" stop-color="#1d1d30"/><stop offset="1" stop-color="#040409"/></radialGradient>' +
+      '<radialGradient id="fbh' + i + '" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="fbt' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a52e8"/><stop offset="1" stop-color="#1a1f7a"/></linearGradient></defs>' +
+      '<ellipse cx="80" cy="152" rx="48" ry="6" fill="#000" opacity=".28"/><circle cx="80" cy="78" r="70" fill="url(#fbg' + i + ')"/>' +
+      '<ellipse cx="56" cy="36" rx="28" ry="14" transform="rotate(-28 56 36)" fill="url(#fbh' + i + ')"/>' +
+      '<circle cx="80" cy="80" r="36" fill="#07070f" stroke="#2c2c4a" stroke-width="2"/>' +
+      '<g class="face"><circle cx="80" cy="80" r="25" fill="#fff"/><text x="80" y="91" text-anchor="middle" font-size="32" font-weight="800" font-family="system-ui,sans-serif" fill="#111">8</text></g>' +
+      '<g class="tri"><polygon points="54,60 106,60 80,104" fill="url(#fbt' + i + ')" stroke="#6f78ff" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '<text class="sym" x="80" y="82" text-anchor="middle" font-size="22" font-weight="800" font-family="system-ui,sans-serif" fill="' + COL[k] + '">' + SYM[k] + '</text></g></svg>';
+  }
+  FUN.r['8'] = a => {
+    const k = [0, 1, 2].includes(a.k) ? a.k : 1;
+    const ball = el('div', { className: 'fball8' }); ball.innerHTML = ballSvg(k); ball.firstChild.classList.add('rev');
+    const fa = el('span', { className: 'fa', textContent: String(a.r || '').slice(0, 60) }); fa.style.setProperty('color', COL[k], 'important');
+    const row = el('div', { className: 'att fun f8' }, ball, el('div', { className: 'tx' }, el('span', { className: 'fq', textContent: '\u201c' + String(a.q || '').slice(0, 200) + '\u201d' }), fa));
+    row.style.setProperty('--fx', EIGHT); return row;
+  };
+  function ask(){
+    const q = el('input', { placeholder: 'Ask a yes/no question\u2026', maxLength: 120 });
+    const stage = el('div', { className: 'fstage' }); stage.innerHTML = ballSvg(0);
+    const svg = stage.firstChild, sym = svg.querySelector('.sym');
+    const ans = el('div', { className: 'fans', textContent: 'Think of a question\u2026' });
+    const go = el('button', { textContent: 'Shake' }); let res = null;
+    go.onclick = async () => {
+      if (res){ go.disabled = true; const ok = await FUN.send({ fun: '8', q: res.q, r: res.r, k: res.k }, '\ud83c\udfb1 ' + res.r); if (ok) FUN.close(); else go.disabled = false; return; }
+      const text = q.value.trim(); if (!text) return toast('Type a question first');
+      go.disabled = true; q.disabled = true; svg.classList.add('fshake');
+      await FUN.sleep(1100);
+      const all = ANS.flat(), i = FUN.rnd(all.length), k = i < 10 ? 0 : i < 15 ? 1 : 2;
+      res = { q: text, r: all[i], k };
+      svg.classList.remove('fshake'); sym.textContent = SYM[k]; sym.style.fill = COL[k]; svg.classList.add('rev');
+      ans.textContent = res.r; ans.style.color = COL[k]; ans.classList.add('on');
+      go.textContent = 'Send to chat'; go.disabled = false;
+    };
+    q.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+    FUN.show('Magic 8-ball', [q, stage, ans], [go], { sub: 'Ask it anything, then shake' });
+  }
+
+  /* ---------- Secret message with a shared password ---------- */
+  async function kdf(pw, salt){
+    const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 120000 }, km, 256));
+  }
+  const tries = {}, OPEN_MS = 10000;
+  FUN.r.sec = (a, m) => {
+    const row = el('div', { className: 'att fun sec' }), mid = m && m.id;
+    row.style.setProperty('--fx', SEC);
+    const tx = el('div', { className: 'tx' }); row.append(el('div', { className: 'ai', textContent: '{{key}}' }), tx);
+    let tm = 0;
+    const lock = msg => {
+      clearTimeout(tm);
+      tx.replaceChildren(el('b', { textContent: 'Secret message' }), el('span', { className: 'as', textContent: msg || 'Locked \u00b7 tap and enter the password' }),
+        a.h ? el('span', { className: 'as', textContent: 'Hint: ' + String(a.h).slice(0, 60) }) : null);
+      row.onclick = () => FUN.ok[mid] != null ? reveal(FUN.ok[mid]) : unlock();
+    };
+    const reveal = txt => {
+      clearTimeout(tm);
+      const bar = el('i', { className: 'fbar' }); bar.style.animationDuration = OPEN_MS + 'ms';
+      tx.replaceChildren(el('b', { textContent: String(txt).slice(0, 600) }), el('span', { className: 'as', textContent: 'Tap to hide \u00b7 hides itself in 10s' }), bar);
+      row.onclick = () => lock('Hidden again \u00b7 tap to open');
+      tm = setTimeout(() => lock('Hidden again \u00b7 tap to open'), OPEN_MS);
+    };
+    const unlock = () => {
+      const pw = el('input', { placeholder: 'Password', maxLength: 40, autocomplete: 'off' });
+      const st = note(a.h ? 'Hint: ' + String(a.h).slice(0, 60) : 'Enter the password the sender shared.');
+      const go = el('button', { textContent: 'Open' });
+      const run = async () => {
+        const p = pw.value.trim(); if (!p) return;
+        const r = tries[mid] || (tries[mid] = { n: 0, until: 0 });
+        if (Date.now() < r.until){ st.textContent = 'Too many tries. Wait ' + Math.ceil((r.until - Date.now()) / 1000) + 's.'; return; }
+        go.disabled = true; st.textContent = 'Checking\u2026';
+        let txt = null;
+        try { const pt = nacl.secretbox.open(unb64(a.c), unb64(a.n), await kdf(p, unb64(a.s))); if (pt) txt = nacl.util.encodeUTF8(pt); } catch {}
+        go.disabled = false;
+        if (txt == null){
+          r.n++; if (r.n >= 5){ r.n = 0; r.until = Date.now() + 30000; }
+          st.textContent = r.until > Date.now() ? 'Too many tries. Wait 30s.' : 'Wrong password. Try again.';
+          pw.classList.remove('fno'); void pw.offsetWidth; pw.classList.add('fno'); pw.select(); return;
+        }
+        r.n = 0; FUN.ok[mid] = txt; FUN.close(); reveal(txt);
+      };
+      go.onclick = run; pw.onkeydown = e => { if (e.key === 'Enter') run(); };
+      FUN.show('Secret message', [st, pw], [go], { sub: 'Password needed' });
+      setTimeout(() => pw.focus(), 80);
+    };
+    if (a.x != null && !a.c){ FUN.ok[mid] = String(a.x).slice(0, 600); lock('Tap to reveal'); return row; }   // old secrets still open
+    lock(); return row;
+  };
+  function secret(){
+    const x = el('textarea', { placeholder: 'Write your secret message\u2026', maxLength: 500, rows: 3 });
+    const pw = el('input', { placeholder: 'Set a password (3+ characters)', maxLength: 40, autocomplete: 'off' });
+    const hint = el('input', { placeholder: 'Hint for friends (optional)', maxLength: 60, autocomplete: 'off' });
+    const go = el('button', { textContent: 'Send secret' });
+    go.onclick = async () => {
+      const text = x.value.trim(), p = pw.value.trim(), h = hint.value.trim();
+      if (!text) return toast('Write something first');
+      if (p.length < 3) return toast('Set a password of at least 3 characters');
+      go.disabled = true; let att;
+      try {
+        const salt = nacl.randomBytes(16), nonce = nacl.randomBytes(nacl.secretbox.nonceLength), key = await kdf(p, salt);
+        att = { fun: 'sec', s: b64(salt), n: b64(nonce), c: b64(nacl.secretbox(nacl.util.decodeUTF8(text), nonce, key)) };
+        if (h) att.h = h;
+      } catch { toast('Could not lock the message'); go.disabled = false; return; }
+      const ok = await FUN.send(att, '\ud83d\udd11 Secret message');
+      if (ok) FUN.close(); else go.disabled = false;
+    };
+    FUN.show('Secret message', [note('Only people who know the password can open it. Share the password with the friends you want in \u2014 great for group chats.'), x, pw, hint], [go], { sub: 'Locked with a password' });
+  }
+
+  /* ---------- colours for the other two cards ---------- */
+  const wrap = (k, fn) => { const o = FUN.r[k]; if (o) FUN.r[k] = (a, m) => { const r = o(a, m); fn(r, a); return r; }; };
+  wrap('cap', r => r.style.setProperty('--fx', CAP));
+  wrap('gacha', (r, a) => { r.classList.add('gx'); r.style.setProperty('--fx', ({ c: '#9aa3b2', r: '#5aa9ff', e: '#b57bff', l: GOLD })[a.q] || '#9aa3b2'); });
+
+  /* ---------- Share sheet tiles: new handlers + colours ---------- */
+  const tile = n => [...sheet.querySelectorAll('.grid .act')].find(b => b.textContent.trim() === n);
+  const hook = (n, fx, fn) => { const b = tile(n); if (!b) return; b.style.setProperty('--fx', fx); if (fn) b.onclick = () => { sheet.close(); fn(); }; };
+  hook('8-ball', EIGHT, ask); hook('Secret', SEC, secret); hook('Time capsule', CAP); hook('Gacha', GOLD);
+
+  /* ---------- Remove the Fun dock category ---------- */
+  const dropFun = () => document.querySelectorAll('#slDock .dk').forEach(b => { if (b.textContent.includes('\ud83c\udfb2') && /Fun$/.test(b.textContent.trim())) b.remove(); });
+  dropFun(); let n = 0; const iv = setInterval(() => { dropFun(); if (++n > 10) clearInterval(iv); }, 500);
+
+  /* ---------- Pet now lives in the Charms dialog (still "coming soon", as before) ---------- */
+  const tray = U('charmTray'), tabs = tray && tray.querySelector('.cht'), row = tray && tray.querySelector('.chr');
+  if (tabs && row){
+    const addPet = () => {
+      if (tabs.querySelector('.petTab')) return;
+      const c = el('button', { className: 'chip petTab', textContent: 'Pet' });
+      c.onclick = () => {
+        tabs.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
+        const pb = el('button', { className: 'cho', title: 'Pet', onclick: () => toast('Pet is coming soon') });
+        pb.setAttribute('aria-label', 'Pet');
+        pb.innerHTML = '<span class="chs" style="display:grid;place-items:center;font-size:36px">\ud83d\udc3e</span>';
+        row.replaceChildren(pb);
+      };
+      tabs.append(c);
+    };
+    addPet(); new MutationObserver(addPet).observe(tabs, { childList: true });
+  }
+})();
+</script>
+  
 </body>
 </html>
