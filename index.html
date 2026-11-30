@@ -10371,8 +10371,8 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     document.addEventListener(n, e => { if (editing() && board.contains(e.target)) e.preventDefault(); }, { passive: false }));
 })();
 </script>
-<!-- Paste this at the very bottom of your file, just before </body>.
-     If you already added the pinch block, paste this one ABOVE it. -->
+   <!-- Paste this at the very bottom of your file, just before </body>.
+     This REPLACES the earlier Share to Slate block: delete that one first. -->
 <style>
 /* ---------- Designs: they only change colours, outline and decoration, never the bubble shape ---------- */
 .shm,.shSw{--ca:var(--mine);--fa:var(--mine-text);--cb:var(--theirs);--fb:var(--text);--bda:1px solid transparent;--bdb:1px solid var(--border);--sha:none;--shb:none;--ia:none;--ib:none;--pz:auto}
@@ -10387,7 +10387,9 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
 
 /* ---------- The card on the Slate (the bubble shape is the same as in the chat) ---------- */
 .shm{position:absolute;container-type:inline-size;touch-action:none;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:200}
-#slBoard.edit .shm{pointer-events:auto}
+/* The cards live in their own layer on top of the board, so the board's own gesture code never touches them */
+.shLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+#slBoard.edit ~ .shLayer .shm{pointer-events:auto}
 .shm.sel{outline:1.5px dashed var(--accent);outline-offset:6px;border-radius:12px}
 .shc{display:flex;flex-direction:column;gap:2.6cqw;width:100%}
 .shr{font-size:6cqw;display:flex;flex-direction:column;max-width:86%}
@@ -10404,10 +10406,18 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
 .shX{left:-13px;top:-13px;background:var(--danger);color:#fff;font-size:17px}
 .shH{right:-13px;bottom:-13px;background:var(--accent);color:var(--accent-text);font-size:14px;touch-action:none}
 .shH::after{content:"⤡"}
-#slBoard:has(.shm) .slEmpty{display:none!important}
+#cardSlate:has(.shLayer .shm) .slEmpty{display:none!important}
+.shb.prize{display:flex;align-items:center;gap:.55em;padding:.4em .85em .4em .5em}
+.shpe{font-size:2.2em;line-height:1}
+.shpt{display:flex;flex-direction:column;min-width:0}
+.shpt b{font-weight:700;line-height:1.15}
+.shpt small{font-size:.72em;opacity:.9;display:flex;align-items:center;gap:.35em;font-weight:600}
+.shpt small i{width:.6em;height:.6em;border-radius:50%;background:var(--q,#9aa3b2);flex:none}
 
 /* ---------- Share sheet ---------- */
-#slShareDlg .shBody{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+#slShareDlg.abSheet{height:min(88vh,680px)}
+#slShareDlg .shBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px}
+#slShareDlg .shBody>*{flex:none}
 .shPrev{flex:none;padding:18px 12px;border-radius:18px;background:var(--bg);display:grid;place-items:center}
 .shPrev .shm.static{position:relative;left:auto;top:auto;width:88%;transform:none;pointer-events:none}
 .shLbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
@@ -10429,6 +10439,9 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   if (!P2 || !P2.menu || !board || !editBtn){ console.warn('[share to slate] needs the chat menu and the Slate'); return; }
 
   const MARK = '\u2064', MAX = 30;
+  const RAR = { c: ['Common', '#9aa3b2'], r: ['Rare', '#5aa9ff'], e: ['Epic', '#b57bff'], l: ['Legendary', '#ffc24d'] };
+  const layer = document.createElement('div'); layer.className = 'shLayer';
+  board.parentElement.appendChild(layer);
   const TPL = [['classic', 'Classic'], ['sticker', 'Sticker'], ['neon', 'Neon'], ['paper', 'Paper'], ['sunset', 'Sunset'], ['candy', 'Candy'], ['glass', 'Glass'], ['stars', 'Stars']];
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const say = t => { try { toast(t); } catch (e) {} };
@@ -10448,6 +10461,13 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   }
   const plain = t => typeof t === 'string' && t.trim() !== '' && !t.startsWith(MARK) && !t.startsWith(P2.PFX);
   const clip = t => String(t).trim().slice(0, 280);
+  const gachaOf = m => { const a = m && m._att; return a && a.fun === 'gacha' ? a : null; };
+  /* One bubble row for a message: its text, or the prize it carries. Null when there is nothing shareable. */
+  function rowOf(m, t){
+    const base = { n: nameOf(m.sender_id), me: m.sender_id === me.id }, a = gachaOf(m);
+    if (a) return { ...base, t: '', pe: [...String(a.e || '🎁')].slice(0, 2).join(''), pn: String(a.n || 'Mystery prize').slice(0, 40), pq: RAR[a.q] ? a.q : 'c' };
+    return plain(t) ? { ...base, t: clip(t) } : null;
+  }
 
   /* ---------- Slate items ---------- */
   let items = [], loaded = null, sel = null;
@@ -10458,7 +10478,13 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   };
   const rowEl = r => {
     const side = r.me ? 'me' : 'them', row = mk('div', 'shr ' + side);
-    row.append(mk('div', 'shn', r.n), mk('div', 'shb ' + side, r.t)); return row;
+    let b;
+    if (r.pe){                                           /* a prize from a gacha capsule */
+      const q = RAR[r.pq] || RAR.c; b = mk('div', 'shb prize ' + side); b.style.setProperty('--q', q[1]);
+      const tx = mk('div', 'shpt'), s = mk('small'); s.append(mk('i'), document.createTextNode(q[0] + ' prize'));
+      tx.append(mk('b', '', r.pn), s); b.append(mk('span', 'shpe', r.pe), tx);
+    } else b = mk('div', 'shb ' + side, r.t);
+    row.append(mk('div', 'shn', r.n), b); return row;
   };
   function cardEl(it, live){
     const d = mk('div', 'shm' + (live ? '' : ' static')); d.dataset.tpl = it.tpl;
@@ -10477,7 +10503,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       const i = items.findIndex(x => x.id === id); if (i >= 0) items.push(items.splice(i, 1)[0]);
       board.querySelectorAll('.chm.sel,.txm.sel,.pxm.sel').forEach(n => n.classList.remove('sel'));
     }
-    board.querySelectorAll('.shm:not(.static)').forEach(d => {
+    layer.querySelectorAll('.shm').forEach(d => {
       d.classList.toggle('sel', d.dataset.id === sel);
       d.style.zIndex = 200 + items.findIndex(x => x.id === d.dataset.id);
     });
@@ -10486,11 +10512,11 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     const u = uid(); if (!u) return; loaded = u;
     let a = []; try { a = JSON.parse(localStorage.getItem(KEY()) || '[]'); } catch (e) {}
     items = Array.isArray(a) ? a.filter(i => i && i.id && Array.isArray(i.m) && i.m.length) : [];
-    board.querySelectorAll('.shm:not(.static)').forEach(d => d.remove());
-    items.forEach(it => board.appendChild(cardEl(it, true)));
+    layer.replaceChildren();
+    items.forEach(it => layer.appendChild(cardEl(it, true)));
     sel = null;
   }
-  setInterval(() => { const u = uid(); if (u && loaded !== u) load(); else if (!u && loaded){ loaded = null; items = []; board.querySelectorAll('.shm:not(.static)').forEach(d => d.remove()); } }, 1000);
+  setInterval(() => { const u = uid(); if (u && loaded !== u) load(); else if (!u && loaded){ loaded = null; items = []; layer.replaceChildren(); } }, 1000);
   new MutationObserver(() => { if (!editing()){ pts.clear(); g = null; select(null); } }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
 
   /* ---------- Moving, resizing and pinching a card ---------- */
@@ -10498,25 +10524,30 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   window.addEventListener('pointerdown', e => {
     if (!e.isTrusted) return;
     const t = e.target, d = t.closest ? t.closest('.shm:not(.static)') : null;
-    if (!d || !board.contains(d)){ if (sel && board.contains(t)) select(null); return; }
-    if (!editing() || t.closest('.shX')) return;
-    if (g && g.k === 'scale') return;
+    if (g && g.k !== 'scale' && !pts.size) g = null;                 /* safety: forget a gesture whose fingers are gone */
+    /* A second finger anywhere on the Slate joins the card that one finger is already holding: that is the pinch. */
+    if (g && g.k === 'drag' && pts.size === 1 && editing() && !pts.has(e.pointerId) && (board.contains(t) || layer.contains(t)) && !(t.closest && t.closest('.shX,.shH'))){
+      e.preventDefault(); e.stopImmediatePropagation();
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { g.d.setPointerCapture(e.pointerId); } catch (er) {}
+      const [a, b] = [...pts.values()];
+      g = { k: 'pinch', it: g.it, d: g.d, s0: g.it.s, dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+      return;
+    }
+    if (!d || !layer.contains(d)){ if (sel && board.contains(t)) select(null); return; }
+    if (!editing() || t.closest('.shX') || g) return;
     const it = items.find(x => x.id === d.dataset.id); if (!it) return;
     e.preventDefault(); e.stopImmediatePropagation();
     select(it.id);
     if (t.closest('.shH')){
-      const br = board.getBoundingClientRect(), cx = br.left + it.x * br.width, cy = br.top + it.y * br.height;
+      const br = layer.getBoundingClientRect(), cx = br.left + it.x * br.width, cy = br.top + it.y * br.height;
       g = { k: 'scale', it, d, id: e.pointerId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0: Math.atan2(e.clientY - cy, e.clientX - cx), s0: it.s, r0: it.r || 0 };
       try { d.setPointerCapture(e.pointerId); } catch (er) {}
       return;
     }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     try { d.setPointerCapture(e.pointerId); } catch (er) {}
-    if (pts.size === 1 || !g) g = { k: 'drag', it, d, px: e.clientX, py: e.clientY, x0: it.x, y0: it.y };
-    else if (pts.size === 2 && g.d === d){
-      const [a, b] = [...pts.values()];
-      g = { k: 'pinch', it, d, s0: it.s, dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-    }
+    g = { k: 'drag', it, d, px: e.clientX, py: e.clientY, x0: it.x, y0: it.y };
   }, true);
   window.addEventListener('pointermove', e => {
     if (!e.isTrusted || !g) return;
@@ -10533,7 +10564,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       const [a, b] = [...pts.values()];
       g.it.s = clamp(g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.dist0, .3, .95); place(g.d, g.it);
     } else {
-      const br = board.getBoundingClientRect();
+      const br = layer.getBoundingClientRect();
       g.it.x = clamp(g.x0 + (e.clientX - g.px) / br.width, .03, .97);
       g.it.y = clamp(g.y0 + (e.clientY - g.py) / br.height, .05, .97); place(g.d, g.it);
     }
@@ -10593,7 +10624,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     const get = b => {
       if (!b) return null; const m = map.get(b.dataset.mid); if (!m || P2.isGone(m)) return null;
       const t = curGroup ? decryptG(m) : decrypt(m);
-      return plain(t) ? { n: nameOf(m.sender_id), t: clip(t), me: m.sender_id === me.id } : null;
+      return rowOf(m, t);
     };
     return i < 0 ? {} : { prev: get(bs[i - 1]), next: get(bs[i + 1]) };
   }
@@ -10601,7 +10632,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     ensureDlg();
     let tpl = 'classic'; try { const k = localStorage.getItem(TK); if (TPL.some(t => t[0] === k)) tpl = k; } catch (e) {}
     const nb = neighbours(c), r = c.m._rep;
-    S = { self: { n: nameOf(c.m.sender_id), t: clip(c.t), me: !!c.mine }, prev: nb.prev || null, next: nb.next || null, tpl,
+    S = { self: rowOf(c.m, c.t), prev: nb.prev || null, next: nb.next || null, tpl,
       rep: r && plain(r.t) ? { n: nameOf(r.s), t: clip(r.t), me: r.s === me.id } : null, mode: 'one' };
     if (S.rep) S.mode = 'rep';
     refresh(); dlg.showModal();
@@ -10612,8 +10643,8 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     if (items.length >= MAX) return say('A Slate holds up to ' + MAX + ' shared chats');
     const m = rowsFor();
     const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: 'sh', tpl: S.tpl, m,
-      x: .5 + (Math.random() - .5) * .1, y: .42 + (Math.random() - .5) * .1, s: m.length > 1 ? .74 : .6, r: Math.round((Math.random() - .5) * 6) };
-    items.push(it); save(); board.appendChild(cardEl(it, true));
+      x: .5 + (Math.random() - .5) * .1, y: .42 + (Math.random() - .5) * .1, s: m.length > 1 ? .74 : (m[0].pe ? .66 : .6), r: Math.round((Math.random() - .5) * 6) };
+    items.push(it); save(); layer.appendChild(cardEl(it, true));
     dlg.close(); toSlate(it.id);
   }
   /* Leave the chat, open the Slate in edit mode and select the new card so it can be placed straight away. */
@@ -10627,9 +10658,9 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   }
 
   P2.menu.push({ order: 25, label: '{{slate}} Share to Slate',
-    show: c => !c.gone && plain(c.t), run: c => openShare(c) });
+    show: c => !c.gone && (plain(c.t) || !!gachaOf(c.m)), run: c => openShare(c) });
 })();
-</script>
+</script>  
 
 </body>
 </html>
