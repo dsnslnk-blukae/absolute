@@ -9559,6 +9559,28 @@ html body #list #slDock .dk{align-self:stretch;padding:0 14px;font-size:14px;fon
   new MutationObserver(() => { if (!editing()) hide(); }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
-  
+ <style>
+#slBoard.mvidle:not(.edit) .chm .chs{animation:mvBob 4.2s ease-in-out infinite}
+#slBoard.mvidle:not(.edit) .chm:nth-of-type(2n) .chs{animation-name:mvBreathe;animation-duration:3.5s}
+#slBoard.mvidle:not(.edit) .chm:nth-of-type(3n) .chs{animation-delay:-1.4s}
+#slBoard.mvidle:not(.edit) .txm>*{animation:mvSwayI 5.5s ease-in-out infinite}
+#slBoard.mvidle:not(.edit) .txm:nth-of-type(2n)>*{animation-delay:-2.2s}
+#slBoard.mvidle:not(.edit) .pxm>.pxc{animation:mvSwayI 6s ease-in-out infinite}
+</style>
+<script>
+(function(){
+  let fixed = false;
+  try {
+    const k = 'absol-motion', s = JSON.parse(localStorage.getItem(k) || '{}');
+    if (s.idle === false || s.react === false){ s.idle = true; s.react = true; localStorage.setItem(k, JSON.stringify(s)); fixed = true; }
+  } catch (e) {}
+  const b = document.getElementById('slBoard'); if (b) b.classList.add('mvidle');
+  const lp = document.getElementById('slLP');
+  if (lp) new MutationObserver(() => lp.querySelectorAll('button').forEach(x => {
+    const t = x.lastChild; if (t && t.nodeType === 3 && t.nodeValue === 'Motion') t.nodeValue = x.classList.contains('on') ? 'Motion on' : 'Motion off';
+  })).observe(lp, { childList: true });
+  try { if (fixed && !sessionStorage.getItem('absol-mvfix')){ sessionStorage.setItem('absol-mvfix', '1'); location.reload(); } } catch (e) {}
+})();
+</script> 
 </body>
 </html>
