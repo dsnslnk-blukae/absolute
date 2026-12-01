@@ -10681,6 +10681,350 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   }
 })();
 </script>
+<!-- Paste this at the very bottom of your file, just before </body>.
+     This REPLACES the earlier Share to Slate block: delete that one first. -->
+<style>
+/* ---------- Designs: they only change colours, outline and decoration, never the bubble shape ---------- */
+.shm,.shSw{--ca:var(--mine);--fa:var(--mine-text);--cb:var(--theirs);--fb:var(--text);--bda:1px solid transparent;--bdb:1px solid var(--border);--sha:none;--shb:none;--ia:none;--ib:none;--pz:auto}
+[data-tpl="sticker"]{--ca:var(--mine);--fa:var(--mine-text);--cb:#ffe9a8;--fb:#3a2a05;--bda:.14em solid #fff;--bdb:.14em solid #fff;--sha:0 .18em .5em rgba(0,0,0,.4);--shb:0 .18em .5em rgba(0,0,0,.4)}
+[data-tpl="neon"]{--ca:#120a2b;--fa:#e9ddff;--cb:#0a1a24;--fb:#d9fff6;--bda:.09em solid #b69cff;--bdb:.09em solid #5ef2d0;--sha:0 0 .7em rgba(182,156,255,.7);--shb:0 0 .7em rgba(94,242,208,.6)}
+[data-tpl="paper"]{--ca:#fff6d6;--fa:#4a3913;--cb:#e9f4ff;--fb:#16324f;--bda:1px solid rgba(0,0,0,.08);--bdb:1px solid rgba(0,0,0,.08);--sha:0 .15em .4em rgba(0,0,0,.25);--shb:0 .15em .4em rgba(0,0,0,.25);--ia:repeating-linear-gradient(180deg,transparent 0 1.26em,rgba(90,120,190,.3) 1.26em 1.32em);--ib:repeating-linear-gradient(180deg,transparent 0 1.26em,rgba(90,120,190,.3) 1.26em 1.32em)}
+[data-tpl="sunset"]{--ca:#ff8a9c;--fa:#3a0a1a;--cb:#fdb98f;--fb:#3a1d05;--bda:1px solid rgba(255,255,255,.35);--bdb:1px solid rgba(255,255,255,.35);--ia:linear-gradient(135deg,#ff9a8b,#ff6a88 60%,#ff99ac);--ib:linear-gradient(135deg,#f6d365,#fda085)}
+[data-tpl="candy"]{--ca:#ffc2e2;--fa:#5b1146;--cb:#bff0ff;--fb:#0e3b52;--bda:1px solid rgba(255,255,255,.7);--bdb:1px solid rgba(255,255,255,.7);--ia:radial-gradient(circle,rgba(255,255,255,.75) .12em,transparent .13em);--ib:radial-gradient(circle,rgba(255,255,255,.75) .12em,transparent .13em);--pz:.9em .9em}
+[data-tpl="glass"]{--ca:rgba(255,255,255,.18);--fa:var(--ink,var(--text));--cb:rgba(255,255,255,.1);--fb:var(--ink,var(--text));--bda:1px solid rgba(255,255,255,.4);--bdb:1px solid rgba(255,255,255,.3)}
+[data-tpl="glass"] .shb{-webkit-backdrop-filter:blur(.6em);backdrop-filter:blur(.6em)}
+[data-tpl="stars"]{--ca:#1a1650;--fa:#e8eaff;--cb:#241a5e;--fb:#e8eaff;--bda:1px solid rgba(160,170,255,.35);--bdb:1px solid rgba(160,170,255,.35);--ia:radial-gradient(circle at 18% 30%,#fff .05em,transparent .06em),radial-gradient(circle at 70% 65%,#fff .06em,transparent .07em),radial-gradient(circle at 45% 82%,#ffe9a8 .05em,transparent .06em),radial-gradient(circle at 90% 20%,#fff .045em,transparent .055em);--ib:radial-gradient(circle at 25% 70%,#fff .05em,transparent .06em),radial-gradient(circle at 60% 25%,#fff .06em,transparent .07em),radial-gradient(circle at 85% 75%,#ffe9a8 .05em,transparent .06em),radial-gradient(circle at 10% 20%,#fff .045em,transparent .055em)}
+
+/* ---------- The card on the Slate (the bubble shape is the same as in the chat) ---------- */
+.shm{position:absolute;container-type:inline-size;touch-action:none;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:200}
+/* The cards live in their own layer on top of the board, so the board's own gesture code never touches them */
+.shLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+#slBoard.edit ~ .shLayer .shm{pointer-events:auto}
+.shm.sel{outline:1.5px dashed var(--accent);outline-offset:6px;border-radius:12px}
+.shc{display:flex;flex-direction:column;gap:2.6cqw;width:100%}
+.shr{font-size:6cqw;display:flex;flex-direction:column;max-width:86%}
+.shr.me{align-self:flex-end;align-items:flex-end}
+.shr.them{align-self:flex-start;align-items:flex-start}
+.shn{font-size:.72em;font-weight:700;color:var(--ink,var(--muted));margin:0 .5em .15em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shb{position:relative;font-weight:500;line-height:1.32;padding:.45em .8em;border-radius:1.05em;white-space:pre-wrap;overflow-wrap:anywhere;background-size:var(--pz)}
+.shb.me{border-bottom-right-radius:.35em;background-color:var(--ca);background-image:var(--ia);color:var(--fa);border:var(--bda);box-shadow:var(--sha)}
+.shb.them{border-bottom-left-radius:.35em;background-color:var(--cb);background-image:var(--ib);color:var(--fb);border:var(--bdb);box-shadow:var(--shb)}
+[data-tpl="paper"] .shb::before{content:"";position:absolute;top:-.38em;left:.9em;width:2em;height:.72em;background:rgba(255,205,90,.78);transform:rotate(-5deg);border-radius:.1em}
+[data-tpl="paper"] .shb.me::before{left:auto;right:.9em;transform:rotate(5deg)}
+.shX,.shH{display:none;position:absolute;z-index:3;width:26px;height:26px;padding:0;place-items:center;border-radius:50%!important;line-height:1}
+.shm.sel .shX,.shm.sel .shH{display:grid}
+.shX{left:-13px;top:-13px;background:var(--danger);color:#fff;font-size:17px}
+.shH{right:-13px;bottom:-13px;background:var(--accent);color:var(--accent-text);font-size:14px;touch-action:none}
+.shH::after{content:"⤡"}
+#cardSlate:has(.shLayer .shm) .slEmpty{display:none!important}
+.shb.prize{display:flex;align-items:center;gap:.55em;padding:.4em .85em .4em .5em}
+.shpe{font-size:2.2em;line-height:1}
+.shpt{display:flex;flex-direction:column;min-width:0}
+.shpt b{font-weight:700;line-height:1.15}
+.shpt small{font-size:.72em;opacity:.9;display:flex;align-items:center;gap:.35em;font-weight:600}
+.shb.voice{display:flex;align-items:center;gap:.6em;padding:.4em .85em .4em .45em;min-width:11em}
+.shpp{flex:none;width:1.9em;height:1.9em;border-radius:50%;display:grid;place-items:center;background:rgba(127,127,127,.28);pointer-events:none}
+.shm:not(.static) .shpp{pointer-events:auto;cursor:pointer}
+.shpp .i{width:1em;height:1em;margin:0}
+.shvb{flex:1;display:flex;align-items:center;gap:.14em;height:1.5em;min-width:5em}
+.shvb i{flex:1;border-radius:.1em;background:currentColor;opacity:.38}
+.shvb i.on{opacity:1}
+.shvt{font-size:.78em;font-variant-numeric:tabular-nums;opacity:.85}
+.shpt small i{width:.6em;height:.6em;border-radius:50%;background:var(--q,#9aa3b2);flex:none}
+
+/* ---------- Share sheet ---------- */
+#slShareDlg.abSheet{height:min(88vh,680px)}
+#slShareDlg .shBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px}
+#slShareDlg .shBody>*{flex:none}
+.shPrev{flex:none;padding:18px 12px;border-radius:18px;background:var(--bg);display:grid;place-items:center}
+.shPrev .shm.static{position:relative;left:auto;top:auto;width:88%;transform:none;pointer-events:none}
+.shLbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+.shChips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.shChips.wrap{flex-wrap:wrap;overflow:visible}
+.shChips::-webkit-scrollbar{display:none}
+.shChip{flex:none;padding:9px 14px;border-radius:14px;background:var(--surface2);color:var(--accent2);font-weight:700;font-size:13px}
+.shChip.on{background:var(--accent);color:var(--accent-text)}
+.shSw{flex:none;width:78px;padding:10px 8px 8px;border-radius:16px;background:var(--surface2);display:grid;gap:6px;justify-items:center;font-size:13px;font-weight:700;color:var(--muted);border:2px solid transparent}
+.shSw .shb{font-weight:600}
+.shSw small{font-size:11px;font-weight:700}
+.shSw.on{border-color:var(--accent);color:var(--accent2)}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slateShare) return; window.__slateShare = true;
+  const P2 = window.P2, board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!P2 || !P2.menu || !board || !editBtn){ console.warn('[share to slate] needs the chat menu and the Slate'); return; }
+
+  const MARK = '\u2064', MAX = 30;
+  const RAR = { c: ['Common', '#9aa3b2'], r: ['Rare', '#5aa9ff'], e: ['Epic', '#b57bff'], l: ['Legendary', '#ffc24d'] };
+  const layer = document.createElement('div'); layer.className = 'shLayer';
+  board.parentElement.appendChild(layer);
+  const TPL = [['classic', 'Classic'], ['sticker', 'Sticker'], ['neon', 'Neon'], ['paper', 'Paper'], ['sunset', 'Sunset'], ['candy', 'Candy'], ['glass', 'Glass'], ['stars', 'Stars']];
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const editing = () => editBtn.classList.contains('on');
+  const uid = () => (typeof me !== 'undefined' && me) ? me.id : null;
+  const KEY = () => 'absol-slate-sh:' + uid();
+  const TK = 'absol-share-tpl';
+
+  /* ---------- names and text ---------- */
+  function nameOf(id){
+    if (typeof me !== 'undefined' && me && id === me.id){
+      let p = null; try { p = (typeof prof !== 'undefined' && prof) || (profiles && profiles[me.id]); } catch (e) {}
+      return (p && p.display_name) || me.username || 'Me';
+    }
+    try { return dname(id); } catch (e) { return 'Unknown'; }
+  }
+  const plain = t => typeof t === 'string' && t.trim() !== '' && !t.startsWith(MARK) && !t.startsWith(P2.PFX);
+  const clip = t => String(t).trim().slice(0, 280);
+  const voiceOf = m => { const a = m && m._att; return a && a.ty === 'audio' && a.v && a.p && a.k ? a : null; };
+  const gachaOf = m => { const a = m && m._att; return a && a.fun === 'gacha' ? a : null; };
+  /* One bubble row for a message: its text, or the prize it carries. Null when there is nothing shareable. */
+  function rowOf(m, t){
+    const base = { n: nameOf(m.sender_id), me: m.sender_id === me.id }, a = gachaOf(m);
+    if (a) return { ...base, t: '', pe: [...String(a.e || '🎁')].slice(0, 2).join(''), pn: String(a.n || 'Mystery prize').slice(0, 40), pq: RAR[a.q] ? a.q : 'c' };
+    const v = voiceOf(m);
+    if (v) return { ...base, t: '', va: { p: v.p, k: v.k, m: v.m || 'audio/webm', d: v.d || 0 } };
+    return plain(t) ? { ...base, t: clip(t) } : null;
+  }
+
+  /* ---------- Slate items ---------- */
+  let items = [], loaded = null, sel = null;
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(items)); } catch (e) {} };
+  const place = (d, it) => {
+    d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%';
+    d.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
+  };
+  /* ---------- Voice messages: played straight from the chat's encrypted storage ---------- */
+  const vUrls = {};
+  const vUrl = a => vUrls[a.p] || (vUrls[a.p] = (async () => {
+    const { data, error } = await sb.storage.from('chat-media').download(a.p);
+    if (error) throw error;
+    const buf = new Uint8Array(await data.arrayBuffer());
+    const pt = nacl.secretbox.open(buf.subarray(24), buf.subarray(0, 24), unb64(a.k));
+    if (!pt) throw new Error('Could not decrypt the voice message');
+    return URL.createObjectURL(new Blob([pt], { type: a.m || 'audio/webm' }));
+  })().catch(e => { delete vUrls[a.p]; throw e; }));
+  let nowPlaying = null;
+  const stopVoice = () => { if (nowPlaying){ nowPlaying.stop(); nowPlaying = null; } };
+  const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function voiceBubble(side, a, live){
+    const b = mk('div', 'shb voice ' + side), pp = mk('span', 'shpp'), bars = mk('div', 'shvb'), tm = mk('span', 'shvt', a.d ? mmss(a.d) : '');
+    const N = 22, bs = []; let h = 0;
+    for (const ch of String(a.p)) h = (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0;
+    for (let i = 0; i < N; i++){ h = (Math.imul(h, 1103515245) + 12345) >>> 0; const x = mk('i'); x.style.height = (24 + ((h >>> 16) % 76)) + '%'; bs.push(x); bars.append(x); }
+    const icon = n => pp.replaceChildren(ICONS[n] ? svgFor(n) : document.createTextNode(n === 'play' ? '▶' : '❚❚'));
+    icon('play'); b.append(pp, bars, tm);
+    if (!live) return b;
+    let aud = null, busy = false;
+    const paint = q => { const n = Math.round(q * N); bs.forEach((x, i) => x.classList.toggle('on', i < n)); };
+    const ctl = { stop(){ if (aud) aud.pause(); } };
+    pp.setAttribute('role', 'button'); pp.setAttribute('aria-label', 'Play voice message');
+    pp.onclick = async e => {
+      e.stopPropagation(); if (busy) return;
+      if (aud && !aud.paused){ aud.pause(); return; }
+      try {
+        if (!aud){
+          busy = true; aud = new Audio(await vUrl(a));
+          aud.onplay = () => icon('pause'); aud.onpause = () => icon('play');
+          aud.ontimeupdate = () => { paint(Math.min(1, aud.currentTime / (a.d || aud.duration || 1))); tm.textContent = mmss(aud.currentTime); };
+          aud.onended = () => { aud.currentTime = 0; paint(0); icon('play'); tm.textContent = a.d ? mmss(a.d) : ''; if (nowPlaying === ctl) nowPlaying = null; };
+          busy = false;
+        }
+        if (nowPlaying && nowPlaying !== ctl) nowPlaying.stop();
+        nowPlaying = ctl; await aud.play();
+      } catch (err){ busy = false; icon('play'); say('Could not play this voice message. It may have been removed from the chat.'); }
+    };
+    return b;
+  }
+  const rowEl = (r, live) => {
+    const side = r.me ? 'me' : 'them', row = mk('div', 'shr ' + side);
+    let b;
+    if (r.pe){                                           /* a prize from a gacha capsule */
+      const q = RAR[r.pq] || RAR.c; b = mk('div', 'shb prize ' + side); b.style.setProperty('--q', q[1]);
+      const tx = mk('div', 'shpt'), s = mk('small'); s.append(mk('i'), document.createTextNode(q[0] + ' prize'));
+      tx.append(mk('b', '', r.pn), s); b.append(mk('span', 'shpe', r.pe), tx);
+    } else if (r.va) b = voiceBubble(side, r.va, live);
+    else b = mk('div', 'shb ' + side, r.t);
+    row.append(mk('div', 'shn', r.n), b); return row;
+  };
+  function cardEl(it, live){
+    const d = mk('div', 'shm' + (live ? '' : ' static')); d.dataset.tpl = it.tpl;
+    const c = mk('div', 'shc'); it.m.forEach(r => c.append(rowEl(r, live))); d.append(c);
+    if (live){
+      d.dataset.id = it.id; place(d, it);
+      const x = mk('button', 'shX', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove');
+      x.onclick = e => { e.stopPropagation(); if (d.querySelector('.voice')) stopVoice(); items = items.filter(i => i !== it); d.remove(); if (sel === it.id) sel = null; save(); };
+      d.append(x, mk('span', 'shH'));
+    }
+    return d;
+  }
+  function select(id){
+    sel = id;
+    if (id){
+      const i = items.findIndex(x => x.id === id); if (i >= 0) items.push(items.splice(i, 1)[0]);
+      board.querySelectorAll('.chm.sel,.txm.sel,.pxm.sel').forEach(n => n.classList.remove('sel'));
+    }
+    layer.querySelectorAll('.shm').forEach(d => {
+      d.classList.toggle('sel', d.dataset.id === sel);
+      d.style.zIndex = 200 + items.findIndex(x => x.id === d.dataset.id);
+    });
+  }
+  function load(){
+    const u = uid(); if (!u) return; loaded = u;
+    let a = []; try { a = JSON.parse(localStorage.getItem(KEY()) || '[]'); } catch (e) {}
+    items = Array.isArray(a) ? a.filter(i => i && i.id && Array.isArray(i.m) && i.m.length) : [];
+    layer.replaceChildren();
+    items.forEach(it => layer.appendChild(cardEl(it, true)));
+    sel = null;
+  }
+  setInterval(() => { const u = uid(); if (u && loaded !== u) load(); else if (!u && loaded){ loaded = null; items = []; layer.replaceChildren(); } }, 1000);
+  new MutationObserver(() => { if (!editing()){ pts.clear(); g = null; select(null); } }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- Moving, resizing and pinching a card ---------- */
+  const pts = new Map(); let g = null;
+  window.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    const t = e.target, d = t.closest ? t.closest('.shm:not(.static)') : null;
+    if (g && g.k !== 'scale' && !pts.size) g = null;                 /* safety: forget a gesture whose fingers are gone */
+    /* A second finger anywhere on the Slate joins the card that one finger is already holding: that is the pinch. */
+    if (g && g.k === 'drag' && pts.size === 1 && editing() && !pts.has(e.pointerId) && (board.contains(t) || layer.contains(t)) && !(t.closest && t.closest('.shX,.shH'))){
+      e.preventDefault(); e.stopImmediatePropagation();
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { g.d.setPointerCapture(e.pointerId); } catch (er) {}
+      const [a, b] = [...pts.values()];
+      g = { k: 'pinch', it: g.it, d: g.d, s0: g.it.s, dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+      return;
+    }
+    if (!d || !layer.contains(d)){ if (sel && board.contains(t)) select(null); return; }
+    if (!editing() || t.closest('.shX') || g) return;
+    const it = items.find(x => x.id === d.dataset.id); if (!it) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    select(it.id);
+    if (t.closest('.shH')){
+      const br = layer.getBoundingClientRect(), cx = br.left + it.x * br.width, cy = br.top + it.y * br.height;
+      g = { k: 'scale', it, d, id: e.pointerId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0: Math.atan2(e.clientY - cy, e.clientX - cx), s0: it.s, r0: it.r || 0 };
+      try { d.setPointerCapture(e.pointerId); } catch (er) {}
+      return;
+    }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { d.setPointerCapture(e.pointerId); } catch (er) {}
+    g = { k: 'drag', it, d, px: e.clientX, py: e.clientY, x0: it.x, y0: it.y };
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!e.isTrusted || !g) return;
+    if (g.k === 'scale'){
+      if (e.pointerId !== g.id) return; e.stopImmediatePropagation();
+      const dx = e.clientX - g.cx, dy = e.clientY - g.cy;
+      g.it.s = clamp(g.s0 * Math.hypot(dx, dy) / g.d0, .3, .95);
+      g.it.r = Math.round(g.r0 + (Math.atan2(dy, dx) - g.a0) * 180 / Math.PI); place(g.d, g.it); return;
+    }
+    if (!pts.has(e.pointerId)) return;
+    e.stopImmediatePropagation();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (g.k === 'pinch'){
+      const [a, b] = [...pts.values()];
+      g.it.s = clamp(g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.dist0, .3, .95); place(g.d, g.it);
+    } else {
+      const br = layer.getBoundingClientRect();
+      g.it.x = clamp(g.x0 + (e.clientX - g.px) / br.width, .03, .97);
+      g.it.y = clamp(g.y0 + (e.clientY - g.py) / br.height, .05, .97); place(g.d, g.it);
+    }
+  }, true);
+  const lift = e => {
+    if (!e.isTrusted || !g) return;
+    if (g.k === 'scale'){ if (e.pointerId !== g.id) return; g = null; save(); return; }
+    if (!pts.delete(e.pointerId)) return;
+    if (g.k === 'pinch' && pts.size === 1){            /* one finger left: carry on dragging from where it is, no jump */
+      const p = [...pts.values()][0]; g = { k: 'drag', it: g.it, d: g.d, px: p.x, py: p.y, x0: g.it.x, y0: g.it.y }; return;
+    }
+    if (!pts.size){ g = null; save(); }
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(n =>
+    document.addEventListener(n, e => { if (editing() && board.contains(e.target)) e.preventDefault(); }, { passive: false }));
+
+  /* ---------- Share sheet ---------- */
+  let dlg, prev, lay, tp, S = null;
+  function ensureDlg(){
+    if (dlg) return;
+    dlg = mk('dialog'); dlg.id = 'slShareDlg'; dlg.className = 'abSheet';
+    const body = mk('div', 'shBody'); prev = mk('div', 'shPrev'); lay = mk('div', 'shChips wrap'); tp = mk('div', 'shChips');
+    body.append(prev, mk('div', 'shLbl', 'What to share'), lay, mk('div', 'shLbl', 'Design'), tp);
+    const cancel = mk('button', 'ghost', 'Cancel'); cancel.type = 'button'; cancel.onclick = () => dlg.close();
+    const add = mk('button', '', 'Add to Slate'); add.type = 'button'; add.onclick = commit;
+    const row = mk('div', 'row'); row.append(cancel, add);
+    dlg.append(mk('h2', '', 'Share to Slate'), mk('p', 'hint', 'Names are kept. Pick what to share and how it looks.'), body, row);
+    document.body.appendChild(dlg);
+  }
+  function rowsFor(){
+    if (S.mode === 'rep' && S.rep) return [S.rep, S.self];
+    if (S.mode === 'prev' && S.prev) return [S.prev, S.self];
+    if (S.mode === 'next' && S.next) return [S.self, S.next];
+    return [S.self];
+  }
+  function refresh(){
+    prev.replaceChildren(cardEl({ tpl: S.tpl, m: rowsFor() }, false));
+    const opts = [['one', 'Only this message']];
+    if (S.rep) opts.push(['rep', 'With the one it replies to']);
+    if (S.prev) opts.push(['prev', 'With the one before']);
+    if (S.next) opts.push(['next', 'With the one after']);
+    lay.replaceChildren(...opts.map(([k, l]) => {
+      const b = mk('button', 'shChip' + (S.mode === k ? ' on' : ''), l); b.type = 'button';
+      b.onclick = () => { S.mode = k; refresh(); }; return b;
+    }));
+    tp.replaceChildren(...TPL.map(([k, l]) => {
+      const b = mk('button', 'shSw' + (S.tpl === k ? ' on' : '')); b.type = 'button'; b.dataset.tpl = k;
+      b.append(mk('div', 'shb me', 'Aa'), mk('small', '', l));
+      b.onclick = () => { S.tpl = k; try { localStorage.setItem(TK, k); } catch (e) {} refresh(); }; return b;
+    }));
+  }
+  function neighbours(c){
+    const arr = curGroup ? gmsgs : msgs, map = new Map(arr.map(m => [String(m.id), m]));
+    const bs = [...document.querySelectorAll('#msgs .b[data-mid]')], i = bs.findIndex(b => b.dataset.mid === String(c.m.id));
+    const get = b => {
+      if (!b) return null; const m = map.get(b.dataset.mid); if (!m || P2.isGone(m)) return null;
+      const t = curGroup ? decryptG(m) : decrypt(m);
+      return rowOf(m, t);
+    };
+    return i < 0 ? {} : { prev: get(bs[i - 1]), next: get(bs[i + 1]) };
+  }
+  function openShare(c){
+    ensureDlg();
+    let tpl = 'classic'; try { const k = localStorage.getItem(TK); if (TPL.some(t => t[0] === k)) tpl = k; } catch (e) {}
+    const nb = neighbours(c), r = c.m._rep;
+    S = { self: rowOf(c.m, c.t), prev: nb.prev || null, next: nb.next || null, tpl,
+      rep: r && plain(r.t) ? { n: nameOf(r.s), t: clip(r.t), me: r.s === me.id } : null, mode: 'one' };
+    if (S.rep) S.mode = 'rep';
+    refresh(); dlg.showModal();
+  }
+  function commit(){
+    if (!uid() || !S) return;
+    if (loaded !== uid()) load();
+    if (items.length >= MAX) return say('A Slate holds up to ' + MAX + ' shared chats');
+    const m = rowsFor();
+    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: 'sh', tpl: S.tpl, m,
+      x: .5 + (Math.random() - .5) * .1, y: .42 + (Math.random() - .5) * .1, s: m.length > 1 ? .74 : (m[0].pe ? .66 : .6), r: Math.round((Math.random() - .5) * 6) };
+    items.push(it); save(); layer.appendChild(cardEl(it, true));
+    dlg.close(); toSlate(it.id);
+  }
+  /* Leave the chat, open the Slate in edit mode and select the new card so it can be placed straight away. */
+  function toSlate(id){
+    try { if (typeof goList === 'function') goList(); } catch (e) {}
+    setTimeout(() => {
+      const b = [...document.querySelectorAll('#switch button')].find(x => /Slate/.test(x.textContent)); if (b) b.click();
+      if (!editing()) editBtn.click();
+      select(id); say('Added to your Slate. Drag it where you like');
+    }, 280);
+  }
+
+  P2.menu.push({ order: 25, label: '{{slate}} Share to Slate',
+    show: c => !c.gone && (plain(c.t) || !!gachaOf(c.m) || !!voiceOf(c.m)), run: c => openShare(c) });
+})();
+</script>
 
 </body>
 </html>
