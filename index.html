@@ -12039,12 +12039,12 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   SlateDock.register('cards.mood', () => openNew('mood'));
 })();
 </script>
-<!-- ABSOL SLATE SYNC (step 1). Paste this at the very bottom of your file, just before </body>.
+  <!-- ABSOL SLATE SYNC v3 (step 1). Paste this at the very bottom of your file, just before </body>.
      Run slate-supabase.sql in Supabase first. Keeps every Slate setting, charm, note, photo and voice tape safe in your account. -->
 <script>
 (function(){
   'use strict';
-  if (window.__absolSlateSync) return; window.__absolSlateSync = true;
+  if (window.__absolSlateSync3) return; window.__absolSlateSync3 = true;
   const BUCKET = 'slate', setI = Storage.prototype.setItem, remI = Storage.prototype.removeItem;
   const uidNow = () => (typeof me !== 'undefined' && me && me.id) || null;
   const say = t => { try { toast(t); } catch (e) {} };
@@ -12130,7 +12130,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       if (row && !dirty && !pushing && (!lts || new Date(row.updated_at) > new Date(lts))){
         say('Restoring your Slate…'); await restore(u); ls('absol-sync-ts:' + u, row.updated_at); location.reload(); return;
       }
-      ready = true;
+      ready = true; if (!S.on){ S.on = 1; say('Slate sync is on'); }
       if (dirty || (has && !row)){ clearTimeout(tm); tm = setTimeout(push, 800); }
       pullTapes(u).catch(e => console.warn('[slate sync] tapes', e));
     } catch (e){ fail('check', e); }
