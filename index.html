@@ -12039,7 +12039,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   SlateDock.register('cards.mood', () => openNew('mood'));
 })();
 </script>
-  <!-- ABSOL SLATE SYNC (step 1). Paste this at the very bottom of your file, just before </body>.
+<!-- ABSOL SLATE SYNC (step 1). Paste this at the very bottom of your file, just before </body>.
      Run slate-supabase.sql in Supabase first. Keeps every Slate setting, charm, note, photo and voice tape safe in your account. -->
 <script>
 (function(){
@@ -12144,7 +12144,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     if (ready){ dirty = true; clearTimeout(tm); await push(); }
     say(S.err ? 'Slate sync problem — ' + S.err : 'Slate synced');
   }
-  if (window.SX && SX.hook) SX.hook('data', b => {
+  if (window.SX && SX.hook) SX.hook('account', b => {
     const r = el('span', { className: 'r', textContent: S.err ? 'Problem' : S.ok ? 'Saved ' + S.ok : ready ? 'Ready' : 'Not synced yet' });
     b.append(el('div', { className: 'sec', textContent: 'Slate backup' }),
       scard(srow('Saved in your account', r), srow('Sync now', chipBtn('Sync', async () => { await syncNow(); r.textContent = S.err ? 'Problem' : 'Saved ' + S.ok; }))),
