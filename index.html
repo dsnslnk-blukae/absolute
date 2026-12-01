@@ -13022,66 +13022,193 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   if (pr && !pr.querySelector('.chCol')){ const b = mk('button', 'ghost chCol', 'Collection'); b.type = 'button'; b.onclick = open; pr.prepend(b); }
 })();
 </script>
-<!-- ===== ABSOL PATCH · Charms v4, batch 1 of 6 (10 charms + renderer + Preview switch) =====
-     Paste at the very bottom of index.html, below the "Charms page" block, before </body>. -->
+<!-- ===== ABSOL PATCH · Charms page (step 1: roadmap + all 60 charms as silhouettes) =====
+     Paste this whole block at the very bottom of index.html, just before </body>. -->
+<style>
+#chPgDlg.abSheet{height:min(94vh,780px);padding:14px 14px 10px}
+#chPgDlg h2{margin:0 0 6px;font-size:17px}
+#chPgDlg .chtabs .chip,#chPgDlg .fl .chip{padding:6px 12px;font-size:12.5px}
+#chPgDlg .chmore{display:flex;flex-wrap:wrap;gap:8px;padding:2px 14px 12px}
+#chPgDlg .chmore .th{width:36px;height:36px}
+#chPgDlg [hidden]{display:none!important}
+#chPgDlg .sum{flex:none;display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:13px;font-weight:800}
+#chPgDlg .sum .bar{flex:1}
+#chPgDlg .bar{height:6px;border-radius:6px;background:var(--surface2);overflow:hidden}
+#chPgDlg .bar i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+#chPgDlg .chtabs,#chPgDlg .fl{flex:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px}
+#chPgDlg .chtabs::-webkit-scrollbar,#chPgDlg .fl::-webkit-scrollbar{display:none}
+#chPgDlg .inf{min-height:32px;color:var(--text);font-weight:700}
+#chPgDlg .sbd{padding-bottom:4px}
+#chPgDlg details{margin:0 0 10px;background:var(--surface2);border-radius:20px;overflow:hidden}
+#chPgDlg summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-weight:800;font-size:14px}
+#chPgDlg summary::-webkit-details-marker{display:none}
+#chPgDlg summary small{display:block;margin-top:2px;font-size:11.5px;font-weight:600;color:var(--muted)}
+#chPgDlg summary .ct{margin-left:auto;font-size:12px;color:var(--accent)}
+#chPgDlg summary::after{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+#chPgDlg details[open] summary::after{transform:rotate(-135deg)}
+#chPgDlg .chtk{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--border)}
+#chPgDlg .th{position:relative;flex:none;width:44px;height:44px}
+#chPgDlg .th svg{display:block;width:100%;height:100%}
+#chPgDlg .th em{position:absolute;right:-4px;bottom:-2px;padding:1px 5px;border-radius:8px;background:var(--surface);color:var(--text);font-size:10px;font-weight:800;line-height:1.4;font-style:normal}
+#chPgDlg .tx{flex:1;min-width:0}
+#chPgDlg .tx b{display:block;font-size:13.5px}
+#chPgDlg .tx small{display:block;margin-top:1px;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--muted)}
+#chPgDlg .rp{flex:none;font-size:10.5px;font-weight:800;color:var(--c)}
+#chPgDlg .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#chPgDlg .cl{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:18px;background:var(--surface2);color:var(--text);font-size:11px;font-weight:700}
+#chPgDlg .cl .th{width:56px;height:56px}
+#chPgDlg .pp{display:flex;gap:3px}
+#chPgDlg .pp i{width:5px;height:5px;border-radius:50%;background:var(--c);opacity:.25}
+#chPgDlg .pp i.on{opacity:1}
+</style>
 <script>
 (function(){
   'use strict';
-  if (window.__chV4a) return; window.__chV4a = 1;
-  const P = window.CharmsPage;
-  if (!P){ console.warn('[charms v4] paste this under the Charms page block'); return; }
+  if (window.CharmsPage) return;
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const RC = ['#9a95b5','#2fa36f','#2f7cf0','#9448ee','#e89a10'];
-  /* key: [art, width, height, edge colour] */
-  const ART = {"v4-cat":["<path d=\"M10 28l3-20 13 9h12l13-9 3 20c3 16-7 28-22 28S7 44 10 28z\" fill=\"#ffb96b\"/><path d=\"M15 12l6 5-7 4zM49 12l-6 5 7 4z\" fill=\"#ff8fa6\"/><path d=\"M20 33q3-4 6 0M38 33q3-4 6 0M32 41q-3 5-8 2M32 41q3 5 8 2\" fill=\"none\" stroke=\"#5a2a10\" stroke-width=\"2.4\" stroke-linecap=\"round\"/><path d=\"M30 37h4l-2 3z\" fill=\"#ff7a9a\"/><g fill=\"#ff8fa6\" fill-opacity=\".6\"><circle cx=\"17\" cy=\"40\" r=\"3\"/><circle cx=\"47\" cy=\"40\" r=\"3\"/></g>",64,64,"hsl(348,80%,56%)"],"v4-washi-tape":["<path d=\"M4 4H86L88 8L86 12L88 16L86 20L88 24L86 26H4L2 22L4 18L2 14L4 10L2 6Z\" fill=\"#c9b2ff\"/><path d=\"M18 4L10 26M40 4L32 26M62 4L54 26M84 4L76 26\" stroke=\"#fff\" stroke-opacity=\".20\" stroke-width=\"5\"/>",90,30,"hsl(258,80%,56%)"],"v4-pin":["<path d=\"M16 24v18\" stroke=\"#8b8f98\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"16\" cy=\"29\" rx=\"9\" ry=\"2.8\" fill=\"#8a3fb8\"/><circle cx=\"16\" cy=\"14\" r=\"12\" fill=\"#a95bd6\"/><circle cx=\"11.5\" cy=\"9.5\" r=\"3.6\" fill=\"#fff\" fill-opacity=\".22\"/>",32,44,"hsl(277,80%,56%)"],"v4-heart":["<path d=\"M32 56C10 40 6 26 14 18c7-6 15-2 18 5 3-7 11-11 18-5 8 8 4 22-18 38z\" fill=\"#ff5d7a\"/><path d=\"M16 22c2-3 6-3 8 0\" stroke=\"#fff\" stroke-opacity=\".24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/>",64,64,"hsl(349,80%,56%)"],"v4-star":["<g class=\"nv tb\"><path d=\"M32 5l8 17 19 2-14 13 4 19-17-10-17 10 4-19L5 24l19-2z\" fill=\"#ffd35a\" stroke=\"#f0a21a\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><circle cx=\"26\" cy=\"28\" r=\"2\" fill=\"#fff\" fill-opacity=\".28\"/></g>",64,64,"hsl(44,80%,56%)"],"v4-moon":["<path d=\"M44 8a24 24 0 1012 34 19 19 0 01-12-34z\" fill=\"#ffd35a\"/><path d=\"M44 8a19 19 0 0012 34\" fill=\"none\" stroke=\"#f0a21a\" stroke-width=\"0\"/><circle cx=\"26\" cy=\"38\" r=\"3\" fill=\"#f0b83a\"/><circle cx=\"34\" cy=\"48\" r=\"2\" fill=\"#f0b83a\"/><path d=\"M52 10v6M49 13h6\" stroke=\"#ffd35a\" stroke-width=\"2.5\" stroke-linecap=\"round\"/>",64,64,"hsl(44,80%,56%)"],"v4-rocket":["<path d=\"M27 46h10l-5 13z\" fill=\"#ff9f43\"/><path d=\"M20 32l-9 12 5 4 4-4zM44 32l9 12-5 4-4-4z\" fill=\"#e8453c\"/><path d=\"M32 5c10 7 14 19 12 35H20C18 24 22 12 32 5z\" fill=\"#f4f1ff\" stroke=\"#cfc8f0\" stroke-width=\"1.5\"/><rect x=\"25\" y=\"40\" width=\"14\" height=\"5\" rx=\"1.5\" fill=\"#b9b4d6\"/><circle cx=\"32\" cy=\"24\" r=\"5.5\" fill=\"#6ec3ff\" stroke=\"#3a4a8a\" stroke-width=\"1.5\"/>",64,64,"hsl(29,80%,56%)"],"v4-planet":["<circle cx=\"32\" cy=\"32\" r=\"17\" fill=\"#8a6bff\"/><path d=\"M16 26q16 6 32-2M16 40q16 4 32-4\" stroke=\"#b7a3ff\" stroke-width=\"3\" fill=\"none\"/><circle cx=\"40\" cy=\"24\" r=\"3\" fill=\"#6d4dff\"/><ellipse cx=\"32\" cy=\"34\" rx=\"29\" ry=\"8\" transform=\"rotate(-18 32 34)\" fill=\"none\" stroke=\"#ffd35a\" stroke-width=\"4.5\"/><path d=\"M26 24a10 10 0 018-5\" stroke=\"#fff\" stroke-opacity=\".20\" stroke-width=\"2.6\" fill=\"none\" stroke-linecap=\"round\"/>",64,64,"hsl(253,80%,56%)"],"v4-crown":["<g class=\"cr tb\"><path d=\"M6 46L4 18l15 12 13-20 13 20 15-12-2 28z\" fill=\"#ffc83d\"/><rect x=\"7\" y=\"46\" width=\"50\" height=\"9\" rx=\"3.5\" fill=\"#f0a21a\"/><g fill=\"#ffe27a\"><circle cx=\"4\" cy=\"17\" r=\"3.4\"/><circle cx=\"32\" cy=\"9\" r=\"3.4\"/><circle cx=\"60\" cy=\"17\" r=\"3.4\"/></g><circle class=\"jw tb\" cx=\"20\" cy=\"50.5\" r=\"2.6\" fill=\"#ff4d6d\"/><circle class=\"jw tb\" cx=\"32\" cy=\"50.5\" r=\"2.6\" fill=\"#4c9bff\"/><circle class=\"jw tb\" cx=\"44\" cy=\"50.5\" r=\"2.6\" fill=\"#4cc38a\"/><path d=\"M14 32l2 10\" stroke=\"#fff\" stroke-opacity=\".20\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></g>",64,64,"hsl(43,80%,56%)"],"v4-phoenix":["<g class=\"fl tb\"><path d=\"M32 3c2 11 18 15 18 34a18 18 0 01-36 0c0-9 4-13 9-17 0 6 3 9 6 10-2-11 0-21 3-27z\" fill=\"#ff5a3c\"/><path d=\"M32 22c1 8 12 10 12 22a12 12 0 01-24 0c0-6 3-9 6-11 0 4 2 6 4 7-1-8 0-14 2-18z\" fill=\"#ff9f43\"/><path d=\"M32 40c1 4 6 5 6 10a6 6 0 01-12 0c0-3 2-5 4-6z\" fill=\"#ffe27a\"/><circle cx=\"25\" cy=\"48\" r=\"1.6\" fill=\"#7a2a10\"/><circle cx=\"39\" cy=\"48\" r=\"1.6\" fill=\"#7a2a10\"/></g>",64,64,"hsl(9,80%,56%)"]};
-  const BAND = { 2: ['#5fb0ff','#9fe8ff','#5fb0ff'], 3: ['#9a5cf0','#ff7ad9','#7ee7ff','#b58cff'], 4: ['#ffd35a','#ff8fb5','#7ee7ff','#b6f0a8','#ffe27a'] };
-  const rar = k => (P.slots.find(s => s.k === k) || { r: 0 }).r;
-  const rnd = (r, n) => '<feGaussianBlur in="SourceAlpha" stdDeviation="' + (r * .78).toFixed(2) + '" result="' + n + 'b"/><feComponentTransfer in="' + n + 'b" result="' + n + '"><feFuncA type="linear" slope="14" intercept="-1.4"/></feComponentTransfer>';
-  const rimF = (id, c) => '<filter id="' + id + '" x="-20%" y="-20%" width="140%" height="140%">' + rnd(1.8, 'a') + (c ? rnd(3.4, 'b') + '<feFlood flood-color="' + c + '" result="fc"/><feComposite in="fc" in2="b" operator="in" result="cb"/>' : '') + '<feFlood flood-color="#fff" result="fw"/><feComposite in="fw" in2="a" operator="in" result="wa"/><feMerge>' + (c ? '<feMergeNode in="cb"/>' : '') + '<feMergeNode in="wa"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
-  const sp = (x, y, s, c) => '<path class="v4tw" d="M' + x + ' ' + (y - s) + 'Q' + x + ' ' + y + ' ' + (x + s) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + s) + 'Q' + x + ' ' + y + ' ' + (x - s) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - s) + 'z" fill="' + c + '"/>';
 
-  /* shared filters, drawn once */
-  const host = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  host.setAttribute('width', '0'); host.setAttribute('height', '0'); host.setAttribute('style', 'position:absolute'); host.setAttribute('aria-hidden', 'true');
-  host.innerHTML = '<defs>' + rimF('chRimW') + Object.keys(ART).filter(k => rar(k) > 1).map(k => rimF('chRc-' + k, ART[k][3])).join('') + '</defs>';
-  document.body.appendChild(host);
-  const st = mk('style'); st.textContent = '.v4tw{transform-box:fill-box;transform-origin:center}'; document.head.appendChild(st);
+  /* ---------- the 60 charm slots (name, category, rarity) ---------- */
+  const RAR = [['Free','#9a95b5'],['Normal','#2fa36f'],['Rare','#2f7cf0'],['Epic','#9448ee'],['Legendary','#e89a10']];
+  const CAT = ['Animals','Nature','Food','Space','Objects','Fun'];
+  const SH = [ /* one generic silhouette per category */
+    'M10 28l3-20 13 9h12l13-9 3 20c3 16-7 28-22 28S7 44 10 28z',
+    'M8 54C6 28 24 8 56 8c0 30-16 48-40 46z',
+    'M32 7a25 25 0 100 50 25 25 0 000-50z',
+    'M32 5l8 17 19 2-14 13 4 19-17-10-17 10 4-19L5 24l19-2z',
+    'M16 8h32l12 16-28 34L4 24z',
+    'M32 56C10 40 6 26 14 18c7-6 15-2 18 5 3-7 11-11 18-5 8 8 4 22-18 38z'];
+  const RAW = 'Cat,0,0;Fish,0,1;Whale,0,2;Koi,0,3;Phoenix,0,4;Frog,0,1;Bunny,0,1;Penguin,0,2;Octopus,0,2;Butterfly,0,2;Fox,0,3;'
+    + 'Toadstool,1,0;Sunflower,1,1;Snowflake,1,2;Rainbow,1,3;Golden bloom,1,4;Cloud,1,0;Leaf,1,0;Cactus,1,1;Blossom,1,2;Lotus,1,3;Seashell,1,3;'
+    + 'Boba,2,1;Cake,2,2;Cookie,2,0;Strawberry,2,1;Pizza,2,1;Ice cream,2,1;Donut,2,2;Sushi,2,2;'
+    + 'Star,3,0;Moon,3,1;Rocket,3,2;Planet,3,3;Nova,3,4;Comet,3,2;Alien,3,2;UFO,3,3;Eclipse,3,4;Galaxy,3,4;'
+    + 'Washi tape,4,0;Pin,4,0;Camera,4,1;Paper clip,4,1;Key,4,1;Umbrella,4,1;Headphones,4,2;Trophy,4,4;Treasure chest,4,4;'
+    + 'Ghost,5,0;Heart,5,0;Bolt,5,2;Gem,5,3;Crown,5,4;Balloon,5,1;Gift,5,2;Crystal ball,5,3;Magic wand,5,3;Angel wings,5,4;Fireworks,5,4';
+  const slots = RAW.split(';').map(s => { const a = s.split(','); return { n: a[0], c: +a[1], r: +a[2], k: 'v4-' + a[0].toLowerCase().replace(/[^a-z0-9]+/g, '-') }; });
+  const byN = {}; slots.forEach(s => byN[s.n.toLowerCase()] = s);
 
-  let uid = 0;
-  /* returns inner markup for the page's -7..71 box; the foil is still here (animation comes with the Slate step) */
-  function inner(k){
-    const a = ART[k]; if (!a) return '';
-    const art = a[0], vw = a[1], vh = a[2], r = rar(k), id = 'chM' + (++uid);
-    let o = '<g filter="url(#' + (r > 1 ? 'chRc-' + k : 'chRimW') + ')">' + art + '</g>';
-    if (r >= 2){
-      const b = BAND[r], w = vw * .5, per = w * b.length, D = Math.max(vw, vh) * 1.2, ang = Math.round(Math.random() * 180), dur = (8 + Math.random() * 7).toFixed(1), sg = Math.random() < .5 ? 1 : -1;
-      let s = '';
-      for (let n = -Math.ceil(D / w) - b.length; n < Math.ceil((vw + D) / w) + b.length * 2; n++) s += '<rect x="' + (n * w) + '" y="' + (-D) + '" width="' + (w + .3) + '" height="' + (vh + 2 * D) + '" fill="' + b[((n % b.length) + b.length) % b.length] + '"/>';
-      o += '<mask id="' + id + '" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="-6" y="-6" width="' + (vw + 12) + '" height="' + (vh + 12) + '">' + art + '</mask><g mask="url(#' + id + ')" opacity="' + [0, 0, .09, .13, .17][r] + '"><g transform="rotate(' + ang + ' ' + (vw / 2) + ' ' + (vh / 2) + ')"><g class="v4sw" style="--p:' + (sg * per) + 'px;animation-duration:' + dur + 's">' + s + '</g></g></g>';
-      if (r >= 3) o += sp(vw * .92, vh * .08, 5, '#fff') + sp(vw * .06, vh * .78, 4, RC[r]);
-      if (r === 4) o += sp(vw * .08, vh * .1, 4.5, '#ffd35a') + sp(vw * .95, vh * .82, 3.6, '#fff');
-    }
-    const sc = 64 / Math.max(vw, vh);
-    return '<g transform="translate(' + ((64 - vw * sc) / 2).toFixed(2) + ' ' + ((64 - vh * sc) / 2).toFixed(2) + ') scale(' + sc.toFixed(4) + ')">' + o + '</g>';
+  /* ---------- the task plan: stages, tasks, reward rarity ---------- */
+  const T = (t, d, r, g, p, n) => ({ id: t.toLowerCase().replace(/[^a-z0-9]+/g, '-'), t, d, r, g: g || 1, p: p ? [].concat(p) : [], n: n || 1, s: [] });
+  const STAGES = [
+    { t: 'Welcome set', d: 'Everyone starts here', a: [T('Welcome set', 'All 10 Free charms, no task needed', 0, 1, 0, 10)] },
+    { t: 'Streak rewards', d: 'A day counts when you send a message or change your Slate', a: [
+      T('3-day streak', 'Be active 3 days in a row', 1, 3, 'Sunflower'), T('7-day streak', '7 days in a row', 1, 7, 'Moon'),
+      T('14-day streak', '14 days in a row', 2, 14, 'Bolt'), T('30-day streak', '30 days in a row', 2, 30, 'Rocket'),
+      T('60-day streak', '60 days in a row', 3, 60, 'Planet'), T('100-day streak', '100 days in a row', 3, 100, 'Gem'),
+      T('200-day streak', '200 days in a row', 4, 200, 'Eclipse'), T('365-day streak', 'A whole year in a row', 4, 365, 'Phoenix')] },
+    { t: 'Getting started', d: 'Achievements for trying Absol out', a: [
+      T('First words', 'Send your first message', 1), T('Say cheese', 'Add a profile photo', 1), T('First charm', 'Place a charm on your Slate', 1),
+      T('Jotter', 'Add a note to your Slate', 1), T('Decorator', 'Place 10 charms on your Slate', 1, 10),
+      T('Variety pack', 'Use charms from 3 categories', 1, 3), T('Voice of reason', 'Send a voice message', 1), T('Ring ring', 'Make a call', 1)] },
+    { t: 'Slate and collector', d: 'Achievements for decorating and collecting', a: [
+      T('Showcase', 'Place 25 charms on your Slate', 2, 25), T('Quote it', 'Share a message bubble to your Slate', 2),
+      T('Regular', 'Open your Slate on 7 different days', 2, 7), T('Page one', 'Own 15 charms', 2, 15), T('Rainbow set', 'Own a charm from every category', 2, 6),
+      T('Collector', 'Own 30 charms', 3, 30), T('Tier complete', 'Collect every Normal charm', 3, 15),
+      T('Curator', 'Own 50 charms', 4, 50), T('Completionist', 'Own every charm', 4, 60)] },
+    { t: 'Friends', d: 'Rewards for gifting and staying close', a: [
+      T('First gift', 'Send a charm gift to a friend', 2), T('Gift giver', 'Send 5 gifts', 2, 5),
+      T('Squad', 'Have 3 friends with an active bond', 2, 3), T('Welcome wagon', 'Invite a friend who sends a first message', 2),
+      T('Close bond', 'Reach bond level 3 with a friend', 3, 3), T('Inner circle', '5 friends at bond level 2', 3, 5)] },
+    { t: 'Duo charms', d: 'Unlocked together with a friend, 50/50', a: [
+      T('Duo charm', 'Unlock your first duo charm together', 3), T('Duo set', 'Unlock 3 duo charms', 3, 3),
+      T('Soulmates', 'A 100-day bond with a duo friend', 4, 100, 'Fireworks'), T('Forever', 'Keep a duo bond for 365 days', 4, 365, 'Angel wings')] },
+    { t: 'Secrets', d: 'No hints', a: [T('Hidden charm', 'Hidden, find it yourself', 4, 1, 0, 2)] }
+  ];
+  /* hand-picked charms first, then fill the rest by rarity in order */
+  const taken = new Set(), how = {};
+  STAGES.forEach(S => S.a.forEach(t => t.p.forEach(n => { const s = byN[n.toLowerCase()]; if (s) taken.add(s.k); })));
+  STAGES.forEach(S => S.a.forEach(t => {
+    t.p.forEach(n => { const s = byN[n.toLowerCase()]; if (s) t.s.push(s); });
+    while (t.s.length < t.n){ const s = slots.find(x => x.r === t.r && !taken.has(x.k)); if (!s) break; taken.add(s.k); t.s.push(s); }
+    t.s.forEach(s => how[s.k] = t.t);
+  }));
+  /* whatever is left drops from the daily charm */
+  const pool = [1, 2, 3, 4].map(r => ({ t: 'Daily roll · ' + RAR[r][0], d: 'Can drop from your daily charm', r, g: 1, n: 0, s: slots.filter(x => x.r === r && !taken.has(x.k)) })).filter(t => t.s.length);
+  pool.forEach(t => t.s.forEach(s => how[s.k] = 'Your daily charm'));
+  STAGES.push({ t: 'Daily charm', d: 'The rest of the collection turns up here', a: pool });
+
+  /* ---------- public hooks for the next steps ---------- */
+  const api = window.CharmsPage = { open, refresh: render, slots, stages: STAGES,
+    owned: new Set(),   /* step 2: filled from the database */
+    progress: {},       /* step 3-4: task id -> number */
+    art: {} };          /* next step: slot key (e.g. 'v4-cat') -> inner SVG markup, 64x64 */
+
+  /* ---------- drawing ---------- */
+  const th = s => {
+    const c = RAR[s.r][1], d = mk('span', 'th');
+    if (api.owned.has(s.k) && api.art[s.k]) d.innerHTML = '<svg viewBox="-7 -7 78 78" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))">' + api.art[s.k] + '</svg>';
+    else d.innerHTML = '<svg viewBox="-4 -4 72 72"><path d="' + SH[s.c] + '" fill="' + c + '" fill-opacity=".16" stroke="' + c + '" stroke-width="2.6" stroke-linejoin="round"/><text x="32" y="41" text-anchor="middle" font-size="22" font-weight="800" fill="' + c + '" fill-opacity=".8">?</text></svg>';
+    return d;
+  };
+  const pips = r => { const p = mk('span', 'pp'); for (let i = 0; i < 5; i++) p.append(mk('i', i <= r ? 'on' : '')); return p; };
+  const chips = (host, list, cur, pick) => host.replaceChildren(...list.map(([k, t]) => { const b = mk('button', 'chip' + (cur === k ? ' on' : ''), t); b.type = 'button'; b.onclick = () => pick(k); return b; }));
+
+  const dlg = mk('dialog'); dlg.id = 'chPgDlg'; dlg.className = 'abSheet';
+  const sumT = mk('span'), fill = mk('i'), bar = mk('div', 'bar'), sum = mk('div', 'sum');
+  bar.append(fill); sum.append(sumT, bar);
+  const tabs = mk('div', 'chtabs'), fl = mk('div', 'fl'), info = mk('p', 'hint inf'), body = mk('div', 'sbd');
+  const close = mk('button', 'ghost', 'Close'); close.type = 'button'; close.onclick = () => dlg.close();
+  const row = mk('div', 'row'); row.append(close);
+  dlg.append(mk('h2', '', 'Charms'), sum, tabs, fl, info, body, row);
+  document.body.appendChild(dlg);
+
+  let tab = 'road', flt = 'all';
+
+  function roadmap(){
+    const f = document.createDocumentFragment();
+    STAGES.forEach((S, i) => {
+      const d = mk('details'); if (i < 2) d.open = true;
+      const total = S.a.reduce((a, t) => a + t.s.length, 0), got = S.a.reduce((a, t) => a + t.s.filter(s => api.owned.has(s.k)).length, 0);
+      const sm = mk('summary'); sm.innerHTML = '<div>' + (i + 1) + '. ' + S.t + '<small>' + S.d + '</small></div><span class="ct">' + got + '/' + total + '</span>';
+      d.append(sm);
+      S.a.forEach(t => {
+        const r = mk('div', 'chtk'); r.style.setProperty('--c', RAR[t.r][1]);
+        const tt = th(t.s[0] || { c: 0, r: t.r, k: '' }); if (t.s.length > 1) tt.append(mk('em', '', '×' + t.s.length));
+        const tx = mk('div', 'tx'); tx.append(mk('b', '', t.t), mk('small', '', t.d));
+        const done = t.s.length > 0 && t.s.every(s => api.owned.has(s.k)), pr = Math.min(api.progress[t.id] || 0, t.g);
+        if (t.g > 1 && !done){ const b = mk('div', 'bar'), i2 = mk('i'); i2.style.width = (pr / t.g * 100) + '%'; b.style.marginTop = '6px'; b.append(i2); tx.append(b); }
+        r.append(tt, tx, mk('span', 'rp', done ? '✓ Unlocked' : RAR[t.r][0] + (t.g > 1 ? '  ' + pr + '/' + t.g : '')));
+        d.append(r);
+        if (t.s.length > 1){ const m = mk('div', 'chmore'); t.s.forEach(s => { const x = th(s); x.title = CAT[s.c] + ' · ' + RAR[s.r][0]; m.append(x); }); d.append(m); }
+      });
+      f.append(d);
+    });
+    f.append(mk('p', 'hint', 'Your Starter pack charms stay free and always yours.'));
+    return f;
   }
-  Object.keys(ART).forEach(k => Object.defineProperty(P.art, k, { get: () => inner(k), enumerable: true, configurable: true }));
 
-  /* ---------- Preview switch: unlocks only the charms that have real art, for testing ---------- */
-  const PK = 'absol-charm-preview';
-  const isOn = () => { try { return localStorage.getItem(PK) === '1'; } catch (e) { return false; } };
-  const btn = mk('button', 'ghost');
-  function apply(){
-    P.owned.clear(); if (isOn()) Object.keys(ART).forEach(k => P.owned.add(k));
-    btn.textContent = isOn() ? 'Preview: on' : 'Preview: off';
-    if (P.refresh) P.refresh();
+  function allGrid(){
+    const g = mk('div', 'gr');
+    slots.filter(s => flt === 'all' || String(s.r) === flt).sort((a, b) => a.r - b.r || a.c - b.c).forEach(s => {
+      const b = mk('button', 'cl'), own = api.owned.has(s.k); b.type = 'button'; b.style.setProperty('--c', RAR[s.r][1]);
+      b.append(th(s), mk('span', '', own ? s.n : CAT[s.c]), pips(s.r));
+      b.onclick = () => { info.textContent = (own ? s.n : 'Mystery charm') + ' · ' + RAR[s.r][0] + ' · ' + CAT[s.c] + ' · ' + (own ? 'Yours' : 'Earn it: ' + how[s.k]); };
+      g.append(b);
+    });
+    return g;
   }
-  btn.type = 'button';
-  btn.onclick = () => { try { localStorage.setItem(PK, isOn() ? '0' : '1'); } catch (e) {} apply(); };
-  const dlg = document.getElementById('chPgDlg'), row = dlg && dlg.querySelector('.row');
-  if (row) row.prepend(btn);
-  apply();
+
+  function render(){
+    const n = slots.length, o = api.owned.size;
+    sumT.textContent = o + ' / ' + n + ' collected'; fill.style.width = (o / n * 100) + '%';
+    chips(tabs, [['road', 'Roadmap'], ['all', 'All charms']], tab, k => { tab = k; info.textContent = tab === 'all' ? 'Tap a charm to see how to earn it.' : ''; render(); });
+    fl.hidden = info.hidden = tab !== 'all';
+    if (tab === 'all') chips(fl, [['all', 'All'], ...RAR.map((r, i) => [String(i), r[0]])], flt, k => { flt = k; render(); });
+    body.replaceChildren(tab === 'road' ? roadmap() : allGrid()); body.scrollTop = 0;
+  }
+
+  function open(){
+    const p = document.getElementById('charmDlg'); if (p && p.open) p.close();
+    render(); if (!dlg.open) dlg.showModal();
+  }
+
+  /* ---------- entry points: Slate dock > Social > Collection, and a button in the charm picker ---------- */
+  function reg(){ if (window.SlateDock){ SlateDock.register('social.collect', open); return true; } return false; }
+  if (!reg()){ let n = 0; const t = setInterval(() => { if (reg() || ++n > 20) clearInterval(t); }, 500); }
+  const pk = document.getElementById('charmDlg'), pr = pk && pk.querySelector('.row');
+  if (pr && !pr.querySelector('.chCol')){ const b = mk('button', 'ghost chCol', 'Collection'); b.type = 'button'; b.onclick = open; pr.prepend(b); }
 })();
 </script>
+
 
 </body>
 </html>
