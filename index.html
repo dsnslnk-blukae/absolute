@@ -11574,6 +11574,471 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   SlateDock.register('voice.tape', openNew);
 })();
 </script>
+<!-- Paste this at the very bottom of your file, just before </body>.
+     Turns Checklist, Countdown and Mood dial in the Slate's Cards list from Soon to Ready, and removes Ticket stub. -->
+<style>
+/* ---------- Designs (shared by all three cards) ---------- */
+.cdm,.cdSw{--cs:#241c52;--cbg:#241c52;--cpat:none;--cpz:auto;--cfg:#f1edff;--cac:#a58cff;--cmut:rgba(241,237,255,.62);--cck:#fff;--cbd:1px solid rgba(255,255,255,.14);--csh:0 .6cqw 2cqw rgba(0,0,0,.35)}
+[data-cd="paper"]{--cs:#fff8e1;--cbg:#fff8e1;--cpat:repeating-linear-gradient(180deg,transparent 0 6.2cqw,rgba(90,120,190,.28) 6.2cqw 6.5cqw);--cfg:#3d3216;--cac:#c0392b;--cmut:rgba(61,50,22,.6);--cbd:1px solid rgba(0,0,0,.08)}
+[data-cd="sticky"]{--cs:#ffe66d;--cbg:#ffe66d;--cfg:#3a2e00;--cac:#d97706;--cmut:rgba(58,46,0,.6);--cbd:none;--csh:0 1.2cqw 2.6cqw rgba(0,0,0,.3)}
+[data-cd="neon"]{--cs:#0d0a24;--cbg:#0d0a24;--cfg:#e6dcff;--cac:#5ef2d0;--cmut:rgba(230,220,255,.6);--cck:#0d0a24;--cbd:.5cqw solid #b69cff;--csh:0 0 3cqw rgba(182,156,255,.55)}
+[data-cd="sunset"]{--cs:#ff6a88;--cbg:linear-gradient(135deg,#ff9a8b,#ff6a88 60%,#ff99ac);--cfg:#3a0a1a;--cac:#3a0a1a;--cmut:rgba(58,10,26,.65);--cbd:1px solid rgba(255,255,255,.35)}
+[data-cd="candy"]{--cs:#ffd6ec;--cbg:#ffd6ec;--cpat:radial-gradient(circle,rgba(255,255,255,.8) .6cqw,transparent .65cqw);--cpz:5cqw 5cqw;--cfg:#5b1146;--cac:#ff4fa3;--cmut:rgba(91,17,70,.6);--cbd:1px solid rgba(255,255,255,.7)}
+[data-cd="glass"]{--cs:#9aa3d8;--cbg:rgba(255,255,255,.16);--cfg:var(--ink,var(--text));--cac:var(--accent);--cmut:var(--muted);--cbd:1px solid rgba(255,255,255,.4);--csh:none}
+[data-cd="glass"] .cdc{-webkit-backdrop-filter:blur(2cqw);backdrop-filter:blur(2cqw)}
+[data-cd="stars"]{--cs:#1a1650;--cbg:#1a1650;--cpat:radial-gradient(circle at 18% 20%,#fff .35cqw,transparent .4cqw),radial-gradient(circle at 72% 62%,#fff .45cqw,transparent .5cqw),radial-gradient(circle at 44% 86%,#ffe9a8 .4cqw,transparent .45cqw),radial-gradient(circle at 90% 14%,#fff .3cqw,transparent .35cqw);--cfg:#e8eaff;--cac:#ffe9a8;--cmut:rgba(232,234,255,.62);--cck:#1a1650;--cbd:1px solid rgba(160,170,255,.35)}
+
+/* ---------- The card ---------- */
+.cdLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:7}
+.cdm{position:absolute;container-type:inline-size;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:400}
+#slBoard.edit ~ .cdLayer .cdm{pointer-events:auto;touch-action:none}
+.cdm.sel{outline:1.5px dashed var(--accent);outline-offset:6px;border-radius:12px}
+.cdc{position:relative;box-sizing:border-box;padding:5cqw;border-radius:6cqw;color:var(--cfg);border:var(--cbd);box-shadow:var(--csh);background:var(--cpat),var(--cbg);background-size:var(--cpz),auto;font-size:5.6cqw;line-height:1.25}
+.cdHead{display:flex;align-items:center;gap:3cqw;margin-bottom:3cqw}
+.cdTitle{flex:1;min-width:0;font-size:7cqw;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdCnt{font-size:4.8cqw;font-weight:800;padding:.8cqw 2.6cqw;border-radius:5cqw;background:var(--cac);color:var(--cck);font-variant-numeric:tabular-nums}
+.cdEm{font-size:9cqw;line-height:1}
+.cdProg{height:1.8cqw;border-radius:2cqw;background:rgba(127,127,127,.3);overflow:hidden;margin:2cqw 0 3cqw}
+.cdProg i{display:block;height:100%;width:0;border-radius:2cqw;background:var(--cac);transition:width .25s}
+/* checklist */
+.cdList{display:flex;flex-direction:column;gap:2.4cqw}
+.cdRow{display:flex;align-items:center;gap:3cqw}
+.cdm:not(.static) .cdRow{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+.cdBox{flex:none;width:6.6cqw;height:6.6cqw;border-radius:2cqw;border:.7cqw solid var(--cac);display:grid;place-items:center;transition:background .15s}
+.cdBox svg{width:78%;height:78%;fill:none;stroke:var(--cck);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+.cdRow.done .cdBox{background:var(--cac)}
+.cdRow.done .cdBox svg{opacity:1}
+.cdRow .cdT{flex:1;min-width:0;overflow-wrap:anywhere}
+.cdRow.done .cdT{text-decoration:line-through;opacity:.55}
+.cdNone{color:var(--cmut);font-style:italic}
+/* countdown */
+.cdBig{font-size:25cqw;font-weight:800;line-height:1;margin:1cqw 0 .5cqw;font-variant-numeric:tabular-nums}
+.cdUnit{font-size:6.2cqw;font-weight:700}
+.cdDet{font-size:5cqw;color:var(--cmut);margin-top:1.5cqw;font-variant-numeric:tabular-nums}
+.cdWhen2{font-size:4.6cqw;color:var(--cmut)}
+/* mood dial */
+.cdDial{position:relative;width:100%;pointer-events:none;touch-action:none}
+.cdm:not(.static) .cdDial{pointer-events:auto;cursor:grab}
+.cdDial svg{display:block;width:100%;height:auto;overflow:visible}
+.cdNd{transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.cdNd.drag{transition:none}
+.cdNd path{stroke:var(--cfg);stroke-width:5;stroke-linecap:round;fill:none}
+.cdNd circle{fill:var(--cfg)}
+.cdMoodRow{display:flex;align-items:center;justify-content:center;gap:3cqw;margin-top:1cqw}
+.cdFace{font-size:13cqw;line-height:1}
+.cdWord{display:block;font-size:7.4cqw;font-weight:800;line-height:1.1}
+.cdWhen{display:block;font-size:4.2cqw;color:var(--cmut)}
+.cdStrip{display:flex;justify-content:space-between;margin-top:3.4cqw}
+.cdDay{display:grid;justify-items:center;gap:.8cqw;font-size:3.8cqw;color:var(--cmut);font-weight:700}
+.cdDot{width:6cqw;height:6cqw;border-radius:50%;background:var(--mc,rgba(127,127,127,.3))}
+.cdNote{margin-top:3cqw;font-size:4.8cqw;font-style:italic;color:var(--cmut);text-align:center;overflow-wrap:anywhere}
+/* confetti */
+.cdCf{position:absolute;left:50%;top:40%;width:2.4cqw;height:3.6cqw;border-radius:.6cqw;pointer-events:none;animation:cdCf 1.1s ease-out forwards}
+@keyframes cdCf{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(540deg);opacity:0}}
+/* controls */
+.cdX,.cdE,.cdH{display:none;position:absolute;z-index:3;width:26px;height:26px;padding:0;place-items:center;border-radius:50%!important;line-height:1}
+.cdm.sel .cdX,.cdm.sel .cdE,.cdm.sel .cdH{display:grid}
+.cdX{left:-13px;top:-13px;background:var(--danger);color:#fff;font-size:17px}
+.cdE{right:-13px;top:-13px;background:var(--surface2);color:var(--accent2);font-size:14px;border:1px solid var(--border)}
+.cdH{right:-13px;bottom:-13px;background:var(--accent);color:var(--accent-text);font-size:14px;touch-action:none}
+.cdH::after{content:"⤡"}
+#cardSlate:has(.cdLayer .cdm) .slEmpty{display:none!important}
+
+/* ---------- Sheet ---------- */
+#cdDlg.abSheet{height:auto;max-height:90vh}
+#cdDlg .cdBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px}
+#cdDlg .cdBody>*{flex:none}
+.cdPrev{padding:18px 12px;border-radius:18px;background:var(--bg);display:grid;place-items:center}
+.cdPrev .cdm.static{position:relative;left:auto;top:auto;width:72%;transform:none;pointer-events:none}
+.cdLbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+.cdIn{width:100%;padding:12px 14px;border-radius:14px;background:var(--surface2);color:var(--text);font-size:16px;border:1px solid transparent;box-sizing:border-box}
+.cdIn:focus{border-color:var(--accent);outline:none}
+.cdRowEd{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.cdRm{flex:none;width:36px;height:36px;padding:0;border-radius:50%!important;background:var(--surface2);color:var(--muted);font-size:18px}
+.cdChips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;align-items:center}
+.cdChips::-webkit-scrollbar{display:none}
+.cdChips.wrap{flex-wrap:wrap;overflow:visible}
+.cdCh{flex:none;padding:9px 14px;border-radius:14px;background:var(--surface2);color:var(--accent2);font-weight:700;font-size:13px}
+.cdCh.on{background:var(--accent);color:var(--accent-text)}
+.cdEmo{flex:none;width:42px;height:42px;padding:0;border-radius:12px!important;background:var(--surface2);font-size:22px;border:2px solid transparent}
+.cdEmo.on{border-color:var(--accent)}
+.cdSw{flex:none;width:68px;padding:8px 6px;border-radius:14px;background:var(--surface2);display:grid;gap:5px;justify-items:center;font-size:11px;font-weight:700;color:var(--muted);border:2px solid transparent}
+.cdSw i{display:block;width:40px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--cs) 55%,var(--cac) 55%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.cdSw.on{border-color:var(--accent);color:var(--accent2)}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slateCards) return; window.__slateCards = true;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!board || !editBtn || !window.SlateDock){ console.warn('[cards] needs the Slate and the dock patch'); return; }
+
+  const MAX_CARDS = 30, MAX_ROWS = 12;
+  const TPLS = [['classic', 'Classic'], ['paper', 'Paper'], ['sticky', 'Sticky'], ['neon', 'Neon'], ['sunset', 'Sunset'], ['candy', 'Candy'], ['glass', 'Glass'], ['stars', 'Stars']];
+  const EMOJI = ['🎉', '🎂', '✈️', '🏖️', '🎓', '💍', '🎄', '🎁', '❤️', '⭐', '🏁', '🎤'];
+  const MOODS = [{ e: '😞', w: 'Rough', c: '#ff6b6b' }, { e: '😕', w: 'Low', c: '#ffa94d' }, { e: '😐', w: 'Okay', c: '#ffd24d' }, { e: '🙂', w: 'Good', c: '#8ce99a' }, { e: '😄', w: 'Great', c: '#4dd0e1' }];
+  const NAMES = { check: 'Checklist', count: 'Countdown', mood: 'Mood dial' };
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const editing = () => editBtn.classList.contains('on');
+  const uid = () => (typeof me !== 'undefined' && me) ? me.id : null;
+  const LS = () => 'absol-slate-cd:' + uid();
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const pad = n => String(n).padStart(2, '0');
+  const dkey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const toInput = ms => { const d = new Date(ms); return dkey(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+  /* Ticket stub is not part of the Cards list any more */
+  const catDlg = document.getElementById('slCatDlg');
+  if (catDlg){
+    const strip = () => catDlg.querySelectorAll('.opt').forEach(b => { if (/Ticket stub/.test(b.textContent)) b.remove(); });
+    new MutationObserver(strip).observe(catDlg, { childList: true, subtree: true }); strip();
+  }
+
+  const layer = mk('div', 'cdLayer'); board.parentElement.appendChild(layer);
+
+  /* ---------- Storage ---------- */
+  let items = [], loaded = null, sel = null;
+  const save = () => { try { localStorage.setItem(LS(), JSON.stringify(items)); } catch (e) {} };
+  const place = (d, it) => {
+    d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%';
+    d.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
+  };
+  function burst(d){
+    const cols = ['#ff6b6b', '#ffd24d', '#69db7c', '#4dd0e1', '#9b6bff', '#ff7ac8'];
+    for (let i = 0; i < 18; i++){
+      const s = mk('span', 'cdCf'), a = Math.random() * Math.PI * 2, r = 22 + Math.random() * 34;
+      s.style.setProperty('--dx', (Math.cos(a) * r).toFixed(1) + 'cqw'); s.style.setProperty('--dy', (Math.sin(a) * r - 10).toFixed(1) + 'cqw');
+      s.style.background = cols[i % cols.length]; s.style.animationDelay = (Math.random() * .12).toFixed(2) + 's';
+      d.append(s); setTimeout(() => s.remove(), 1400);
+    }
+  }
+
+  /* ---------- Checklist ---------- */
+  const CHECK = '<svg viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></svg>';
+  function bodyCheck(c, it, live, d){
+    const head = mk('div', 'cdHead'), cnt = mk('span', 'cdCnt');
+    head.append(mk('div', 'cdTitle', it.title || 'To do'), cnt);
+    const bar = mk('div', 'cdProg'), fill = mk('i'); bar.append(fill);
+    const list = mk('div', 'cdList'), rows = (it.rows || []).filter(r => r.t && r.t.trim());
+    const upd = () => {
+      const n = rows.length, k = rows.filter(r => r.d).length;
+      cnt.textContent = k + '/' + n; fill.style.width = (n ? k / n * 100 : 0) + '%';
+    };
+    if (!rows.length) list.append(mk('div', 'cdNone', 'Add your first item'));
+    rows.forEach(r => {
+      const row = mk('div', 'cdRow' + (r.d ? ' done' : '')), box = mk('span', 'cdBox'); box.innerHTML = CHECK;
+      row.append(box, mk('span', 'cdT', r.t));
+      if (live) row.onclick = () => {
+        r.d = r.d ? 0 : 1; row.classList.toggle('done', !!r.d); upd();
+        const all = rows.length && rows.every(x => x.d);
+        if (all && !it.cf){ it.cf = 1; burst(d); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }
+        if (!all) it.cf = 0;
+        save();
+      };
+      list.append(row);
+    });
+    upd(); c.append(head, bar, list);
+  }
+
+  /* ---------- Countdown ---------- */
+  function cdText(it, now){
+    const diff = it.at - now, ab = Math.abs(diff);
+    const dd = Math.floor(ab / 864e5), h = Math.floor(ab % 864e5 / 36e5), m = Math.floor(ab % 36e5 / 6e4), s = Math.floor(ab % 6e4 / 1e3);
+    const detail = (dd ? dd + 'd ' : '') + h + 'h ' + m + 'm ' + s + 's';
+    if (diff > 0){
+      if (dd >= 1) return { big: dd, unit: dd === 1 ? 'day to go' : 'days to go', detail };
+      if (h >= 1) return { big: h, unit: h === 1 ? 'hour to go' : 'hours to go', detail };
+      if (m >= 1) return { big: m, unit: 'min to go', detail };
+      return { big: s, unit: 'sec to go', detail };
+    }
+    if (ab < 864e5) return { big: '🎉', unit: "It's here!", detail: detail + ' ago' };
+    return { big: dd, unit: dd === 1 ? 'day since' : 'days since', detail };
+  }
+  function bodyCount(c, it, live, d){
+    const head = mk('div', 'cdHead'); head.append(mk('div', 'cdTitle', it.title || 'Countdown'), mk('span', 'cdEm', it.em || '🎉'));
+    const big = mk('div', 'cdBig'), unit = mk('div', 'cdUnit'), det = mk('div', 'cdDet'), bar = mk('div', 'cdProg'), fill = mk('i'), when = mk('div', 'cdWhen2');
+    bar.append(fill);
+    when.textContent = new Date(it.at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    c.append(head, big, unit, det, bar, when);
+    const upd = () => {
+      const now = Date.now(), t = cdText(it, now);
+      big.textContent = t.big; unit.textContent = t.unit; det.textContent = t.detail;
+      const c0 = it.c0 || now, span = it.at - c0;
+      fill.style.width = (span > 0 ? clamp((now - c0) / span, 0, 1) : 1) * 100 + '%';
+      if (live && it.at <= now && !it.fired){
+        it.fired = 1; save();
+        if (now - it.at < 90000) burst(d);        /* only celebrate if it happened while you are looking */
+      }
+    };
+    upd(); if (live) d._upd = upd;
+  }
+  setInterval(() => { if (!document.hidden) layer.querySelectorAll('.cdm[data-k="count"]').forEach(d => d._upd && d._upd()); }, 1000);
+
+  /* ---------- Mood dial ---------- */
+  const pt = (a, r) => { const t = (180 - a) * Math.PI / 180; return [100 + r * Math.cos(t), 100 - r * Math.sin(t)]; };
+  const arc = (a0, a1, r) => { const p = pt(a0, r), q = pt(a1, r); return 'M' + p[0].toFixed(2) + ' ' + p[1].toFixed(2) + 'A' + r + ' ' + r + ' 0 0 1 ' + q[0].toFixed(2) + ' ' + q[1].toFixed(2); };
+  const DIAL = '<svg viewBox="0 0 200 112" aria-hidden="true">' + MOODS.map((m, i) => '<path d="' + arc(i * 36 + 2.5, (i + 1) * 36 - 2.5, 80) + '" stroke="' + m.c + '" stroke-width="17" stroke-linecap="round" fill="none"/>').join('')
+    + '<g class="cdNd" style="transform-origin:100px 100px"><path d="M100 100L100 38"/><circle cx="100" cy="100" r="8"/></g></svg>';
+  const todayKey = () => dkey(new Date());
+  function bodyMood(c, it, live, d){
+    const ttl = mk('div', 'cdTitle', it.title || 'My mood'); ttl.style.marginBottom = '2cqw';
+    const dial = mk('div', 'cdDial'); dial.innerHTML = DIAL;
+    const nd = dial.querySelector('.cdNd'), face = mk('span', 'cdFace'), word = mk('b', 'cdWord'), when = mk('small', 'cdWhen'), tx = mk('div');
+    tx.append(word, when);
+    const row = mk('div', 'cdMoodRow'); row.append(face, tx);
+    const strip = mk('div', 'cdStrip');
+    c.append(ttl, dial, row, strip);
+    if (it.note) c.append(mk('div', 'cdNote', it.note));
+    const ang = L => -90 + L * 45;
+    const setLabels = L => {
+      if (L == null){ face.textContent = '🎚️'; word.textContent = 'How are you?'; when.textContent = live ? 'Drag the needle' : ''; return; }
+      face.textContent = MOODS[L].e; word.textContent = MOODS[L].w;
+      when.textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+    };
+    const drawStrip = () => {
+      strip.replaceChildren(); const h = it.h || {}, now = new Date();
+      for (let i = 6; i >= 0; i--){
+        const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i), v = h[dkey(dt)];
+        const day = mk('div', 'cdDay'), dot = mk('span', 'cdDot'); if (v != null) dot.style.setProperty('--mc', MOODS[v].c);
+        day.append(dot, mk('span', '', 'SMTWTFS'[dt.getDay()])); strip.append(day);
+      }
+    };
+    nd.style.transform = 'rotate(' + ang(it.v == null ? 2 : it.v) + 'deg)'; setLabels(it.v); drawStrip();
+    if (!live) return;
+    let drag = false, cur = 0;
+    const angleAt = e => {
+      const r = dial.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 100 / 112;
+      let a = Math.atan2(e.clientX - cx, cy - e.clientY) * 180 / Math.PI;
+      if (cy - e.clientY < 0) a = e.clientX < cx ? -90 : 90;
+      return clamp(a, -90, 90);
+    };
+    const move = e => { cur = angleAt(e); nd.style.transform = 'rotate(' + cur + 'deg)'; setLabels(clamp(Math.round((cur + 90) / 45), 0, 4)); };
+    dial.onpointerdown = e => { if (editing()) return; e.stopPropagation(); e.preventDefault(); drag = true; nd.classList.add('drag'); try { dial.setPointerCapture(e.pointerId); } catch (er) {} move(e); };
+    dial.onpointermove = e => { if (drag) move(e); };
+    const end = () => {
+      if (!drag) return; drag = false; nd.classList.remove('drag');
+      const L = clamp(Math.round((cur + 90) / 45), 0, 4), changed = it.v !== L;
+      it.v = L; it.h = it.h || {}; it.h[todayKey()] = L;
+      const keys = Object.keys(it.h).sort(); while (keys.length > 30) delete it.h[keys.shift()];
+      nd.style.transform = 'rotate(' + ang(L) + 'deg)'; setLabels(L); drawStrip(); save();
+      if (changed){ try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} }
+    };
+    dial.onpointerup = dial.onpointercancel = end;
+  }
+
+  /* ---------- Card element ---------- */
+  function cardEl(it, live){
+    const d = mk('div', 'cdm' + (live ? '' : ' static')); d.dataset.cd = it.tpl || 'classic'; d.dataset.k = it.k;
+    const c = mk('div', 'cdc'); d.append(c);
+    if (it.k === 'check') bodyCheck(c, it, live, d); else if (it.k === 'count') bodyCount(c, it, live, d); else bodyMood(c, it, live, d);
+    if (live){
+      d.dataset.id = it.id;
+      const x = mk('button', 'cdX', '×'), e = mk('button', 'cdE', '✎'); x.type = e.type = 'button';
+      x.setAttribute('aria-label', 'Remove card'); e.setAttribute('aria-label', 'Edit card');
+      x.onclick = ev => { ev.stopPropagation(); removeCard(it); };
+      e.onclick = ev => { ev.stopPropagation(); openEdit(it); };
+      d.append(x, e, mk('span', 'cdH')); place(d, it);
+    }
+    return d;
+  }
+  function refreshCard(it){
+    const old = layer.querySelector('.cdm[data-id="' + it.id + '"]'); if (!old) return;
+    const n = cardEl(it, true); n.classList.toggle('sel', sel === it.id); n.style.zIndex = old.style.zIndex; old.replaceWith(n);
+  }
+  function select(id){
+    sel = id;
+    if (id){
+      const i = items.findIndex(x => x.id === id); if (i >= 0) items.push(items.splice(i, 1)[0]);
+      document.querySelectorAll('#slBoard .chm.sel,#slBoard .txm.sel,#slBoard .pxm.sel,.shLayer .shm.sel,.tpLayer .tpm.sel').forEach(n => n.classList.remove('sel'));
+    }
+    layer.querySelectorAll('.cdm').forEach(d => { d.classList.toggle('sel', d.dataset.id === sel); d.style.zIndex = 400 + items.findIndex(x => x.id === d.dataset.id); });
+  }
+  function removeCard(it){
+    if (!confirm('Remove this ' + NAMES[it.k].toLowerCase() + '?')) return false;
+    items = items.filter(i => i !== it); const d = layer.querySelector('.cdm[data-id="' + it.id + '"]'); if (d) d.remove();
+    if (sel === it.id) sel = null; save(); return true;
+  }
+  function load(){
+    const u = uid(); if (!u) return; loaded = u;
+    let a = []; try { a = JSON.parse(localStorage.getItem(LS()) || '[]'); } catch (e) {}
+    items = Array.isArray(a) ? a.filter(i => i && i.id && NAMES[i.k] && isFinite(i.x) && isFinite(i.y) && isFinite(i.s)) : [];
+    layer.replaceChildren(); items.forEach(it => layer.appendChild(cardEl(it, true))); sel = null;
+  }
+  setInterval(() => {
+    const u = uid();
+    if (u && loaded !== u) load(); else if (!u && loaded){ loaded = null; items = []; layer.replaceChildren(); }
+  }, 1000);
+  new MutationObserver(() => { if (!editing()){ pts.clear(); g = null; select(null); } }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- Move, resize and pinch (edit mode) ---------- */
+  const pts = new Map(); let g = null;
+  window.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    const t = e.target, d = t.closest ? t.closest('.cdm:not(.static)') : null;
+    if (g && g.k !== 'scale' && !pts.size) g = null;
+    if (g && g.k === 'drag' && pts.size === 1 && editing() && !pts.has(e.pointerId) && (board.contains(t) || layer.contains(t)) && !(t.closest && t.closest('.cdX,.cdE,.cdH'))){
+      e.preventDefault(); e.stopImmediatePropagation();       /* a second finger anywhere joins the held card: pinch */
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { g.d.setPointerCapture(e.pointerId); } catch (er) {}
+      const [a, b] = [...pts.values()];
+      g = { k: 'pinch', it: g.it, d: g.d, s0: g.it.s, dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+      return;
+    }
+    if (!d || !layer.contains(d)){ if (sel && board.contains(t)) select(null); return; }
+    if (!editing() || t.closest('.cdX,.cdE') || g) return;
+    const it = items.find(x => x.id === d.dataset.id); if (!it) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    select(it.id);
+    if (t.closest('.cdH')){
+      const br = layer.getBoundingClientRect(), cx = br.left + it.x * br.width, cy = br.top + it.y * br.height;
+      g = { k: 'scale', it, d, id: e.pointerId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0: Math.atan2(e.clientY - cy, e.clientX - cx), s0: it.s, r0: it.r || 0 };
+      try { d.setPointerCapture(e.pointerId); } catch (er) {}
+      return;
+    }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { d.setPointerCapture(e.pointerId); } catch (er) {}
+    g = { k: 'drag', it, d, px: e.clientX, py: e.clientY, x0: it.x, y0: it.y };
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!e.isTrusted || !g) return;
+    if (g.k === 'scale'){
+      if (e.pointerId !== g.id) return; e.stopImmediatePropagation();
+      const dx = e.clientX - g.cx, dy = e.clientY - g.cy;
+      g.it.s = clamp(g.s0 * Math.hypot(dx, dy) / g.d0, .35, .95);
+      g.it.r = Math.round(g.r0 + (Math.atan2(dy, dx) - g.a0) * 180 / Math.PI); place(g.d, g.it); return;
+    }
+    if (!pts.has(e.pointerId)) return;
+    e.stopImmediatePropagation();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (g.k === 'pinch'){
+      const [a, b] = [...pts.values()];
+      g.it.s = clamp(g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.dist0, .35, .95); place(g.d, g.it);
+    } else {
+      const br = layer.getBoundingClientRect();
+      g.it.x = clamp(g.x0 + (e.clientX - g.px) / br.width, .03, .97);
+      g.it.y = clamp(g.y0 + (e.clientY - g.py) / br.height, .05, .97); place(g.d, g.it);
+    }
+  }, true);
+  const lift = e => {
+    if (!e.isTrusted || !g) return;
+    if (g.k === 'scale'){ if (e.pointerId !== g.id) return; g = null; save(); return; }
+    if (!pts.delete(e.pointerId)) return;
+    if (g.k === 'pinch' && pts.size === 1){
+      const p = [...pts.values()][0]; g = { k: 'drag', it: g.it, d: g.d, px: p.x, py: p.y, x0: g.it.x, y0: g.it.y }; return;
+    }
+    if (!pts.size){ g = null; save(); }
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(n =>
+    document.addEventListener(n, e => { if (editing() && board.contains(e.target)) e.preventDefault(); }, { passive: false }));
+
+  /* ---------- Create / edit sheet ---------- */
+  let dlg, hTitle, hHint, body, rowBox, prevBox, D = null;
+  const lastTpl = () => { try { const k = localStorage.getItem('absol-card-tpl'); if (TPLS.some(t => t[0] === k)) return k; } catch (e) {} return 'classic'; };
+  const btn = (txt, cls, fn) => { const b = mk('button', cls || '', txt); b.type = 'button'; b.onclick = fn; return b; };
+  const input = (val, ph, max, fn) => { const i = mk('input', 'cdIn'); i.value = val || ''; i.placeholder = ph; i.maxLength = max; i.oninput = () => fn(i.value); return i; };
+  function ensureDlg(){
+    if (dlg) return;
+    dlg = mk('dialog'); dlg.id = 'cdDlg'; dlg.className = 'abSheet';
+    hTitle = mk('h2'); hHint = mk('p', 'hint'); body = mk('div', 'cdBody'); rowBox = mk('div', 'row');
+    dlg.append(hTitle, hHint, body, rowBox); document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => { D = null; });
+  }
+  const updatePrev = () => { if (prevBox && D) prevBox.replaceChildren(cardEl(D.w, false)); };
+  function defaults(k){
+    const tpl = lastTpl(), d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
+    if (k === 'check') return { k, tpl, title: 'To do', rows: [{ t: '', d: 0 }, { t: '', d: 0 }, { t: '', d: 0 }] };
+    if (k === 'count') return { k, tpl, title: '', at: d.getTime(), em: '🎉' };
+    return { k, tpl, title: 'My mood', note: '', v: null, h: {} };
+  }
+  function openNew(k){
+    if (!uid()) return say('Sign in first');
+    if (loaded !== uid()) load();
+    if (items.length >= MAX_CARDS) return say('A Slate holds up to ' + MAX_CARDS + ' cards');
+    ensureDlg(); D = { mode: 'new', kind: k, w: defaults(k) }; render(); if (!dlg.open) dlg.showModal();
+  }
+  function openEdit(it){
+    ensureDlg(); D = { mode: 'edit', kind: it.k, it, w: clone(it) }; render(); if (!dlg.open) dlg.showModal();
+  }
+  function render(){
+    if (!D) return; const w = D.w;
+    hTitle.textContent = (D.mode === 'edit' ? 'Edit ' : 'New ') + NAMES[D.kind].toLowerCase();
+    hHint.textContent = { check: 'Tap items on your Slate to tick them off.', count: 'Counts down to your date, and up once it has passed.', mood: 'Drag the needle on your Slate to log how you feel.' }[D.kind];
+    body.replaceChildren(); rowBox.replaceChildren();
+    prevBox = mk('div', 'cdPrev'); body.append(prevBox);
+    body.append(mk('div', 'cdLbl', 'Title'), input(w.title, { check: 'To do', count: 'e.g. Trip to Goa', mood: 'My mood' }[D.kind], 24, v => { w.title = v; updatePrev(); }));
+    if (D.kind === 'check'){
+      const box = mk('div'), draw = focus => {
+        box.replaceChildren();
+        w.rows.forEach((r, i) => {
+          const line = mk('div', 'cdRowEd'), inp = input(r.t, 'Item ' + (i + 1), 60, v => { r.t = v; updatePrev(); });
+          inp.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); add(); } };
+          line.append(inp, btn('×', 'cdRm', () => { w.rows.splice(i, 1); if (!w.rows.length) w.rows.push({ t: '', d: 0 }); draw(); updatePrev(); })); box.append(line);
+        });
+        if (focus){ const l = box.lastChild && box.lastChild.querySelector('input'); if (l) l.focus(); }
+      };
+      const add = () => { if (w.rows.length >= MAX_ROWS) return say('Up to ' + MAX_ROWS + ' items'); w.rows.push({ t: '', d: 0 }); draw(true); };
+      draw();
+      const acts = mk('div', 'cdChips wrap');
+      acts.append(btn('Add item', 'cdCh', add), btn('Untick all', 'cdCh', () => { w.rows.forEach(r => { r.d = 0; }); w.cf = 0; updatePrev(); }), btn('Clear ticked', 'cdCh', () => { w.rows = w.rows.filter(r => !r.d); if (!w.rows.length) w.rows.push({ t: '', d: 0 }); draw(); updatePrev(); }));
+      body.append(mk('div', 'cdLbl', 'Items'), box, acts);
+    } else if (D.kind === 'count'){
+      const dt = mk('input', 'cdIn'); dt.type = 'datetime-local'; dt.value = toInput(w.at); dt.setAttribute('aria-label', 'Date and time');
+      dt.oninput = () => { const t = new Date(dt.value).getTime(); if (isFinite(t)){ w.at = t; updatePrev(); } };
+      const em = mk('div', 'cdChips');
+      EMOJI.forEach(e => em.append(btn(e, 'cdEmo' + (w.em === e ? ' on' : ''), () => { w.em = e; em.querySelectorAll('.cdEmo').forEach(b => b.classList.toggle('on', b.textContent === e)); updatePrev(); })));
+      body.append(mk('div', 'cdLbl', 'Date and time'), dt, mk('div', 'cdLbl', 'Icon'), em);
+    } else {
+      const acts = mk('div', 'cdChips wrap');
+      if (D.mode === 'edit') acts.append(btn('Clear history', 'cdCh', () => { if (confirm('Clear the mood history on this card?')){ w.h = {}; w.v = null; updatePrev(); say('History cleared. Save to apply.'); } }));
+      body.append(mk('div', 'cdLbl', 'Note (optional)'), input(w.note, 'e.g. Big day tomorrow', 40, v => { w.note = v; updatePrev(); }));
+      if (acts.children.length) body.append(acts);
+    }
+    const sw = mk('div', 'cdChips');
+    TPLS.forEach(([k, l]) => {
+      const b = mk('button', 'cdSw' + (w.tpl === k ? ' on' : '')); b.type = 'button'; b.dataset.cd = k; b.append(mk('i'), document.createTextNode(l));
+      b.onclick = () => { w.tpl = k; try { localStorage.setItem('absol-card-tpl', k); } catch (e) {} sw.querySelectorAll('.cdSw').forEach(x => x.classList.toggle('on', x === b)); updatePrev(); }; sw.append(b);
+    });
+    body.append(mk('div', 'cdLbl', 'Design'), sw);
+    updatePrev();
+    if (D.mode === 'edit') rowBox.append(btn('Remove', 'ghost', () => { const it = D.it; if (removeCard(it)) dlg.close(); }), btn('Save', '', commitEdit));
+    else rowBox.append(btn('Cancel', 'ghost', () => dlg.close()), btn('Add to Slate', '', commitNew));
+  }
+  function clean(w){
+    const o = clone(w);
+    if (o.k === 'check'){
+      o.rows = o.rows.map(r => ({ t: (r.t || '').trim(), d: r.d ? 1 : 0 })).filter(r => r.t);
+      if (!o.rows.length){ say('Add at least one item'); return null; }
+      o.title = (o.title || '').trim() || 'To do';
+    } else if (o.k === 'count'){
+      if (!isFinite(o.at)){ say('Pick a date and time'); return null; }
+      o.title = (o.title || '').trim() || 'Countdown';
+    } else o.title = (o.title || '').trim() || 'My mood', o.note = (o.note || '').trim();
+    return o;
+  }
+  function commitNew(){
+    if (!D || !uid()) return; const o = clean(D.w); if (!o) return;
+    if (loaded !== uid()) load();
+    if (items.length >= MAX_CARDS) return say('A Slate holds up to ' + MAX_CARDS + ' cards');
+    const it = Object.assign(o, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      x: .5 + (Math.random() - .5) * .1, y: .42 + (Math.random() - .5) * .1, s: o.k === 'count' ? .56 : .62, r: Math.round((Math.random() - .5) * 6) });
+    if (o.k === 'count'){ it.c0 = Date.now(); it.fired = it.at <= Date.now() ? 1 : 0; }
+    items.push(it); save(); layer.appendChild(cardEl(it, true)); select(it.id); dlg.close(); say(NAMES[it.k] + ' added to your Slate');
+  }
+  function commitEdit(){
+    if (!D || !D.it) return; const o = clean(D.w); if (!o) return; const it = D.it;
+    if (o.k === 'count' && o.at !== it.at){ o.c0 = Date.now(); o.fired = o.at <= Date.now() ? 1 : 0; }
+    Object.assign(it, o); save(); refreshCard(it); dlg.close();
+  }
+
+  SlateDock.register('cards.checklist', () => openNew('check'));
+  SlateDock.register('cards.countdown', () => openNew('count'));
+  SlateDock.register('cards.mood', () => openNew('mood'));
+})();
+</script>
 
 </body>
 </html>
