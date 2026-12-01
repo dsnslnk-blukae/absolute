@@ -12039,6 +12039,105 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   SlateDock.register('cards.mood', () => openNew('mood'));
 })();
 </script>
+<!-- ABSOL SLATE SYNC (step 1). Paste this at the very bottom of your file, just before </body>.
+     Run slate-supabase.sql in Supabase first. Keeps every Slate setting, charm, note, photo and voice tape safe in your account. -->
+<script>
+(function(){
+  'use strict';
+  if (window.__absolSlateSync) return; window.__absolSlateSync = true;
+  const BUCKET = 'slate', setI = Storage.prototype.setItem, remI = Storage.prototype.removeItem;
+  const uidNow = () => (typeof me !== 'undefined' && me && me.id) || null;
+  const say = t => { try { toast(t); } catch (e) {} };
+  const isKey = (k, u) => typeof k === 'string' && k.endsWith(':' + u) &&
+    ((k.startsWith('absol-slate') && !k.startsWith('absol-slate-bak')) || k.startsWith('absol-gacha:'));
+  const bundle = u => { const o = {}; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (isKey(k, u)) o[k] = localStorage.getItem(k); } return o; };
+  const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : setI.call(localStorage, k, v); } catch (e) { return null; } };
+  let dirty = false, pushing = false, ready = false, busy = false, tm = 0, lastCheck = 0, restoring = false;
+
+  function touch(k){
+    const u = uidNow(); if (!u || !ready || restoring || !isKey(k, u)) return;
+    dirty = true; clearTimeout(tm); tm = setTimeout(push, 3000);
+  }
+  Storage.prototype.setItem = function(k, v){ setI.call(this, k, v); if (this === localStorage) touch(k); };
+  Storage.prototype.removeItem = function(k){ remI.call(this, k); if (this === localStorage) touch(k); };
+
+  /* ---------- voice tapes live in IndexedDB on the device; mirror them to the slate bucket ---------- */
+  const tdb = () => new Promise((res, rej) => { const r = indexedDB.open('absol-tapes', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const store = (db, mode) => db.transaction('b', mode).objectStore('b');
+
+  async function pushTapes(u){
+    const db = await tdb(), keys = (await rq(store(db, 'readonly').getAllKeys())).filter(k => typeof k === 'string' && k.startsWith(u + ':'));
+    let done = {}; try { done = JSON.parse(ls('absol-sync-tp:' + u) || '{}'); } catch (e) {}
+    for (const k of keys){
+      const rec = await rq(store(db, 'readonly').get(k)); if (!rec || !rec.b) continue;
+      if (done[k] === rec.b.size) continue;
+      const r = await sb.storage.from(BUCKET).upload(u + '/tapes/' + k.slice(u.length + 1), rec.b, { upsert: true, contentType: rec.m || rec.b.type || 'audio/wav' });
+      if (r.error) throw r.error;
+      done[k] = rec.b.size; ls('absol-sync-tp:' + u, JSON.stringify(done));
+    }
+    db.close();
+  }
+  async function pullTapes(u){
+    const r = await sb.storage.from(BUCKET).list(u + '/tapes', { limit: 1000 }); if (r.error || !r.data || !r.data.length) return;
+    const db = await tdb(), have = new Set(await rq(store(db, 'readonly').getAllKeys())); let done = {}; try { done = JSON.parse(ls('absol-sync-tp:' + u) || '{}'); } catch (e) {}
+    for (const f of r.data){
+      const k = u + ':' + f.name; if (!f.name || have.has(k)) continue;
+      const d = await sb.storage.from(BUCKET).download(u + '/tapes/' + f.name); if (d.error || !d.data) continue;
+      await new Promise((res, rej) => { const t = db.transaction('b', 'readwrite'); t.objectStore('b').put({ b: d.data, m: d.data.type || 'audio/wav' }, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
+      done[k] = d.data.size;
+    }
+    ls('absol-sync-tp:' + u, JSON.stringify(done)); db.close();
+  }
+
+  /* ---------- upload ---------- */
+  async function push(){
+    const u = uidNow(); if (!u || !ready || pushing) return; pushing = true; dirty = false;
+    try {
+      const body = new Blob([JSON.stringify({ v: 1, keys: bundle(u) })], { type: 'application/json' });
+      const a = await sb.storage.from(BUCKET).upload(u + '/slate.json', body, { upsert: true, contentType: 'application/json' }); if (a.error) throw a.error;
+      const ts = new Date().toISOString();
+      const b = await sb.from('slates').upsert({ user_id: u, updated_at: ts, bytes: body.size }, { onConflict: 'user_id' }); if (b.error) throw b.error;
+      ls('absol-sync-ts:' + u, ts);
+      await pushTapes(u).catch(e => console.warn('[slate sync] tapes', e));
+    } catch (e){ console.warn('[slate sync]', e); dirty = true; clearTimeout(tm); tm = setTimeout(push, 15000); }
+    pushing = false;
+  }
+
+  /* ---------- download ---------- */
+  async function restore(u){
+    const d = await sb.storage.from(BUCKET).download(u + '/slate.json'); if (d.error || !d.data) throw (d.error || new Error('no slate file'));
+    const keys = (JSON.parse(await d.data.text()).keys) || {};
+    restoring = true;
+    try {
+      ls('absol-sync-bak:' + u, JSON.stringify(bundle(u)));
+      Object.keys(bundle(u)).forEach(k => remI.call(localStorage, k));
+      Object.keys(keys).forEach(k => { if (isKey(k, u)) setI.call(localStorage, k, keys[k]); });
+    } finally { restoring = false; }
+  }
+
+  async function check(){
+    const u = uidNow(); if (!u || busy) return; busy = true; lastCheck = Date.now();
+    try {
+      const r = await sb.from('slates').select('updated_at').eq('user_id', u).maybeSingle(); if (r.error) throw r.error;
+      const row = r.data, lts = ls('absol-sync-ts:' + u), b0 = bundle(u), has = Object.keys(b0).some(k => !['[]', '{}', 'null', ''].includes(b0[k]));
+      if (row && !dirty && !pushing && (!lts || new Date(row.updated_at) > new Date(lts))){
+        say('Restoring your Slate…'); await restore(u); ls('absol-sync-ts:' + u, row.updated_at); location.reload(); return;
+      }
+      ready = true;
+      if (dirty || (has && !row)){ clearTimeout(tm); tm = setTimeout(push, 800); }
+      pullTapes(u).catch(e => console.warn('[slate sync] tapes', e));
+    } catch (e){ console.warn('[slate sync]', e); }
+    busy = false;
+  }
+
+  const wait = setInterval(() => { if (uidNow()){ clearInterval(wait); check(); } }, 500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden'){ if (dirty && ready){ clearTimeout(tm); push(); } }
+    else if (uidNow() && Date.now() - lastCheck > 20000) check();
+  });
+})();
+</script>
 
 </body>
 </html>
