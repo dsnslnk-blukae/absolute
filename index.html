@@ -10661,6 +10661,26 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     show: c => !c.gone && (plain(c.t) || !!gachaOf(c.m)), run: c => openShare(c) });
 })();
 </script>  
+<!-- Paste this at the very bottom of your file, just before </body>. Removes "Now playing" from the Slate's Voice list. -->
+<script>
+(function(){
+  'use strict';
+  if (window.__noNowPlaying) return; window.__noNowPlaying = true;
+  const strip = root => root.querySelectorAll('.opt').forEach(b => { if (/Now playing/.test(b.textContent)) b.remove(); });
+  let watching = false;
+  function watch(dlg){
+    if (watching) return; watching = true;
+    new MutationObserver(() => strip(dlg)).observe(dlg, { childList: true, subtree: true });
+    strip(dlg);
+  }
+  const dlg = document.getElementById('slCatDlg');
+  if (dlg) watch(dlg);
+  else {                                   /* the sheet is created later: wait for it */
+    const wait = new MutationObserver(() => { const d = document.getElementById('slCatDlg'); if (d){ wait.disconnect(); watch(d); } });
+    wait.observe(document.body, { childList: true });
+  }
+})();
+</script>
 
 </body>
 </html>
