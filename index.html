@@ -12177,6 +12177,670 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   });
 })();
 </script>
+<!-- ============================================================================
+  SHARE MY SLATE  ·  Social > "Share my Slate"
+  Paste this at the very bottom of your file, just before </body>.
+  Needs (already in your file): the Slate + dock patch, the chat media/FUN patch.
+  Works with: Send to chats, Save image, Share to apps, Slate code, One item only,
+  View once, Expiry, privacy toggles, Add / Replace on the receiving side.
+============================================================================ -->
+<style>
+#ssDlg.abSheet{height:min(90vh,740px)}
+#ssDlg .ssBody,#ssPick .ssBody,#ssMine .ssBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px}
+#ssDlg .ssBody>*,#ssPick .ssBody>*,#ssMine .ssBody>*{flex:none}
+#ssMine{max-height:80vh}
+.ssPrev{position:relative;min-height:150px;max-height:260px;border-radius:18px;background:var(--bg);display:grid;place-items:center;overflow:hidden;padding:10px}
+.ssPrev img{max-width:100%;max-height:236px;border-radius:12px;display:block;object-fit:contain}
+.ssPrev small{color:var(--muted);font-weight:700;font-size:13px}
+.ssLbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+.ssChips{display:flex;gap:8px;flex-wrap:wrap}
+.ssChip{flex:none;padding:9px 14px;border-radius:14px;background:var(--surface2);color:var(--accent2);font-weight:700;font-size:13px}
+.ssChip.on{background:var(--accent);color:var(--accent-text)}
+.ssTg{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface2);color:var(--text);font-weight:700;font-size:14px;text-align:left;width:100%}
+.ssTg small{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-top:2px}
+.ssTg i{flex:none;position:relative;width:44px;height:26px;border-radius:14px;background:var(--border)}
+.ssTg i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.ssTg.on i{background:var(--accent)}
+.ssTg.on i::after{transform:translateX(18px)}
+.ssTg[disabled]{opacity:.45}
+.ssIn{width:100%;padding:12px 14px;border-radius:14px;background:var(--surface2);color:var(--text);font-size:14px}
+.ssAct{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ssAct button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:18px;background:var(--surface2);color:var(--text);font-weight:700;font-size:14px;text-align:left}
+.ssAct button b{font-size:22px;font-weight:400;line-height:1}
+.ssAct button small{font-size:11px;font-weight:600;color:var(--muted)}
+.ssAct button:active{transform:scale(.97)}
+.ssAct button[disabled]{opacity:.5}
+.ssNote{font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.4}
+.ssRow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--surface2);color:var(--text);width:100%;text-align:left}
+.ssRow .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.ssRow .tx b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ssRow .tx span{font-size:12px;color:var(--muted);font-weight:600}
+.ssRow .ck{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;font-size:14px;color:var(--accent-text)}
+.ssRow.on .ck{background:var(--accent);border-color:var(--accent)}
+.ssRow.on .ck::after{content:"✓"}
+#ssView img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:16px;background:var(--bg)}
+#ssView .ssCap{font-weight:700;margin:8px 2px 0;text-align:center}
+#ssView .ssBtns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+#ssPickBar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:100000;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:18px;background:var(--accent);color:var(--accent-text);font-weight:700;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#ssPickBar span{flex:1}
+#ssPickBar button{padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.22);color:inherit;font-weight:700}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slateShareOut) return; window.__slateShareOut = true;
+  const card = document.getElementById('cardSlate'), editBtn = document.getElementById('slEdit');
+  if (!window.SlateDock || !window.P2 || !card){ console.warn('[share my slate] needs the Slate dock and the chat patches'); return; }
+
+  /* ---------- small helpers ---------- */
+  const BUCKET = 'chat-media', MARK = '\u2064', SVGNS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const uid = () => (typeof me !== 'undefined' && me) ? me.id : null;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const lsk = k => k + ':' + uid();
+  const rd = (k, d) => { try { const v = JSON.parse(localStorage.getItem(lsk(k))); return v == null ? d : v; } catch (e) { return d; } };
+  const arr = k => { const v = rd(k, []); return Array.isArray(v) ? v : []; };
+  const utf8 = s => nacl.util.decodeUTF8(s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const myName = () => { try { const p = profiles[me.id]; return (p && (p.display_name || p.username)) || me.username || 'My'; } catch (e) { return 'My'; } };
+  const dlgOf = (id, cls) => { const d = mk('dialog'); d.id = id; d.className = cls || 'abSheet'; document.body.appendChild(d); return d; };
+
+  /* Which stored list each kind of Slate item lives in */
+  const SEL = '.chm,.txm,.pxm,.shm,.tpm,.cdm';
+  const STORE = { chm: ['absol-slate', 'ch'], txm: ['absol-slate-x', 'tx'], pxm: ['absol-slate-p', 'px'], shm: ['absol-slate-sh', 'sh'], cdm: ['absol-slate-cd', 'cd'] };
+  const KEYS = ['absol-slate', 'absol-slate-x', 'absol-slate-p', 'absol-slate-sh', 'absol-slate-cd', 'absol-slate-tp', 'absol-slate-look', 'absol-slate-z', 'absol-slate-mv'];
+
+  /* ======================================================================
+     1.  Picture of the Slate (DOM -> SVG foreignObject -> canvas)
+     ====================================================================== */
+  const PROPS = ['display', 'position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height', 'box-sizing',
+    'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'transform', 'transform-origin', 'translate', 'rotate', 'scale', 'opacity', 'overflow-x', 'overflow-y', 'z-index',
+    'background-color', 'background-image', 'background-size', 'background-position', 'background-repeat', 'background-clip',
+    'border-top-width', 'border-top-style', 'border-top-color', 'border-right-width', 'border-right-style', 'border-right-color',
+    'border-bottom-width', 'border-bottom-style', 'border-bottom-color', 'border-left-width', 'border-left-style', 'border-left-color',
+    'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius', 'box-shadow',
+    'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-shadow', 'text-transform',
+    'text-decoration-line', 'white-space', 'word-break', 'overflow-wrap', 'text-overflow', '-webkit-text-fill-color', '-webkit-text-stroke',
+    'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'align-items', 'align-self', 'align-content', 'justify-content', 'justify-items', 'justify-self',
+    'gap', 'grid-template-columns', 'grid-template-rows', 'grid-auto-flow', 'filter', 'backdrop-filter', 'mix-blend-mode',
+    'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-opacity', 'fill-opacity', 'clip-path', 'object-fit', 'aspect-ratio', 'vertical-align'];
+  const DEF = new Set(['none', 'normal', 'auto', '0px', 'static', 'visible', 'start', 'baseline', 'medium', 'repeat', '0% 0%', 'rgba(0, 0, 0, 0)']);
+  const SKIPTAG = new Set(['script', 'style', 'link', 'noscript', 'video', 'audio', 'canvas', 'iframe', 'input', 'textarea', 'select', 'object', 'embed']);
+  const isHandle = n => [...n.classList].some(c => /^[a-z]{2}[XEH]$/.test(c) || c === 'slBar' || c === 'slEmpty');
+
+  async function toDataUrl(src){
+    const r = await fetch(src), b = await r.blob();
+    return await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); });
+  }
+  function styleOf(n){
+    const cs = getComputedStyle(n); let s = '';
+    for (const p of PROPS){
+      let v = cs.getPropertyValue(p); if (!v || DEF.has(v)) continue;
+      if (p === 'opacity' && v === '1') continue;
+      if (p === 'flex-shrink' && v === '1') continue;
+      if (p === 'flex-grow' && v === '0') continue;
+      if (p === 'background-image' && /url\(/.test(v) && !/url\(["']?data:/.test(v)) continue;   /* only data pictures can travel */
+      s += p + ':' + v + ';';
+    }
+    return s;
+  }
+  async function cloneNode(n, o, isRoot, cnt){
+    if (n.nodeType === 3) return document.createTextNode(n.nodeValue.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''));
+    if (n.nodeType !== 1 || ++cnt.n > 4000) return null;
+    const tag = n.localName;
+    if (SKIPTAG.has(tag)) return null;
+    if (!isRoot){
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+      if (n.classList && isHandle(n)) return null;
+      if (n.matches && n.matches(SEL)){
+        if (o.only && n !== o.only) return null;
+        if (o.hidePh && (n.matches('.tpm') || (n.matches('.pxm') && n.querySelector('img')))) return null;
+      }
+      if (o.only && n.matches && n.matches('.pxs')) return null;
+    }
+    if (tag === 'use'){
+      const h = n.getAttribute('href') || n.getAttribute('xlink:href') || '', t = h[0] === '#' ? document.getElementById(h.slice(1)) : null;
+      if (!t) return null;
+      const g = document.createElementNS(SVGNS, 'g'); [...t.childNodes].forEach(ch => g.appendChild(ch.cloneNode(true))); return g;
+    }
+    const c = document.createElementNS(n.namespaceURI, tag);
+    for (const a of n.attributes){
+      const nm = a.name;
+      if (/^on/i.test(nm) || nm === 'style' || nm === 'class' || nm === 'contenteditable' || nm === 'draggable' || nm === 'tabindex' || nm === 'src' || nm === 'srcset') continue;
+      try { c.setAttribute(nm, a.value); } catch (e) {}
+    }
+    if (tag === 'img'){
+      let src = n.currentSrc || n.src || '';
+      if (!/^data:image\//.test(src)){ try { src = await toDataUrl(src); } catch (e) { return null; } }
+      c.setAttribute('src', src);
+    }
+    let css = styleOf(n);
+    if (isRoot){
+      css += 'position:relative;left:0;top:0;right:auto;bottom:auto;margin:0;overflow:hidden;width:' + o.W + 'px;height:' + o.H + 'px;';
+      if (o.only) css += 'background:none;border:0;box-shadow:none;';
+    }
+    c.setAttribute('style', css);
+    if (o.hideNames && n.classList.contains('shn')){ c.appendChild(document.createTextNode(n.closest('.shr.me') ? 'Me' : 'Friend')); return c; }
+    if (tag === 'img') return c;
+    for (const k of n.childNodes){ const x = await cloneNode(k, o, false, cnt); if (x) c.appendChild(x); }
+    return c;
+  }
+  async function raster(xml, W, H, crop, png){
+    const img = new Image();
+    await new Promise((ok, no) => {
+      const t = setTimeout(() => no(new Error('The picture took too long to draw')), 9000);
+      img.onload = () => { clearTimeout(t); ok(); }; img.onerror = () => { clearTimeout(t); no(new Error('This browser could not draw the picture')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+    });
+    const sc = Math.min(2, 1800 / Math.max(W, H)), r = crop || { x: 0, y: 0, w: W, h: H };
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(r.w * sc)); c.height = Math.max(1, Math.round(r.h * sc));
+    const g = c.getContext('2d');
+    if (!png){ g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+    const mime = png ? 'image/png' : 'image/jpeg';
+    const blob = await new Promise((ok, no) => { try { c.toBlob(b => b ? ok(b) : no(new Error('Could not save the picture')), mime, .88); } catch (e) { no(e); } });
+    return { blob, mime, w: c.width, h: c.height };
+  }
+  async function makeImage(opts){
+    if (!card.offsetParent) throw new Error('Open your Slate first');
+    if (editBtn && editBtn.classList.contains('on')){ editBtn.click(); await sleep(180); }
+    const rect = card.getBoundingClientRect(), W = Math.round(rect.width), H = Math.round(rect.height);
+    if (W < 40 || H < 40) throw new Error('Open your Slate first');
+    const o = { only: opts.scope === 'one' ? opts.itemEl : null, hidePh: opts.scope === 'all' && opts.hidePh, hideNames: opts.hideNames, W, H };
+    const root = await cloneNode(card, o, true, { n: 0 });
+    const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const fo = document.createElementNS(SVGNS, 'foreignObject'); ['x', 'y'].forEach(a => fo.setAttribute(a, 0)); fo.setAttribute('width', W); fo.setAttribute('height', H);
+    fo.appendChild(root); svg.appendChild(fo);
+    const xml = new XMLSerializer().serializeToString(svg);
+    let crop = null;
+    if (o.only){
+      const r = o.only.getBoundingClientRect(), pad = 10;
+      const x = clamp(r.left - rect.left - pad, 0, W - 4), y = clamp(r.top - rect.top - pad, 0, H - 4);
+      crop = { x, y, w: Math.min(W - x, r.width + pad * 2), h: Math.min(H - y, r.height + pad * 2) };
+    }
+    return raster(xml, W, H, crop, !!o.only);
+  }
+
+  /* ======================================================================
+     2.  The data of the Slate (so a friend can add it to their own)
+     ====================================================================== */
+  function buildData(opts){
+    const d = { v: 1, look: localStorage.getItem(lsk('absol-slate-look')) || '', ch: [], tx: [], px: [], sh: [], cd: [] };
+    const shNames = list => !opts.hideNames ? list : list.map(it => ({ ...it, m: (it.m || []).map(r => ({ ...r, n: r.me ? 'Me' : 'Friend' })) }));
+    if (opts.scope === 'one'){
+      const el = opts.itemEl, cls = el && [...el.classList].find(c => STORE[c]);
+      if (!cls) return null;
+      const [key, bucket] = STORE[cls], it = arr(key).find(x => x && x.id === el.dataset.id);
+      if (!it) return null;
+      d[bucket] = bucket === 'sh' ? shNames([it]) : [it];
+      d.look = '';
+      return d;
+    }
+    d.ch = arr('absol-slate'); d.tx = arr('absol-slate-x'); d.cd = arr('absol-slate-cd');
+    d.px = arr('absol-slate-p').filter(it => !(opts.hidePh && (it.k === 'pol' || it.k === 'frm')));
+    d.sh = shNames(arr('absol-slate-sh'));
+    return d;
+  }
+  function dataString(opts){
+    let d = buildData(opts); if (!d) return { s: null };
+    let s = JSON.stringify(d), dropped = false;
+    if (s.length > 6e6){ d.px = d.px.filter(it => it.k !== 'pol' && it.k !== 'frm'); s = JSON.stringify(d); dropped = true; }
+    return { s: s.length > 6e6 ? null : s, dropped };
+  }
+
+  /* Anything that arrives from a friend is checked before it touches your Slate */
+  const TEXTKEY = new Set(['txt', 'title', 'label', 'em', 't', 'n', 'text', 'pn', 'pe', 'cap', 'name']);
+  function clean(v, key, depth){
+    if (depth > 5) return undefined;
+    if (typeof v === 'number') return isFinite(v) ? v : undefined;
+    if (typeof v === 'boolean') return v;
+    if (typeof v === 'string'){
+      if (key === 'src') return /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(v) && v.length < 1.6e6 ? v : undefined;
+      if (TEXTKEY.has(key)) return v.slice(0, 300);
+      return /^[\w#.,%() -]{0,40}$/.test(v) ? v : undefined;
+    }
+    if (Array.isArray(v)) return v.slice(0, 60).map(x => clean(x, key, depth + 1)).filter(x => x !== undefined);
+    if (v && typeof v === 'object'){
+      const o = {};
+      Object.keys(v).slice(0, 40).forEach(k => {
+        if (!/^\w{1,20}$/.test(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+        const c = clean(v[k], k, depth + 1); if (c !== undefined) o[k] = c;
+      });
+      return o;
+    }
+    return undefined;
+  }
+  function tidy(list, one){
+    const out = [];
+    (Array.isArray(list) ? list : []).slice(0, 60).forEach(raw => {
+      const it = clean(raw, '', 0); if (!it || typeof it !== 'object') return;
+      it.id = rid() + out.length;
+      if (it.x1 !== undefined){ ['x1', 'y1', 'x2', 'y2'].forEach(k => { it[k] = clamp(+it[k] || 0, 0, 1); }); }
+      else if (typeof it.x === 'number' && typeof it.y === 'number'){
+        it.x = clamp(it.x, 0, 1); it.y = clamp(it.y, 0, 1);
+        if (one){ it.x = .5 + (Math.random() - .5) * .14; it.y = .45 + (Math.random() - .5) * .14; }
+        it.s = clamp(+it.s || .3, .03, 1.5); it.r = clamp(+it.r || 0, -360, 360);
+      } else return;
+      out.push(it);
+    });
+    return out;
+  }
+  const BAK = () => 'absol-slate-bak2:' + uid();
+  function backup(){
+    const o = {}; KEYS.forEach(k => { o[k] = localStorage.getItem(lsk(k)); });
+    localStorage.setItem(BAK(), JSON.stringify({ t: Date.now(), o }));
+  }
+  function reopen(){ try { sessionStorage.setItem('absol-open-slate', '1'); } catch (e) {} location.reload(); }
+  function importData(raw, mode, one){
+    let d; try { d = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return say('That Slate could not be read'); }
+    if (!d || d.v !== 1) return say('That Slate could not be read');
+    const stores = { ch: 'absol-slate', tx: 'absol-slate-x', px: 'absol-slate-p', sh: 'absol-slate-sh', cd: 'absol-slate-cd' };
+    const inc = {}; let total = 0;
+    const need = { ch: it => typeof it.c === 'string', tx: it => typeof it.k === 'string', px: it => typeof it.k === 'string' && (!(it.k === 'pol' || it.k === 'frm') || typeof it.src === 'string'), sh: it => Array.isArray(it.m) && it.m.length, cd: it => typeof it.k === 'string' };
+    Object.keys(stores).forEach(b => { inc[b] = tidy(d[b], one).filter(need[b]); total += inc[b].length; });
+    if (!total) return say('There is nothing to add from this Slate');
+    let saved = true;
+    try { backup(); } catch (e) { saved = false; if (mode === 'replace') return say('Not enough space on this phone to keep a safe copy'); }
+    try {
+      Object.keys(stores).forEach(b => {
+        const next = mode === 'replace' ? inc[b] : arr(stores[b]).concat(inc[b]);
+        localStorage.setItem(lsk(stores[b]), JSON.stringify(next));
+      });
+      if (mode === 'replace'){
+        ['absol-slate-tp', 'absol-slate-z', 'absol-slate-mv'].forEach(k => localStorage.removeItem(lsk(k)));
+        if (typeof d.look === 'string' && /^[a-z]{0,12}$/.test(d.look)){ d.look ? localStorage.setItem(lsk('absol-slate-look'), d.look) : localStorage.removeItem(lsk('absol-slate-look')); }
+      }
+    } catch (e) {
+      if (saved) undoCopy(true);
+      return say('Not enough space on this phone for this Slate');
+    }
+    reopen();
+  }
+  function undoCopy(silent){
+    let b; try { b = JSON.parse(localStorage.getItem(BAK())); } catch (e) { b = null; }
+    if (!b || !b.o) return silent ? 0 : say('Nothing to undo');
+    KEYS.forEach(k => { try { b.o[k] == null ? localStorage.removeItem(lsk(k)) : localStorage.setItem(lsk(k), b.o[k]); } catch (e) {} });
+    try { localStorage.removeItem(BAK()); } catch (e) {}
+    if (!silent) reopen();
+  }
+
+  /* ======================================================================
+     3.  Sending: encrypted upload + chat card
+     ====================================================================== */
+  async function putBytes(bytes, key){
+    const nonce = nacl.randomBytes(24), path = me.id + '/' + crypto.randomUUID();
+    const { error } = await sb.storage.from(BUCKET).upload(path, new Blob([nonce, nacl.secretbox(bytes, nonce, key)]), { contentType: 'application/octet-stream' });
+    if (error) throw error;
+    return path;
+  }
+  async function getBytes(path, keyB64){
+    const { data, error } = await sb.storage.from(BUCKET).download(path);
+    if (error) throw error;
+    const buf = new Uint8Array(await data.arrayBuffer());
+    const pt = nacl.secretbox.open(buf.subarray(24), buf.subarray(0, 24), unb64(keyB64));
+    if (!pt) throw new Error('Could not decrypt this Slate');
+    return pt;
+  }
+  async function deliver(t, att, text){
+    const packed = P2.PFX + JSON.stringify({ t: MARK + text, a: att }), data = nacl.util.decodeUTF8(packed);
+    let row, list;
+    if (t.kind === 'group'){
+      let gr = groups[t.id], K = gr && gkeys[gr.id + ':' + gr.epoch];
+      if (!K){ await loadGroups(false); gr = groups[t.id]; K = gr && gkeys[gr.id + ':' + gr.epoch]; }
+      if (!K) throw new Error('Group key not ready');
+      const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+      const r = await sb.from('group_messages').insert({ group_id: t.id, sender_id: me.id, epoch: gr.epoch, ciphertext: b64(nacl.secretbox(data, nonce, K)), nonce: b64(nonce) }).select().single();
+      if (r.error) throw r.error; row = r.data; list = gmsgs;
+    } else {
+      await loadProfiles([t.id]);
+      const nonce = nacl.randomBytes(nacl.box.nonceLength);
+      const r = await sb.from('messages').insert({ sender_id: me.id, recipient_id: t.id, ciphertext: b64(nacl.box(data, nonce, unb64(profiles[t.id].public_key), me.sk)), nonce: b64(nonce) }).select().single();
+      if (r.error) throw r.error; row = r.data; list = msgs;
+    }
+    let ex = list.find(x => x.id === row.id);
+    if (!ex){ row._t = packed; list.push(row); ex = row; }
+    ex._att = att;
+    renderList(); if (!document.getElementById('chat').hidden) renderMsgs();
+  }
+
+  /* shares you made: kept on this phone so you can revoke them, and so expired ones get cleaned up */
+  const SHK = () => 'absol-slate-shares:' + uid();
+  const shares = () => { try { const v = JSON.parse(localStorage.getItem(SHK())); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const saveShares = l => { try { localStorage.setItem(SHK(), JSON.stringify(l.slice(-40))); } catch (e) {} };
+  const removeFiles = p => sb.storage.from(BUCKET).remove(p).then(() => {}, () => {});
+  function sweep(){
+    if (!uid()) return;
+    const now = Date.now(), l = shares(), dead = l.filter(s => s.x && s.x < now);
+    if (!dead.length) return;
+    dead.forEach(s => removeFiles(s.p)); saveShares(l.filter(s => !(s.x && s.x < now)));
+  }
+  setInterval(sweep, 5 * 60 * 1000); setTimeout(sweep, 6000);
+
+  /* ======================================================================
+     4.  The share sheet
+     ====================================================================== */
+  const O = { scope: 'all', itemEl: null, hidePh: false, hideNames: false, copy: true, life: 'none', title: '' };
+  const LIFE = [['once', 'View once'], ['24h', '24 hours'], ['7d', '7 days'], ['none', 'No limit']];
+  const lifeMs = () => O.life === '24h' ? 864e5 : O.life === '7d' ? 6048e5 : 0;
+  const label = () => (O.title.trim() || (O.scope === 'one' ? 'Slate item' : (O.hideNames ? 'A Slate' : myName() + '’s Slate'))).slice(0, 40);
+  const sig = () => [O.scope, O.itemEl ? O.itemEl.dataset.id : '', O.hidePh, O.hideNames].join('|');
+
+  let dlg, body, prevBox, prevTok = 0, built = null, builtSig = '', prevUrl = '';
+  async function getBuild(){
+    if (built && builtSig === sig()) return built;
+    const img = await makeImage(O), ds = dataString(O);
+    built = { ...img, data: ds.s, dropped: ds.dropped }; builtSig = sig();
+    return built;
+  }
+  async function refreshPrev(){
+    const tok = ++prevTok;
+    prevBox.replaceChildren(mk('small', '', 'Making a preview…'));
+    try {
+      const b = await getBuild(); if (tok !== prevTok) return;
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      prevUrl = URL.createObjectURL(b.blob);
+      const im = mk('img'); im.src = prevUrl; im.alt = 'Slate preview'; prevBox.replaceChildren(im);
+    } catch (e){ if (tok === prevTok) prevBox.replaceChildren(mk('small', '', e && e.message ? e.message : 'Could not make a preview')); }
+  }
+  function chips(list, cur, pick){
+    const w = mk('div', 'ssChips');
+    list.forEach(([k, l]) => { const b = mk('button', 'ssChip' + (cur === k ? ' on' : ''), l); b.type = 'button'; b.onclick = () => pick(k); w.append(b); });
+    return w;
+  }
+  function toggle(title, sub, on, fn, disabled){
+    const b = mk('button', 'ssTg' + (on ? ' on' : '')); b.type = 'button'; b.disabled = !!disabled;
+    const t = mk('div'); t.append(document.createTextNode(title)); if (sub) t.append(mk('small', '', sub));
+    b.append(t, mk('i')); b.onclick = fn; return b;
+  }
+  function act(ic, t, sub, fn){ const b = mk('button'); b.type = 'button'; b.append(mk('b', '', ic), document.createTextNode(t), mk('small', '', sub)); b.onclick = fn; return b; }
+
+  function draw(){
+    const one = O.scope === 'one';
+    const scopeRow = chips([['all', 'Whole Slate'], ['one', one ? 'One item ✓' : 'One item…']], O.scope, k => { if (k === 'all'){ O.scope = 'all'; O.itemEl = null; draw(); refreshPrev(); } else startPick(); });
+    const title = mk('input', 'ssIn'); title.placeholder = 'Title (optional)'; title.maxLength = 40; title.value = O.title; title.oninput = () => { O.title = title.value; };
+    const acts = mk('div', 'ssAct');
+    acts.append(
+      act('💬', 'Send to chats', 'Friends or groups', openPicker),
+      act('📸', 'Save image', 'To your phone', () => saveImage(false)),
+      act('📤', 'Share to apps', 'WhatsApp, Instagram…', () => saveImage(true)),
+      act('🔑', 'Slate code', 'Copy a code to paste', makeCode));
+    const more = mk('div', 'ssChips');
+    const bMine = mk('button', 'ssChip', 'My shares (' + shares().length + ')'); bMine.type = 'button'; bMine.onclick = openMine;
+    const bCode = mk('button', 'ssChip', 'Open a code'); bCode.type = 'button'; bCode.onclick = openCodeBox;
+    more.append(bMine, bCode);
+    if (localStorage.getItem(BAK())){ const bu = mk('button', 'ssChip', 'Undo last copy'); bu.type = 'button'; bu.onclick = () => { if (confirm('Bring back the Slate you had before the last copy?')) undoCopy(); }; more.append(bu); }
+    body.replaceChildren(prevBox,
+      mk('div', 'ssLbl', 'What to share'), scopeRow,
+      mk('div', 'ssLbl', 'Privacy'),
+      toggle('Hide photos & voice tapes', one ? 'Whole Slate only' : 'Left out of the picture and the copy', O.hidePh, () => { O.hidePh = !O.hidePh; draw(); refreshPrev(); }, one),
+      toggle('Hide names on chat bubbles', 'Shows “Me” and “Friend”', O.hideNames, () => { O.hideNames = !O.hideNames; draw(); refreshPrev(); }),
+      toggle('Let people add it to their Slate', 'Sends the items too, not only the picture', O.copy, () => { O.copy = !O.copy; draw(); }),
+      mk('div', 'ssLbl', 'How long it lasts'),
+      chips(LIFE, O.life, k => { O.life = k; draw(); }),
+      mk('div', 'ssNote', O.life === 'once' ? 'View once: each person can open it one time, then it is deleted. Chats only, and nobody can add it to their Slate.' : (O.life === 'none' ? 'It stays until you revoke it in My shares.' : 'It is removed automatically when time is up.')),
+      mk('div', 'ssLbl', 'Title'), title,
+      mk('div', 'ssLbl', 'Send it'), acts, mk('div', 'ssLbl', 'More'), more);
+  }
+  function ensure(){
+    if (dlg) return;
+    dlg = dlgOf('ssDlg');
+    body = mk('div', 'ssBody'); prevBox = mk('div', 'ssPrev');
+    const close = mk('button', 'ghost', 'Close'); close.type = 'button'; close.onclick = () => dlg.close();
+    const row = mk('div', 'row'); row.append(close);
+    dlg.append(mk('h2', '', 'Share my Slate'), mk('p', 'hint', 'Pick what goes out, who can see it and for how long.'), body, row);
+    dlg.addEventListener('close', () => { if (prevUrl){ URL.revokeObjectURL(prevUrl); prevUrl = ''; } });
+  }
+  function openSheet(){
+    if (!uid()) return say('Sign in first');
+    if (!card.offsetParent) return say('Open your Slate first');
+    ensure(); sweep();
+    if (O.scope === 'one' && !(O.itemEl && card.contains(O.itemEl))){ O.scope = 'all'; O.itemEl = null; }
+    draw(); if (!dlg.open) dlg.showModal(); refreshPrev();
+  }
+
+  /* ---------- pick one item on the Slate ---------- */
+  let bar = null, pickOn = null;
+  function endPick(){
+    if (pickOn){ document.removeEventListener('pointerdown', pickOn, true); document.removeEventListener('click', pickBlock, true); pickOn = null; }
+    if (bar){ bar.remove(); bar = null; }
+  }
+  const pickBlock = e => { if (!(e.target.closest && e.target.closest('#ssPickBar'))){ e.preventDefault(); e.stopPropagation(); } };
+  function startPick(){
+    dlg.close(); endPick();
+    if (editBtn && editBtn.classList.contains('on')) editBtn.click();     /* items are inert outside edit mode, so nothing else reacts to the tap */
+    bar = mk('div'); bar.id = 'ssPickBar';
+    const cancel = mk('button', '', 'Cancel'); cancel.type = 'button'; cancel.onclick = () => { endPick(); openSheet(); };
+    bar.append(mk('span', '', 'Tap the item you want to share'), cancel); document.body.appendChild(bar);
+    pickOn = e => {
+      if (e.target.closest && e.target.closest('#ssPickBar')) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      const hits = [...card.querySelectorAll(SEL)].filter(n => { const r = n.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+      if (!hits.length) return say('Tap right on an item');
+      hits.sort((a, b) => { const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return ra.width * ra.height - rb.width * rb.height; });
+      O.scope = 'one'; O.itemEl = hits[0]; O.hidePh = false; endPick(); openSheet();
+    };
+    document.addEventListener('pointerdown', pickOn, true); document.addEventListener('click', pickBlock, true);
+  }
+
+  /* ---------- save image / share to apps ---------- */
+  async function saveImage(viaApps){
+    say('Making the picture…');
+    let b; try { b = await getBuild(); } catch (e){ return say(e && e.message ? e.message : 'Could not make the picture'); }
+    const name = (label().replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-') || 'my-slate') + (b.mime === 'image/png' ? '.png' : '.jpg');
+    const file = new File([b.blob], name, { type: b.mime });
+    if (viaApps && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], title: label() }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(b.blob), a = mk('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    say(viaApps ? 'Sharing is not available here. Saved to your downloads instead' : 'Saved to your downloads');
+  }
+
+  /* ---------- Slate code ---------- */
+  async function makeCode(){
+    if (O.life === 'once') return say('View once works in chats. Pick another time for a code');
+    say('Making your code…');
+    try {
+      const b = await getBuild(), key = nacl.randomBytes(32), x = lifeMs() ? Date.now() + lifeMs() : 0;
+      const copy = O.copy && b.data;
+      const ip = await putBytes(new Uint8Array(await b.blob.arrayBuffer()), key), dp = copy ? await putBytes(utf8(b.data), key) : null;
+      const att = { i: ip, k: b64(key), n: label(), m: b.mime, c: copy ? 1 : 0 }; if (dp) att.d = dp; if (x) att.x = x;
+      const l = shares(); l.push({ id: rid(), p: [ip, dp].filter(Boolean), x, t: Date.now(), n: att.n, to: 'Slate code' }); saveShares(l);
+      const code = 'ABSL1.' + b64(utf8(JSON.stringify(att)));
+      try { await navigator.clipboard.writeText(code); say('Code copied. Anyone who has it can open this Slate'); }
+      catch (e) { window.prompt('Copy your Slate code:', code); }
+      draw();
+    } catch (e){ say('Could not make the code: ' + friendly(e)); }
+  }
+  let cbox;
+  function openCodeBox(){
+    if (!cbox){
+      cbox = dlgOf('ssCode');
+      const ta = mk('textarea', 'ssIn'); ta.rows = 4; ta.placeholder = 'Paste a Slate code (starts with ABSL1.)';
+      const go = mk('button', '', 'Open'); go.type = 'button';
+      const no = mk('button', 'ghost', 'Cancel'); no.type = 'button'; no.onclick = () => cbox.close();
+      const row = mk('div', 'row'); row.append(no, go);
+      cbox.append(mk('h2', '', 'Open a Slate code'), mk('p', 'hint', 'Paste a code a friend gave you.'), ta, row);
+      go.onclick = () => {
+        const m = ta.value.match(/ABSL1\.([A-Za-z0-9+\/=]+)/); if (!m) return say('That does not look like a Slate code');
+        let a; try { a = JSON.parse(nacl.util.encodeUTF8(unb64(m[1]))); } catch (e) { return say('That code could not be read'); }
+        cbox.close(); ta.value = ''; openViewer(a, null);
+      };
+    }
+    cbox.showModal();
+  }
+
+  /* ---------- my shares (revoke) ---------- */
+  let mine;
+  function openMine(){
+    if (!mine){ mine = dlgOf('ssMine'); }
+    const l = shares().slice().reverse();
+    const list = mk('div', 'ssBody');
+    if (!l.length) list.append(mk('p', 'hint', 'Nothing shared right now.'));
+    l.forEach(s => {
+      const r = mk('div', 'ssRow'), tx = mk('div', 'tx');
+      tx.append(mk('b', '', s.n || 'Slate'), mk('span', '', (s.to || '') + ' · ' + (s.x ? 'ends ' + new Date(s.x).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'no limit')));
+      const b = mk('button', 'ssChip', 'Revoke'); b.type = 'button';
+      b.onclick = () => { removeFiles(s.p); saveShares(shares().filter(x => x.id !== s.id)); say('Revoked'); openMine(); draw(); };
+      r.append(tx, b); list.append(r);
+    });
+    const close = mk('button', 'ghost', 'Close'); close.type = 'button'; close.onclick = () => mine.close();
+    const row = mk('div', 'row'); row.append(close);
+    mine.replaceChildren(mk('h2', '', 'My shares'), mk('p', 'hint', 'Revoking deletes the files, so the Slate can no longer be opened.'), list, row);
+    if (!mine.open) mine.showModal();
+  }
+
+  /* ---------- choose chats ---------- */
+  let pk, pkList, pkSend, picked = new Set();
+  function chatsList(){ let l = []; try { l = recentChats().filter(c => c.kind === 'g' || (!st(c.id).blocked && !st(c.id).locked)); } catch (e) {} return l; }
+  function openPicker(){
+    if (!pk){
+      pk = dlgOf('ssPick'); pkList = mk('div', 'ssBody'); pkSend = mk('button', '', 'Send');
+      const no = mk('button', 'ghost', 'Cancel'); no.type = 'button'; no.onclick = () => pk.close();
+      pkSend.type = 'button'; pkSend.onclick = doSend;
+      const row = mk('div', 'row'); row.append(no, pkSend);
+      pk.append(mk('h2', '', 'Send to'), mk('p', 'hint', 'Pick one or more chats. Each gets its own private copy.'), pkList, row);
+      pk.style.height = 'min(82vh,640px)';
+    }
+    picked = new Set(); pkList.replaceChildren();
+    const l = chatsList();
+    if (!l.length) pkList.append(mk('div', 'empty', 'No chats to send to'));
+    l.forEach(c => {
+      const nm = c.kind === 'u' ? dname(c.id) : groups[c.id].name, key = c.kind + ':' + c.id;
+      const r = mk('button', 'ssRow'); r.type = 'button';
+      const tx = mk('div', 'tx'); tx.append(mk('b', '', nm), mk('span', '', c.kind === 'u' ? 'Chat' : 'Group'));
+      r.append(c.kind === 'u' ? avatar((profiles[c.id] || {}).username) : avatar(nm, 'grp'), tx, mk('i', 'ck'));
+      r.onclick = () => { picked.has(key) ? picked.delete(key) : picked.add(key); r.classList.toggle('on', picked.has(key)); sync(); };
+      r._c = { kind: c.kind === 'u' ? 'dm' : 'group', id: c.id, name: nm, key };
+      pkList.append(r);
+    });
+    const sync = () => { pkSend.textContent = picked.size ? 'Send to ' + picked.size : 'Send'; pkSend.disabled = !picked.size; }; sync();
+    pk.showModal();
+  }
+  async function doSend(){
+    const targets = [...pkList.querySelectorAll('.ssRow')].map(r => r._c).filter(c => c && picked.has(c.key));
+    if (!targets.length) return;
+    pk.close(); if (dlg.open) dlg.close();
+    say('Preparing your Slate…');
+    let b; try { b = await getBuild(); } catch (e){ return say(e && e.message ? e.message : 'Could not make the picture'); }
+    const once = O.life === 'once', key = nacl.randomBytes(32), x = lifeMs() ? Date.now() + lifeMs() : 0;
+    const copy = !!(O.copy && b.data && !once), imgBytes = new Uint8Array(await b.blob.arrayBuffer());
+    let ip = null, dp = null;
+    try { if (!once){ ip = await putBytes(imgBytes, key); if (copy) dp = await putBytes(utf8(b.data), key); } }
+    catch (e){ if (ip) removeFiles([ip]); return say('Could not upload: ' + friendly(e)); }
+    say('Sending…');
+    let ok = 0, fail = 0; const names = [];
+    for (const t of targets){
+      let p = ip, rowOk = false;
+      try {
+        if (once){
+          p = await putBytes(imgBytes, key);
+          if (t.kind === 'group'){ const r = await sb.rpc('send_once_g', { p_path: p, p_group: String(t.id) }); if (r.error) throw r.error; }
+          else { const r = await sb.from('view_once').insert({ path: p, recipient_id: t.id }); if (r.error) throw r.error; }
+          rowOk = true;
+        }
+        const att = { fun: 'slate', i: p, k: b64(key), n: label(), m: b.mime, c: copy ? 1 : 0, s: O.scope === 'one' ? 1 : 0 };
+        if (dp) att.d = dp; if (once) att.o = 1; if (x) att.x = x;
+        await deliver(t, att, 'Slate' + (once ? ' (view once)' : ''));
+        ok++; names.push(t.name);
+      } catch (e){
+        fail++;
+        if (once && p){ if (rowOk) (t.kind === 'group' ? sb.from('view_once_g') : sb.from('view_once')).delete().eq('path', p).then(() => {}, () => {}); removeFiles([p]); }
+        console.warn('[share my slate]', e);
+      }
+    }
+    if (!ok){ if (ip) removeFiles([ip, dp].filter(Boolean)); return say('Could not send: check your connection and try again'); }
+    if (!once){ const l = shares(); l.push({ id: rid(), p: [ip, dp].filter(Boolean), x, t: Date.now(), n: label(), to: names.join(', ').slice(0, 80) }); saveShares(l); }
+    say(fail ? 'Sent to ' + ok + ', failed for ' + fail : (ok === 1 ? 'Sent to ' + names[0] : 'Sent to ' + ok + ' chats'));
+  }
+
+  /* ======================================================================
+     5.  Receiving: the card in the chat and the viewer
+     ====================================================================== */
+  const PATH = /^[\w-]{1,64}\/[\w-]{1,64}$/;
+  const okAtt = a => a && typeof a === 'object' && typeof a.i === 'string' && PATH.test(a.i) && typeof a.k === 'string' && a.k.length < 80 && (a.d == null || (typeof a.d === 'string' && PATH.test(a.d)));
+  function left(x){
+    const ms = x - Date.now(); if (ms <= 0) return 'Expired';
+    const h = Math.round(ms / 36e5); return 'Ends in ' + (h < 1 ? 'under 1 hour' : h < 48 ? h + ' h' : Math.round(h / 24) + ' days');
+  }
+  if (window.FUN && FUN.r){
+    FUN.r.slate = (a, m) => {
+      const mineMsg = m && m.sender_id === me.id;
+      const sub = !okAtt(a) ? 'Unavailable' : a.x && a.x < Date.now() ? 'Expired' : a.o ? (mineMsg ? 'View once · sent' : 'View once · tap to open') : (a.x ? left(a.x) + ' · ' : '') + (mineMsg ? 'Tap to view' : 'Tap to view');
+      const row = mk('div', 'att fun');
+      const ai = mk('div', 'ai', '🔗'), tx = mk('div', 'tx'), b = mk('b', '', String(a.n || 'Slate').slice(0, 40)), s = mk('span', 'as', sub);
+      tx.append(b, s); row.append(ai, tx); row.style.cursor = 'pointer';
+      row.onclick = e => { e.stopPropagation(); openViewer(a, m); };
+      return row;
+    };
+  } else console.warn('[share my slate] chat cards need the Fun patch');
+
+  let vw, imgCache = {};
+  async function openViewer(a, m){
+    if (!okAtt(a)) return say('This Slate is not available');
+    if (a.x && a.x < Date.now()) return say('This Slate has expired');
+    const mineMsg = m && m.sender_id === me.id;
+    if (a.o && mineMsg) return say('You sent this as view once');
+    if (!vw){ vw = dlgOf('ssView'); vw.addEventListener('close', () => { if (vw._url){ URL.revokeObjectURL(vw._url); vw._url = ''; } }); }
+    const closeBtn = () => { const b = mk('button', 'ghost', 'Close'); b.type = 'button'; b.onclick = () => vw.close(); return b; };
+    vw.replaceChildren(mk('h2', '', String(a.n || 'Slate').slice(0, 40)), mk('p', 'hint', 'Opening…'));
+    if (!vw.open) vw.showModal();
+    let pt;
+    try {
+      if (a.o){
+        const grp = !!(m && m.group_id);
+        const { data: ok, error } = await sb.rpc(grp ? 'claim_once_g' : 'claim_once', { p_path: a.i });
+        if (error) throw error;
+        if (!ok){ vw.close(); return say('This was already opened'); }
+        try { pt = await getBytes(a.i, a.k); } finally { if (grp) await sb.rpc('done_once_g', { p_path: a.i }); }
+        sb.storage.from(BUCKET).remove([a.i]).then(() => {}, () => {});
+      } else pt = imgCache[a.i] || (imgCache[a.i] = await getBytes(a.i, a.k));
+    } catch (e){
+      delete imgCache[a.i];
+      const gone = e && /not.?found|404|object/i.test(String(e.message || e));
+      vw.replaceChildren(mk('h2', '', 'Slate'), mk('p', 'hint', gone ? 'This Slate is no longer available.' : 'Could not open it: ' + friendly(e)), (() => { const r = mk('div', 'row'); r.append(closeBtn()); return r; })());
+      return;
+    }
+    const mime = a.m === 'image/png' ? 'image/png' : 'image/jpeg';
+    vw._url = URL.createObjectURL(new Blob([pt], { type: mime }));
+    const im = mk('img'); im.src = vw._url; im.alt = 'Slate'; im.draggable = false;
+    if (a.o) im.oncontextmenu = e => e.preventDefault();
+    const btns = mk('div', 'ssBtns');
+    const confirmBox = mk('div');
+    if (a.c && a.d && !a.o){
+      const add = mk('button', '', a.s ? 'Add to my Slate' : 'Add everything to my Slate'); add.type = 'button';
+      const rep = mk('button', 'ghost', 'Replace my Slate'); rep.type = 'button';
+      const run = async mode => {
+        say('Getting the items…');
+        try { const raw = nacl.util.encodeUTF8(await getBytes(a.d, a.k)); importData(raw, mode, !!a.s); }
+        catch (e){ say(e && /not.?found|404|object/i.test(String(e.message || e)) ? 'The items are no longer available' : 'Could not get the items: ' + friendly(e)); }
+      };
+      add.onclick = () => run('add');
+      rep.onclick = () => {
+        const y = mk('button', '', 'Yes, replace'); y.type = 'button'; y.onclick = () => run('replace');
+        const n = mk('button', 'ghost', 'Back'); n.type = 'button'; n.onclick = () => confirmBox.replaceChildren();
+        const r = mk('div', 'row'); r.append(n, y);
+        confirmBox.replaceChildren(mk('p', 'hint', 'Your current Slate is saved first. You can bring it back from Share my Slate › Undo last copy.'), r);
+      };
+      btns.append(add); if (!a.s) btns.append(rep);
+    }
+    if (!a.o){
+      const sv = mk('button', 'ghost', 'Save image'); sv.type = 'button';
+      sv.onclick = () => { const l = mk('a'); l.href = vw._url; l.download = 'slate' + (mime === 'image/png' ? '.png' : '.jpg'); document.body.appendChild(l); l.click(); l.remove(); };
+      btns.append(sv);
+    } else btns.append(mk('p', 'hint', 'This can’t be opened again.'));
+    btns.append(closeBtn());
+    vw.replaceChildren(mk('h2', '', String(a.n || 'Slate').slice(0, 40)), im, mk('div', 'ssCap', a.x ? left(a.x) : ''), confirmBox, btns);
+  }
+  window.SlateShare = { open: openSheet, viewer: openViewer };
+
+  SlateDock.register('social.share', openSheet);
+})();
+</script>
 
 </body>
 </html>
