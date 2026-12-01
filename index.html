@@ -12850,8 +12850,8 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
 #chPgDlg .sum .bar{flex:1}
 #chPgDlg .bar{height:6px;border-radius:6px;background:var(--surface2);overflow:hidden}
 #chPgDlg .bar i{display:block;height:100%;border-radius:6px;background:var(--accent)}
-#chPgDlg .tabs,#chPgDlg .fl{flex:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}
-#chPgDlg .tabs::-webkit-scrollbar,#chPgDlg .fl::-webkit-scrollbar{display:none}
+#chPgDlg .chtabs,#chPgDlg .fl{flex:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 8px}
+#chPgDlg .chtabs::-webkit-scrollbar,#chPgDlg .fl::-webkit-scrollbar{display:none}
 #chPgDlg .inf{min-height:32px;color:var(--text);font-weight:700}
 #chPgDlg .sbd{padding-bottom:4px}
 #chPgDlg details{margin:0 0 10px;background:var(--surface2);border-radius:20px;overflow:hidden}
@@ -12861,10 +12861,10 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
 #chPgDlg summary .ct{margin-left:auto;font-size:12px;color:var(--accent)}
 #chPgDlg summary::after{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
 #chPgDlg details[open] summary::after{transform:rotate(-135deg)}
-#chPgDlg .tk{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--border)}
+#chPgDlg .chtk{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--border)}
 #chPgDlg .th{position:relative;flex:none;width:44px;height:44px}
 #chPgDlg .th svg{display:block;width:100%;height:100%}
-#chPgDlg .th em{position:absolute;right:-4px;bottom:-2px;padding:1px 5px;border-radius:8px;background:var(--surface);color:var(--text);font:800 10px/1.4 inherit;font-style:normal}
+#chPgDlg .th em{position:absolute;right:-4px;bottom:-2px;padding:1px 5px;border-radius:8px;background:var(--surface);color:var(--text);font-size:10px;font-weight:800;line-height:1.4;font-style:normal}
 #chPgDlg .tx{flex:1;min-width:0}
 #chPgDlg .tx b{display:block;font-size:13.5px}
 #chPgDlg .tx small{display:block;margin-top:1px;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--muted)}
@@ -12960,7 +12960,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   const dlg = mk('dialog'); dlg.id = 'chPgDlg'; dlg.className = 'abSheet';
   const sumT = mk('span'), fill = mk('i'), bar = mk('div', 'bar'), sum = mk('div', 'sum');
   bar.append(fill); sum.append(sumT, bar);
-  const tabs = mk('div', 'tabs'), fl = mk('div', 'fl'), info = mk('p', 'hint inf'), body = mk('div', 'sbd');
+  const tabs = mk('div', 'chtabs'), fl = mk('div', 'fl'), info = mk('p', 'hint inf'), body = mk('div', 'sbd');
   const close = mk('button', 'ghost', 'Close'); close.type = 'button'; close.onclick = () => dlg.close();
   const row = mk('div', 'row'); row.append(close);
   dlg.append(mk('h2', '', 'Charms'), sum, tabs, fl, info, body, row);
@@ -12976,7 +12976,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       const sm = mk('summary'); sm.innerHTML = '<div>' + (i + 1) + '. ' + S.t + '<small>' + S.d + '</small></div><span class="ct">' + got + '/' + total + '</span>';
       d.append(sm);
       S.a.forEach(t => {
-        const r = mk('div', 'tk'); r.style.setProperty('--c', RAR[t.r][1]);
+        const r = mk('div', 'chtk'); r.style.setProperty('--c', RAR[t.r][1]);
         const tt = th(t.s[0] || { c: 0, r: t.r, k: '' }); if (t.s.length > 1) tt.append(mk('em', '', '×' + t.s.length));
         const tx = mk('div', 'tx'); tx.append(mk('b', '', t.t), mk('small', '', t.d));
         const done = t.s.length > 0 && t.s.every(s => api.owned.has(s.k)), pr = Math.min(api.progress[t.id] || 0, t.g);
