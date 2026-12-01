@@ -11025,6 +11025,555 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     show: c => !c.gone && (plain(c.t) || !!gachaOf(c.m) || !!voiceOf(c.m)), run: c => openShare(c) });
 })();
 </script>
+<!-- Paste this at the very bottom of your file, just before </body>. Turns "Voice tape" in the Slate's Voice list from Soon to Ready. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="tpg-sunset" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a8b"/><stop offset=".6" stop-color="#ff6a88"/><stop offset="1" stop-color="#ff99ac"/></linearGradient>
+  <pattern id="tpp-dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.3" fill="#fff" fill-opacity=".75"/></pattern>
+  <pattern id="tpp-stars" width="40" height="30" patternUnits="userSpaceOnUse"><circle cx="6" cy="7" r=".9" fill="#fff"/><circle cx="26" cy="19" r="1.1" fill="#fff"/><circle cx="15" cy="25" r=".8" fill="#ffe9a8"/><circle cx="34" cy="5" r=".8" fill="#fff"/></pattern>
+  <pattern id="tpp-lines" width="10" height="9" patternUnits="userSpaceOnUse"><rect y="8" width="10" height="1" fill="#5a78be" fill-opacity=".35"/></pattern>
+</defs></svg>
+<style>
+/* ---------- Designs ---------- */
+.tpm,.tpSw{--shellC:#4b3fa0;--shellFill:#4b3fa0;--shellPat:none;--labelFill:#f3efe2;--labelPat:none;--strip:#ff8a65;--tk:#2a2340;--reel:#e8e4f5;--stroke:rgba(0,0,0,.25);--sw:1;--hand:'Caveat','Segoe Print','Bradley Hand','Marker Felt','Comic Sans MS',cursive}
+[data-tp="sticker"]{--shellC:#ffd24d;--shellFill:#ffd24d;--labelFill:#fff;--strip:#ff5d8f;--tk:#2a1a00;--reel:#fff;--stroke:#fff;--sw:5}
+[data-tp="neon"]{--shellC:#0d0a24;--shellFill:#0d0a24;--labelFill:#140f33;--strip:#b69cff;--tk:#e6dcff;--reel:#5ef2d0;--stroke:#b69cff;--sw:2}
+[data-tp="paper"]{--shellC:#d9c7a0;--shellFill:#d9c7a0;--labelFill:#fff8e1;--labelPat:url(#tpp-lines);--strip:#c0392b;--tk:#4a3913;--reel:#fff;--stroke:rgba(0,0,0,.2)}
+[data-tp="sunset"]{--shellC:#ff6a88;--shellFill:url(#tpg-sunset);--labelFill:#fff3ee;--strip:#3a0a1a;--tk:#3a0a1a;--reel:#fff}
+[data-tp="candy"]{--shellC:#ffc2e2;--shellFill:#ffc2e2;--shellPat:url(#tpp-dots);--labelFill:#fff;--strip:#7ad7f0;--tk:#5b1146;--reel:#fff;--stroke:rgba(255,255,255,.7)}
+[data-tp="glass"]{--shellC:#9aa3d8;--shellFill:rgba(255,255,255,.2);--labelFill:rgba(255,255,255,.4);--strip:rgba(255,255,255,.35);--tk:var(--ink,var(--text));--reel:rgba(255,255,255,.85);--stroke:rgba(255,255,255,.55)}
+[data-tp="stars"]{--shellC:#1a1650;--shellFill:#1a1650;--shellPat:url(#tpp-stars);--labelFill:#241a5e;--labelPat:url(#tpp-stars);--strip:#ffe9a8;--tk:#e8eaff;--reel:#ffe9a8;--stroke:rgba(160,170,255,.4)}
+[data-tp="neon"] .tpArt{filter:drop-shadow(0 0 1.6cqw #b69cff)}
+[data-tp="sticker"] .tpArt{filter:drop-shadow(0 .8cqw 1.4cqw rgba(0,0,0,.4))}
+
+/* ---------- The cassette ---------- */
+.tpLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+.tpm{position:absolute;container-type:inline-size;pointer-events:none;-webkit-user-select:none;user-select:none;z-index:300}
+#slBoard.edit ~ .tpLayer .tpm{pointer-events:auto;touch-action:none}
+.tpm.sel{outline:1.5px dashed var(--accent);outline-offset:6px;border-radius:12px}
+.tpc{position:relative;width:100%;aspect-ratio:200/128}
+.tpm:not(.static) .tpc{pointer-events:auto;cursor:pointer}
+.tpArt{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tpShell{fill:var(--shellFill);stroke:var(--stroke);stroke-width:var(--sw)}
+.tpPat{fill:var(--shellPat)}
+.tpScr{fill:rgba(0,0,0,.32)}
+.tpLabel{fill:var(--labelFill)}
+.tpLPat{fill:var(--labelPat)}
+.tpStrip{fill:var(--strip)}
+.tpPlate{fill:rgba(0,0,0,.2)}
+.tpWin{fill:rgba(8,6,20,.82)}
+.tpTape{fill:#3a2a22}
+.tpReel>circle:first-child{fill:var(--reel)}
+.tpReel path{stroke:rgba(0,0,0,.45);stroke-width:1.6;fill:none}
+.tpHub{fill:rgba(0,0,0,.55)}
+.tpHole{fill:rgba(0,0,0,.4)}
+@keyframes tpSpin{to{transform:rotate(360deg)}}
+.tpm.play .tpReel{animation:tpSpin 1.3s linear infinite}
+.tpLb{position:absolute;left:11%;top:23%;width:78%;height:32%;display:flex;flex-direction:column;justify-content:center;gap:.8cqw;pointer-events:none}
+.tpTitle{font:700 8.4cqw/1.05 var(--hand);color:var(--tk);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tpSub{font:600 4.8cqw/1 var(--hand);color:var(--tk);opacity:.72}
+.tpCtl{display:flex;align-items:center;gap:2.6cqw;margin-top:3cqw}
+.tpCtl2{display:flex;justify-content:center;gap:2.4cqw;margin-top:2.4cqw}
+.tpPlay{flex:none;width:12.5cqw;height:12.5cqw;padding:0;border-radius:50%!important;display:grid;place-items:center;background:var(--accent);color:var(--accent-text);pointer-events:auto;touch-action:manipulation}
+.tpPlay .i{width:52%;height:52%;margin:0}
+.tpBar{flex:1;height:3cqw;border-radius:3cqw;background:rgba(127,127,127,.4);position:relative;pointer-events:auto;touch-action:none;cursor:pointer}
+.tpBar::before{content:"";position:absolute;inset:-3cqw 0}
+.tpBar i{display:block;height:100%;width:0;border-radius:3cqw;background:var(--accent)}
+.tpTime{font-size:4.6cqw;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink,var(--text));white-space:nowrap;text-shadow:0 0 .6cqw var(--bg)}
+.tpChip{padding:1.3cqw 3.4cqw;border-radius:5cqw!important;font-size:4.6cqw;font-weight:700;background:var(--surface2);color:var(--accent2);pointer-events:auto;touch-action:manipulation;line-height:1.1}
+.tpX,.tpE,.tpH{display:none;position:absolute;z-index:3;width:26px;height:26px;padding:0;place-items:center;border-radius:50%!important;line-height:1}
+.tpm.sel .tpX,.tpm.sel .tpE,.tpm.sel .tpH{display:grid}
+.tpX{left:-13px;top:-13px;background:var(--danger);color:#fff;font-size:17px}
+.tpE{right:-13px;top:-13px;background:var(--surface2);color:var(--accent2);font-size:14px;border:1px solid var(--border)}
+.tpH{right:-13px;bottom:-13px;background:var(--accent);color:var(--accent-text);font-size:14px;touch-action:none}
+.tpH::after{content:"⤡"}
+#cardSlate:has(.tpLayer .tpm) .slEmpty{display:none!important}
+
+/* ---------- Record / edit sheet ---------- */
+#tpDlg.abSheet{height:auto;max-height:90vh}
+#tpDlg .tpBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px}
+#tpDlg .tpBody>*{flex:none}
+.tpRb{--lv:1;width:96px;height:96px;margin:6px auto 0;padding:0;border-radius:50%!important;display:grid;place-items:center;background:var(--accent);color:var(--accent-text);box-shadow:0 0 0 calc((var(--lv) - 1) * 70px) rgba(255,90,90,.25);transition:box-shadow .08s}
+.tpRb .i{width:38px;height:38px;margin:0}
+.tpRb.rec{background:var(--danger);color:#fff}
+.tpSq{width:30px;height:30px;border-radius:8px;background:currentColor;display:block}
+.tpTimer{text-align:center;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+.tpPrev{padding:18px 12px;border-radius:18px;background:var(--bg);display:grid;place-items:center}
+.tpPrev .tpm.static{position:relative;left:auto;top:auto;width:76%;transform:none;pointer-events:none}
+.tpLbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+.tpIn{width:100%;padding:12px 14px;border-radius:14px;background:var(--surface2);color:var(--text);font-size:16px;border:1px solid transparent;box-sizing:border-box}
+.tpIn:focus{border-color:var(--accent);outline:none}
+.tpChips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;align-items:center}
+.tpChips::-webkit-scrollbar{display:none}
+.tpChips.wrap{flex-wrap:wrap;overflow:visible}
+.tpCh{flex:none;padding:9px 14px;border-radius:14px;background:var(--surface2);color:var(--accent2);font-weight:700;font-size:13px}
+.tpCh.on{background:var(--accent);color:var(--accent-text)}
+.tpSw{flex:none;width:68px;padding:8px 6px;border-radius:14px;background:var(--surface2);display:grid;gap:5px;justify-items:center;font-size:11px;font-weight:700;color:var(--muted);border:2px solid transparent}
+.tpSw i{display:block;width:40px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--shellC) 55%,var(--labelFill) 55%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.tpSw.on{border-color:var(--accent);color:var(--accent2)}
+.tpDot{flex:none;width:32px;height:32px;padding:0;border-radius:50%!important;border:3px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.tpDot.on{border-color:var(--accent)}
+#tpSendDlg .plist{max-height:50vh;overflow-y:auto}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__voiceTape) return; window.__voiceTape = true;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!board || !editBtn || !window.SlateDock){ console.warn('[voice tape] needs the Slate and the dock patch'); return; }
+
+  const MAX_SECS = 60, MAX_TAPES = 12;
+  const TPLS = [['classic', 'Classic'], ['sticker', 'Sticker'], ['neon', 'Neon'], ['paper', 'Paper'], ['sunset', 'Sunset'], ['candy', 'Candy'], ['glass', 'Glass'], ['stars', 'Stars']];
+  const COLORS = ['#ff6b6b', '#ffa94d', '#ffd24d', '#69db7c', '#4dd0e1', '#4b8bff', '#9b6bff', '#ff7ac8', '#2b2b34'];
+  const FX = [{ n: 'Normal', r: 1, keep: true }, { n: 'Chipmunk', r: 1.5, keep: false }, { n: 'Deep', r: .72, keep: false }, { n: 'Slow-mo', r: .6, keep: true }];
+  const SP = [.75, 1, 1.5], SPL = ['0.75×', '1×', '1.5×'];
+  const MIMES = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const editing = () => editBtn.classList.contains('on');
+  const uid = () => (typeof me !== 'undefined' && me) ? me.id : null;
+  const LS = () => 'absol-slate-tp:' + uid(), KB = id => uid() + ':' + id;
+  const mmss = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const ico = n => ICONS[n] ? svgFor(n) : document.createTextNode(n === 'play' ? '▶' : n === 'pause' ? '❚❚' : '🎙');
+  const dateStr = it => new Date(it.t || Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + mmss(it.dur);
+
+  const layer = mk('div', 'tpLayer'); board.parentElement.appendChild(layer);
+
+  /* ---------- Audio is kept on this device (IndexedDB), the card details in localStorage ---------- */
+  let idbP = null;
+  const idb = () => idbP || (idbP = new Promise((res, rej) => {
+    const r = indexedDB.open('absol-tapes', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('b');
+    r.onsuccess = () => res(r.result); r.onerror = () => { idbP = null; rej(r.error); };
+  }));
+  const idbDo = (mode, fn) => idb().then(db => new Promise((res, rej) => {
+    const tx = db.transaction('b', mode), rq = fn(tx.objectStore('b'));
+    tx.oncomplete = () => res(rq && rq.result); tx.onerror = tx.onabort = () => rej(tx.error);
+  }));
+  const putBlob = (k, v) => idbDo('readwrite', s => s.put(v, k));
+  const getBlob = k => idbDo('readonly', s => s.get(k));
+  const delBlob = k => idbDo('readwrite', s => s.delete(k));
+
+  /* ---------- Recording to a seekable WAV (mono, 22 kHz) so scrubbing and speed changes always work ---------- */
+  function wavBlob(f32, rate){
+    const n = f32.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++){ const s = clamp(f32[i], -1, 1); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+    return new Blob([b], { type: 'audio/wav' });
+  }
+  async function toWav(blob, secs){
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
+      const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); try { ctx.close(); } catch (e) {}
+      const rate = 22050, off = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * rate)), rate), src = off.createBufferSource();
+      src.buffer = buf; src.connect(off.destination); src.start();
+      const out = await off.startRendering();
+      return { blob: wavBlob(out.getChannelData(0), rate), dur: buf.duration, mime: 'audio/wav' };
+    } catch (e){ return { blob, dur: secs, mime: (blob.type || 'audio/webm').split(';')[0] }; }
+  }
+
+  /* ---------- Items on the Slate ---------- */
+  let items = [], loaded = null, sel = null;
+  const save = () => { try { localStorage.setItem(LS(), JSON.stringify(items)); } catch (e) {} };
+  const place = (d, it) => {
+    d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%';
+    d.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
+  };
+  const reel = cx => '<g class="tpReel" style="transform-origin:' + cx + 'px 93px"><circle cx="' + cx + '" cy="93" r="7.4"/><path d="M' + cx + ' 86v14M' + (cx - 6.1) + ' 89.5l12.2 7M' + (cx + 6.1) + ' 89.5l-12.2 7"/><circle class="tpHub" cx="' + cx + '" cy="93" r="2.2"/></g>';
+  const ART = '<svg class="tpArt" viewBox="0 0 200 128" aria-hidden="true">'
+    + '<rect class="tpShell" x="2" y="2" width="196" height="124" rx="11"/><rect class="tpPat" x="2" y="2" width="196" height="124" rx="11"/>'
+    + '<circle class="tpScr" cx="10" cy="10" r="2.6"/><circle class="tpScr" cx="190" cy="10" r="2.6"/><circle class="tpScr" cx="10" cy="118" r="2.6"/><circle class="tpScr" cx="190" cy="118" r="2.6"/>'
+    + '<rect class="tpLabel" x="16" y="12" width="168" height="62" rx="7"/><rect class="tpLPat" x="16" y="12" width="168" height="62" rx="7"/>'
+    + '<path class="tpStrip" d="M16 19a7 7 0 017-7h154a7 7 0 017 7v7H16z"/>'
+    + '<path class="tpPlate" d="M42 126l12-30h92l12 30z"/><rect class="tpWin" x="54" y="80" width="92" height="26" rx="13"/>'
+    + '<circle class="tpTape tpTL" cx="76" cy="93" r="12"/><circle class="tpTape tpTR" cx="124" cy="93" r="7"/>' + reel(76) + reel(124)
+    + '<circle class="tpHole" cx="62" cy="116" r="2.4"/><circle class="tpHole" cx="138" cy="116" r="2.4"/></svg>';
+
+  /* ---------- Playback: one tape at a time, with speed and voice effects ---------- */
+  const auds = new Map(); let playingCtl = null;
+  function dropAud(id){
+    const r = auds.get(id); if (r){ r.aud.pause(); URL.revokeObjectURL(r.url); auds.delete(id); }
+    if (playingCtl && playingCtl.id === id) playingCtl = null;
+  }
+  function wire(d, it){
+    const play = d.querySelector('.tpPlay'), bar = d.querySelector('.tpBar'), fill = bar.firstChild, tm = d.querySelector('.tpTime');
+    const spd = d.querySelector('.tpSp'), fxb = d.querySelector('.tpFx'), tl = d.querySelector('.tpTL'), tr = d.querySelector('.tpTR');
+    const dur = () => it.dur || (auds.get(it.id) && auds.get(it.id).aud.duration) || 0;
+    const paint = cur => {
+      const du = dur(), q = du && isFinite(du) ? clamp(cur / du, 0, 1) : 0;
+      fill.style.width = q * 100 + '%'; tm.textContent = mmss(cur) + '/' + mmss(du);
+      tl.setAttribute('r', 7 + 5 * (1 - q)); tr.setAttribute('r', 7 + 5 * q);
+    };
+    const icon = p => { play.replaceChildren(ico(p ? 'pause' : 'play')); d.classList.toggle('play', p); };
+    const rate = a => {
+      const fx = FX[it.fx || 0] || FX[0], sp = SP[it.sp == null ? 1 : it.sp];
+      a.playbackRate = clamp(fx.r * sp, .25, 4);
+      ['preservesPitch', 'mozPreservesPitch', 'webkitPreservesPitch'].forEach(p => { if (p in a) a[p] = fx.keep; });
+    };
+    const ctl = { id: it.id, stop(){ const r = auds.get(it.id); if (r) r.aud.pause(); } };
+    async function ensure(){
+      let r = auds.get(it.id); if (r) return r.aud;
+      const rec = await getBlob(KB(it.id)); if (!rec) throw new Error('missing');
+      const url = URL.createObjectURL(rec.b), aud = new Audio(url); aud.preload = 'auto';
+      aud.onplay = () => icon(true); aud.onpause = () => icon(false);
+      aud.ontimeupdate = () => paint(aud.currentTime);
+      aud.onended = () => { aud.currentTime = 0; paint(0); icon(false); if (playingCtl === ctl) playingCtl = null; };
+      auds.set(it.id, { aud, url }); rate(aud); return aud;
+    }
+    let busy = false;
+    async function toggle(){
+      if (busy) return;
+      try {
+        busy = true; const a = await ensure(); busy = false;
+        if (!a.paused){ a.pause(); return; }
+        if (playingCtl && playingCtl !== ctl) playingCtl.stop();
+        playingCtl = ctl; rate(a); await a.play();
+      } catch (e){ busy = false; say('Could not play this tape'); }
+    }
+    play.onclick = e => { e.stopPropagation(); toggle(); };
+    d.querySelector('.tpc').onclick = () => toggle();
+    const labels = () => { spd.textContent = SPL[it.sp == null ? 1 : it.sp]; fxb.textContent = (FX[it.fx || 0] || FX[0]).n; };
+    spd.onclick = e => { e.stopPropagation(); it.sp = ((it.sp == null ? 1 : it.sp) + 1) % SP.length; labels(); const r = auds.get(it.id); if (r) rate(r.aud); save(); };
+    fxb.onclick = e => { e.stopPropagation(); it.fx = ((it.fx || 0) + 1) % FX.length; labels(); const r = auds.get(it.id); if (r) rate(r.aud); save(); };
+    let scrub = false;
+    const seek = async e => {
+      try {
+        const a = await ensure(), r = bar.getBoundingClientRect(), q = clamp((e.clientX - r.left) / r.width, 0, 1), du = dur();
+        if (du){ a.currentTime = q * du; paint(a.currentTime); }
+      } catch (er) {}
+    };
+    bar.onpointerdown = e => { if (editing()) return; e.stopPropagation(); e.preventDefault(); scrub = true; try { bar.setPointerCapture(e.pointerId); } catch (er) {} seek(e); };
+    bar.onpointermove = e => { if (scrub) seek(e); };
+    bar.onpointerup = bar.onpointercancel = () => { scrub = false; };
+    labels(); paint(0); icon(false);
+  }
+  function cardEl(it, live){
+    const d = mk('div', 'tpm' + (live ? '' : ' static')); d.dataset.tp = it.tpl || 'classic';
+    if (it.color){ d.style.setProperty('--shellFill', it.color); d.style.setProperty('--shellC', it.color); }
+    const c = mk('div', 'tpc'); c.innerHTML = ART;
+    const lb = mk('div', 'tpLb'); lb.append(mk('div', 'tpTitle', it.label || 'Voice tape'), mk('div', 'tpSub', dateStr(it)));
+    c.append(lb); d.append(c);
+    if (live){
+      d.dataset.id = it.id;
+      const play = mk('button', 'tpPlay'); play.type = 'button'; play.setAttribute('aria-label', 'Play tape');
+      const bar = mk('div', 'tpBar'); bar.append(mk('i'));
+      d.append(Object.assign(mk('div', 'tpCtl'), {}), mk('div', 'tpCtl2'));
+      const row1 = d.children[1], row2 = d.children[2];
+      row1.append(play, bar, mk('span', 'tpTime'));
+      const sp = mk('button', 'tpChip tpSp'), fx = mk('button', 'tpChip tpFx'); sp.type = fx.type = 'button'; sp.title = 'Speed'; fx.title = 'Voice effect';
+      row2.append(sp, fx);
+      const x = mk('button', 'tpX', '×'), e = mk('button', 'tpE', '✎'); x.type = e.type = 'button'; x.setAttribute('aria-label', 'Remove tape'); e.setAttribute('aria-label', 'Edit tape');
+      x.onclick = ev => { ev.stopPropagation(); removeTape(it); };
+      e.onclick = ev => { ev.stopPropagation(); openEdit(it); };
+      d.append(x, e, mk('span', 'tpH'));
+      place(d, it); wire(d, it);
+    }
+    return d;
+  }
+  function refreshCard(it){
+    const old = layer.querySelector('.tpm[data-id="' + it.id + '"]'); if (!old) return;
+    dropAud(it.id);
+    const n = cardEl(it, true); n.classList.toggle('sel', sel === it.id); n.style.zIndex = old.style.zIndex; old.replaceWith(n);
+  }
+  function select(id){
+    sel = id;
+    if (id){
+      const i = items.findIndex(x => x.id === id); if (i >= 0) items.push(items.splice(i, 1)[0]);
+      document.querySelectorAll('#slBoard .chm.sel,#slBoard .txm.sel,#slBoard .pxm.sel,.shLayer .shm.sel').forEach(n => n.classList.remove('sel'));
+    }
+    layer.querySelectorAll('.tpm').forEach(d => { d.classList.toggle('sel', d.dataset.id === sel); d.style.zIndex = 300 + items.findIndex(x => x.id === d.dataset.id); });
+  }
+  async function removeTape(it){
+    if (!confirm('Remove this tape? The recording will be deleted from this device.')) return;
+    dropAud(it.id); try { await delBlob(KB(it.id)); } catch (e) {}
+    items = items.filter(i => i !== it); const d = layer.querySelector('.tpm[data-id="' + it.id + '"]'); if (d) d.remove();
+    if (sel === it.id) sel = null; save();
+  }
+  function load(){
+    const u = uid(); if (!u) return; loaded = u;
+    let a = []; try { a = JSON.parse(localStorage.getItem(LS()) || '[]'); } catch (e) {}
+    items = Array.isArray(a) ? a.filter(i => i && i.id && isFinite(i.x) && isFinite(i.y) && isFinite(i.s)) : [];
+    layer.replaceChildren(); items.forEach(it => layer.appendChild(cardEl(it, true))); sel = null;
+  }
+  setInterval(() => {
+    const u = uid();
+    if (u && loaded !== u) load();
+    else if (!u && loaded){ loaded = null; items.forEach(i => dropAud(i.id)); items = []; layer.replaceChildren(); }
+  }, 1000);
+  new MutationObserver(() => { if (!editing()){ pts.clear(); g = null; select(null); } }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- Move, resize and pinch (edit mode) ---------- */
+  const pts = new Map(); let g = null;
+  window.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    const t = e.target, d = t.closest ? t.closest('.tpm:not(.static)') : null;
+    if (g && g.k !== 'scale' && !pts.size) g = null;
+    if (g && g.k === 'drag' && pts.size === 1 && editing() && !pts.has(e.pointerId) && (board.contains(t) || layer.contains(t)) && !(t.closest && t.closest('.tpX,.tpE,.tpH'))){
+      e.preventDefault(); e.stopImmediatePropagation();       /* a second finger anywhere joins the held tape: pinch */
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { g.d.setPointerCapture(e.pointerId); } catch (er) {}
+      const [a, b] = [...pts.values()];
+      g = { k: 'pinch', it: g.it, d: g.d, s0: g.it.s, dist0: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+      return;
+    }
+    if (!d || !layer.contains(d)){ if (sel && board.contains(t)) select(null); return; }
+    if (!editing() || t.closest('.tpX,.tpE') || g) return;
+    const it = items.find(x => x.id === d.dataset.id); if (!it) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    select(it.id);
+    if (t.closest('.tpH')){
+      const br = layer.getBoundingClientRect(), cx = br.left + it.x * br.width, cy = br.top + it.y * br.height;
+      g = { k: 'scale', it, d, id: e.pointerId, cx, cy, d0: Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0: Math.atan2(e.clientY - cy, e.clientX - cx), s0: it.s, r0: it.r || 0 };
+      try { d.setPointerCapture(e.pointerId); } catch (er) {}
+      return;
+    }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { d.setPointerCapture(e.pointerId); } catch (er) {}
+    g = { k: 'drag', it, d, px: e.clientX, py: e.clientY, x0: it.x, y0: it.y };
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!e.isTrusted || !g) return;
+    if (g.k === 'scale'){
+      if (e.pointerId !== g.id) return; e.stopImmediatePropagation();
+      const dx = e.clientX - g.cx, dy = e.clientY - g.cy;
+      g.it.s = clamp(g.s0 * Math.hypot(dx, dy) / g.d0, .35, .95);
+      g.it.r = Math.round(g.r0 + (Math.atan2(dy, dx) - g.a0) * 180 / Math.PI); place(g.d, g.it); return;
+    }
+    if (!pts.has(e.pointerId)) return;
+    e.stopImmediatePropagation();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (g.k === 'pinch'){
+      const [a, b] = [...pts.values()];
+      g.it.s = clamp(g.s0 * Math.hypot(a.x - b.x, a.y - b.y) / g.dist0, .35, .95); place(g.d, g.it);
+    } else {
+      const br = layer.getBoundingClientRect();
+      g.it.x = clamp(g.x0 + (e.clientX - g.px) / br.width, .03, .97);
+      g.it.y = clamp(g.y0 + (e.clientY - g.py) / br.height, .05, .97); place(g.d, g.it);
+    }
+  }, true);
+  const lift = e => {
+    if (!e.isTrusted || !g) return;
+    if (g.k === 'scale'){ if (e.pointerId !== g.id) return; g = null; save(); return; }
+    if (!pts.delete(e.pointerId)) return;
+    if (g.k === 'pinch' && pts.size === 1){
+      const p = [...pts.values()][0]; g = { k: 'drag', it: g.it, d: g.d, px: p.x, py: p.y, x0: g.it.x, y0: g.it.y }; return;
+    }
+    if (!pts.size){ g = null; save(); }
+  };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(n =>
+    document.addEventListener(n, e => { if (editing() && board.contains(e.target)) e.preventDefault(); }, { passive: false }));
+
+  /* ---------- The record / edit sheet ---------- */
+  let dlg, hTitle, hHint, body, rowBox, input, tmr, recBtn, prevBox, pvBtn, D = null, rec = null, pv = null;
+  const lastTpl = () => { try { const k = localStorage.getItem('absol-tape-tpl'); if (TPLS.some(t => t[0] === k)) return k; } catch (e) {} return 'classic'; };
+  function ensureDlg(){
+    if (dlg) return;
+    dlg = mk('dialog'); dlg.id = 'tpDlg'; dlg.className = 'abSheet';
+    hTitle = mk('h2'); hHint = mk('p', 'hint'); body = mk('div', 'tpBody'); rowBox = mk('div', 'row');
+    input = mk('input', 'tpIn'); input.maxLength = 28; input.placeholder = 'Label, e.g. Our song'; input.setAttribute('aria-label', 'Tape label');
+    input.addEventListener('input', () => { if (D){ D.label = input.value; updatePrev(); } });
+    dlg.append(hTitle, hHint, body, rowBox); document.body.appendChild(dlg);
+    dlg.addEventListener('close', cleanup);
+  }
+  function cleanup(){
+    if (rec) stopRec(true);
+    if (pv){ pv.aud.pause(); URL.revokeObjectURL(pv.url); pv = null; }
+    D = null;
+  }
+  const curDur = () => D.draft ? D.draft.dur : (D.it ? D.it.dur : 0);
+  const prevItem = () => ({ label: (D.label || '').trim() || 'Voice tape', tpl: D.tpl, color: D.color, dur: curDur(), t: D.it ? D.it.t : D.t });
+  function updatePrev(){ if (prevBox) prevBox.replaceChildren(cardEl(prevItem(), false)); }
+  function openNew(){
+    if (!uid()) return say('Sign in first');
+    if (loaded !== uid()) load();
+    if (items.length >= MAX_TAPES) return say('A Slate holds up to ' + MAX_TAPES + ' tapes');
+    ensureDlg(); D = { mode: 'new', phase: 'idle', label: '', tpl: lastTpl(), color: null, draft: null, t: Date.now() };
+    render(); if (!dlg.open) dlg.showModal();
+  }
+  function openEdit(it){
+    ensureDlg(); D = { mode: 'edit', phase: 'review', it, label: it.label || '', tpl: it.tpl || 'classic', color: it.color || null, draft: null, t: it.t };
+    render(); if (!dlg.open) dlg.showModal();
+  }
+  const btn = (txt, cls, fn) => { const b = mk('button', cls || '', txt); b.type = 'button'; b.onclick = fn; return b; };
+  function render(){
+    if (!D) return;
+    const P = D.phase;
+    hTitle.textContent = D.mode === 'edit' ? 'Edit tape' : 'Voice tape';
+    hHint.textContent = { idle: 'Tap the button and start talking. Up to 1 minute.', rec: 'Recording. Tap the button to stop.', busy: 'Getting your tape ready…', review: 'Name it and pick a look.' }[P];
+    body.replaceChildren(); rowBox.replaceChildren(); recBtn = tmr = prevBox = pvBtn = null;
+    if (P === 'idle' || P === 'rec' || P === 'busy'){
+      recBtn = mk('button', 'tpRb' + (P === 'rec' ? ' rec' : '')); recBtn.type = 'button'; recBtn.disabled = P === 'busy';
+      recBtn.setAttribute('aria-label', P === 'rec' ? 'Stop recording' : 'Start recording');
+      recBtn.append(P === 'rec' ? mk('span', 'tpSq') : ico('mic'));
+      recBtn.onclick = () => P === 'rec' ? stopRec(false) : startRec();
+      tmr = mk('div', 'tpTimer', P === 'rec' ? '0:00 / ' + mmss(MAX_SECS) : P === 'busy' ? '…' : '0:00');
+      body.append(recBtn, tmr);
+      rowBox.append(btn('Cancel', 'ghost', () => {
+        if (rec) stopRec(true);
+        if (D.mode === 'edit' || D.draft){ D.phase = 'review'; render(); } else dlg.close();
+      }));
+      return;
+    }
+    /* review: preview, label, designs, colours */
+    prevBox = mk('div', 'tpPrev'); updatePrev();
+    pvBtn = btn('Play preview', 'tpCh', pvToggle); pvBtn.style.alignSelf = 'center';
+    input.value = D.label;
+    const sw = mk('div', 'tpChips'), dots = mk('div', 'tpChips');
+    TPLS.forEach(([k, l]) => {
+      const b = mk('button', 'tpSw' + (D.tpl === k ? ' on' : '')); b.type = 'button'; b.dataset.tp = k; b.append(mk('i'), document.createTextNode(l));
+      b.onclick = () => { D.tpl = k; try { localStorage.setItem('absol-tape-tpl', k); } catch (e) {} render(); }; sw.append(b);
+    });
+    dots.append(btn('Design colour', 'tpCh' + (D.color ? '' : ' on'), () => { D.color = null; render(); }));
+    COLORS.forEach(c => {
+      const b = mk('button', 'tpDot' + (D.color === c ? ' on' : '')); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'Colour ' + c);
+      b.onclick = () => { D.color = c; render(); }; dots.append(b);
+    });
+    const acts = mk('div', 'tpChips wrap');
+    acts.append(btn('Re-record', 'tpCh', () => { pvStop(); D.phase = 'idle'; render(); }));
+    if (D.mode === 'edit' && !D.draft) acts.append(btn('Send to chat', 'tpCh', () => openSend(D.it)));
+    body.append(prevBox, pvBtn, mk('div', 'tpLbl', 'Label'), input, mk('div', 'tpLbl', 'Design'), sw, mk('div', 'tpLbl', 'Cassette colour'), dots, acts);
+    if (D.mode === 'edit') rowBox.append(btn('Remove', 'ghost', async () => { const it = D.it; await removeTape(it); if (!layer.querySelector('.tpm[data-id="' + it.id + '"]')) dlg.close(); }), btn('Save', '', commitEdit));
+    else rowBox.append(btn('Cancel', 'ghost', () => dlg.close()), btn('Add to Slate', '', commitNew));
+  }
+  /* preview playback inside the sheet */
+  function pvStop(){ if (pv){ pv.aud.pause(); } if (pvBtn) pvBtn.textContent = 'Play preview'; }
+  async function pvToggle(){
+    try {
+      if (pv && !pv.aud.paused){ pv.aud.pause(); return; }
+      if (!pv){
+        const blob = D.draft ? D.draft.blob : (await getBlob(KB(D.it.id))).b, url = URL.createObjectURL(blob), aud = new Audio(url);
+        aud.onplay = () => { if (pvBtn) pvBtn.textContent = 'Pause preview'; }; aud.onpause = () => { if (pvBtn) pvBtn.textContent = 'Play preview'; };
+        aud.onended = () => { aud.currentTime = 0; }; pv = { aud, url };
+      }
+      if (playingCtl) playingCtl.stop();
+      await pv.aud.play();
+    } catch (e){ say('Could not play the preview'); }
+  }
+
+  /* ---------- Recording ---------- */
+  async function startRec(){
+    if (!navigator.mediaDevices || !window.MediaRecorder) return say('Recording is not supported in this browser');
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e){ return say('Microphone is blocked'); }
+    if (!D){ stream.getTracks().forEach(t => t.stop()); return; }
+    if (pv){ pv.aud.pause(); URL.revokeObjectURL(pv.url); pv = null; }
+    if (playingCtl) playingCtl.stop();
+    const mime = MIMES.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+    let mr; try { mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch (e){ stream.getTracks().forEach(t => t.stop()); return say('Recording is not supported in this browser'); }
+    const r = rec = { mr, stream, chunks: [], t0: Date.now(), cancel: false, mime: (mr.mimeType || mime || 'audio/webm').split(';')[0] };
+    mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+    mr.onstop = async () => {
+      if (r.cancel || !D) return;
+      const secs = (Date.now() - r.t0) / 1000;
+      if (secs < .6){ say('That was too short'); D.phase = (D.mode === 'edit' || D.draft) ? 'review' : 'idle'; render(); return; }
+      D.phase = 'busy'; render();
+      const out = await toWav(new Blob(r.chunks, { type: r.mime }), secs);
+      if (!D) return; D.draft = out; D.phase = 'review'; render();
+    };
+    mr.start(250);
+    try {                                              /* a little level meter around the button */
+      const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx(), an = ctx.createAnalyser(); an.fftSize = 256;
+      ctx.createMediaStreamSource(stream).connect(an); const data = new Uint8Array(an.fftSize); r.ctx = ctx;
+      const loop = () => { an.getByteTimeDomainData(data); let s = 0; for (let i = 0; i < data.length; i++){ const v = (data[i] - 128) / 128; s += v * v; }
+        if (recBtn) recBtn.style.setProperty('--lv', (1 + Math.min(1, Math.sqrt(s / data.length) * 3.2) * .4).toFixed(3)); r.raf = requestAnimationFrame(loop); };
+      loop();
+    } catch (e) {}
+    r.iv = setInterval(() => {
+      const s = (Date.now() - r.t0) / 1000; if (tmr) tmr.textContent = mmss(s) + ' / ' + mmss(MAX_SECS);
+      if (s >= MAX_SECS) stopRec(false);
+    }, 200);
+    D.phase = 'rec'; render();
+  }
+  function stopRec(cancel){
+    const r = rec; if (!r) return; rec = null; r.cancel = cancel;
+    clearInterval(r.iv); cancelAnimationFrame(r.raf);
+    try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch (e) {}
+    r.stream.getTracks().forEach(t => t.stop()); if (r.ctx){ try { r.ctx.close(); } catch (e) {} }
+  }
+
+  /* ---------- Save ---------- */
+  async function commitNew(){
+    if (!D || !D.draft || !uid()) return;
+    if (loaded !== uid()) load();
+    if (items.length >= MAX_TAPES) return say('A Slate holds up to ' + MAX_TAPES + ' tapes');
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await putBlob(KB(id), { b: D.draft.blob, m: D.draft.mime }); } catch (e){ return say('Could not save the tape on this device'); }
+    const it = { id, label: (D.label || '').trim() || 'Voice tape', t: Date.now(), dur: D.draft.dur, tpl: D.tpl, color: D.color || null,
+      x: .5 + (Math.random() - .5) * .1, y: .42 + (Math.random() - .5) * .1, s: .7, r: Math.round((Math.random() - .5) * 8), fx: 0, sp: 1 };
+    items.push(it); save(); layer.appendChild(cardEl(it, true)); select(it.id); dlg.close(); say('Tape added to your Slate');
+  }
+  async function commitEdit(){
+    if (!D || !D.it) return; const it = D.it;
+    if (D.draft){
+      try { await putBlob(KB(it.id), { b: D.draft.blob, m: D.draft.mime }); } catch (e){ return say('Could not save the tape on this device'); }
+      it.dur = D.draft.dur; it.t = Date.now();
+    }
+    it.label = (D.label || '').trim() || 'Voice tape'; it.tpl = D.tpl; it.color = D.color || null;
+    save(); refreshCard(it); dlg.close();
+  }
+
+  /* ---------- Send a tape to a chat as a normal voice message ---------- */
+  async function deliver(t, att, text){
+    const packed = P2.PFX + JSON.stringify({ t: '\u2064' + text, a: att }), data = nacl.util.decodeUTF8(packed);
+    let row, arr;
+    if (t.kind === 'group'){
+      let gr = groups[t.id], K = gr && gkeys[gr.id + ':' + gr.epoch];
+      if (!K){ await loadGroups(false); gr = groups[t.id]; K = gr && gkeys[gr.id + ':' + gr.epoch]; }
+      if (!K) throw new Error('Group key not ready');
+      const nonce = nacl.randomBytes(nacl.secretbox.nonceLength);
+      const r = await sb.from('group_messages').insert({ group_id: t.id, sender_id: me.id, epoch: gr.epoch, ciphertext: b64(nacl.secretbox(data, nonce, K)), nonce: b64(nonce) }).select().single();
+      if (r.error) throw r.error; row = r.data; arr = gmsgs;
+    } else {
+      await loadProfiles([t.id]);
+      const nonce = nacl.randomBytes(nacl.box.nonceLength);
+      const r = await sb.from('messages').insert({ sender_id: me.id, recipient_id: t.id, ciphertext: b64(nacl.box(data, nonce, unb64(profiles[t.id].public_key), me.sk)), nonce: b64(nonce) }).select().single();
+      if (r.error) throw r.error; row = r.data; arr = msgs;
+    }
+    let ex = arr.find(x => x.id === row.id);
+    if (!ex){ row._t = packed; arr.push(row); ex = row; }
+    ex._att = att;
+    renderList(); if (!document.getElementById('chat').hidden) renderMsgs();
+  }
+  async function sendTape(t, it){
+    const rec0 = await getBlob(KB(it.id)); if (!rec0) throw new Error('This tape has no recording');
+    const buf = new Uint8Array(await rec0.b.arrayBuffer()), key = nacl.randomBytes(32), nonce = nacl.randomBytes(24);
+    const path = me.id + '/' + crypto.randomUUID();
+    const { error } = await sb.storage.from('chat-media').upload(path, new Blob([nonce, nacl.secretbox(buf, nonce, key)]), { contentType: 'application/octet-stream' });
+    if (error) throw error;
+    await deliver(t, { ty: 'audio', p: path, k: b64(key), m: rec0.m || 'audio/wav', n: 'Voice message', s: buf.length, v: 1, d: Math.round(it.dur || 0) }, 'Voice message');
+  }
+  let sdlg, plist;
+  function openSend(it){
+    if (!sdlg){
+      plist = el('div', { className: 'plist' });
+      sdlg = el('dialog', { id: 'tpSendDlg' }, el('h2', { textContent: 'Send tape to' }), plist,
+        el('div', { className: 'row', style: 'margin-top:8px' }, el('button', { className: 'ghost', textContent: 'Cancel', onclick: () => sdlg.close() })));
+      document.body.appendChild(sdlg);
+    }
+    plist.textContent = '';
+    let list = []; try { list = recentChats().filter(c => c.kind === 'g' || (!st(c.id).blocked && !st(c.id).locked)); } catch (e) {}
+    if (!list.length) plist.append(el('div', { className: 'empty', textContent: 'No chats to send to' }));
+    list.forEach(c => {
+      const nm = c.kind === 'u' ? dname(c.id) : groups[c.id].name;
+      plist.append(el('div', { className: 'srow' },
+        el('div', { className: 'mr' }, c.kind === 'u' ? avatar((profiles[c.id] || {}).username) : avatar(nm, 'grp'), el('div', { className: 'tx' }, el('b', { textContent: nm }))),
+        chipBtn('Send', async () => {
+          sdlg.close(); say('Sending…');
+          try { await sendTape(c.kind === 'u' ? { kind: 'dm', id: c.id } : { kind: 'group', id: c.id }, it); say('Sent to ' + nm); }
+          catch (e){ say('Could not send: ' + friendly(e)); }
+        })));
+    });
+    sdlg.showModal();
+  }
+
+  SlateDock.register('voice.tape', openNew);
+})();
+</script>
 
 </body>
 </html>
