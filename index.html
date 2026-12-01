@@ -12039,7 +12039,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   SlateDock.register('cards.mood', () => openNew('mood'));
 })();
 </script>
-  <!-- ABSOL SLATE SYNC v3 (step 1). Paste this at the very bottom of your file, just before </body>.
+  <!-- ABSOL SLATE SYNC v4 (step 1). Paste this at the very bottom of your file, just before </body>.
      Run slate-supabase.sql in Supabase first. Keeps every Slate setting, charm, note, photo and voice tape safe in your account. -->
 <script>
 (function(){
@@ -12048,12 +12048,13 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   const BUCKET = 'slate', setI = Storage.prototype.setItem, remI = Storage.prototype.removeItem;
   const uidNow = () => (typeof me !== 'undefined' && me && me.id) || null;
   const say = t => { try { toast(t); } catch (e) {} };
-  const isKey = (k, u) => typeof k === 'string' && k.endsWith(':' + u) &&
-    ((k.startsWith('absol-slate') && !k.startsWith('absol-slate-bak')) || k.startsWith('absol-gacha:'));
+  const GL = ['absol-motion', 'absol-share-tpl', 'absol-tape-tpl', 'absol-card-tpl'];
+  const isKey = (k, u) => typeof k === 'string' && (GL.includes(k) || k.endsWith(':' + u) &&
+    ((k.startsWith('absol-slate') && !k.startsWith('absol-slate-bak')) || k.startsWith('absol-gacha:')));
   const bundle = u => { const o = {}; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (isKey(k, u)) o[k] = localStorage.getItem(k); } return o; };
   const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : setI.call(localStorage, k, v); } catch (e) { return null; } };
   let dirty = false, pushing = false, ready = false, busy = false, tm = 0, lastCheck = 0, restoring = false;
-  const S = { ok: '', err: '', said: 0 };
+  const S = { ok: '', err: '', said: 0, n: 0, kb: 0, info: '' };
   const fail = (w, e) => {
     const m = (e && (e.message || e.error_description || e.error)) || String(e), old = S.err; S.err = w + ': ' + m; console.warn('[slate sync]', w, e);
     if (S.err !== old) say('Slate sync problem — ' + S.err);
@@ -12099,7 +12100,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   async function push(){
     const u = uidNow(); if (!u || !ready || pushing) return; pushing = true; dirty = false;
     try {
-      const body = new Blob([JSON.stringify({ v: 1, keys: bundle(u) })], { type: 'application/json' });
+      const bn = bundle(u), body = new Blob([JSON.stringify({ v: 1, keys: bn })], { type: 'application/json' }); S.n = Object.keys(bn).length; S.kb = Math.round(body.size / 1024);
       const a = await sb.storage.from(BUCKET).upload(u + '/slate.json', body, { upsert: true, contentType: 'application/json' }); if (a.error) throw a.error;
       const ts = new Date().toISOString();
       const b = await sb.from('slates').upsert({ user_id: u, updated_at: ts, bytes: body.size }, { onConflict: 'user_id' }); if (b.error) throw b.error;
@@ -12120,6 +12121,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       Object.keys(bundle(u)).forEach(k => remI.call(localStorage, k));
       Object.keys(keys).forEach(k => { if (isKey(k, u)) setI.call(localStorage, k, keys[k]); });
     } finally { restoring = false; }
+    ls('absol-sync-info:' + u, 'Restored ' + Object.keys(keys).length + ' items'); return Object.keys(keys).length;
   }
 
   async function check(){
@@ -12137,6 +12139,13 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
     busy = false;
   }
 
+  async function restoreNow(){
+    const u = uidNow(); if (!u) return say('Log in first');
+    const r = await sb.from('slates').select('updated_at').eq('user_id', u).maybeSingle();
+    if (r.error) return fail('check', r.error);
+    if (!r.data) return say('No saved Slate found in your account');
+    try { say('Restoring your Slate…'); await restore(u); ls('absol-sync-ts:' + u, r.data.updated_at); location.reload(); } catch (e){ fail('restore', e); }
+  }
   async function syncNow(){
     if (!uidNow()) return say('Log in first');
     say('Syncing Slate…');
@@ -12147,8 +12156,8 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   if (window.SX && SX.hook) SX.hook('account', b => {
     const r = el('span', { className: 'r', textContent: S.err ? 'Problem' : S.ok ? 'Saved ' + S.ok : ready ? 'Ready' : 'Not synced yet' });
     b.append(el('div', { className: 'sec', textContent: 'Slate backup' }),
-      scard(srow('Saved in your account', r), srow('Sync now', chipBtn('Sync', async () => { await syncNow(); r.textContent = S.err ? 'Problem' : 'Saved ' + S.ok; }))),
-      el('p', { className: 'hint', textContent: S.err || 'Your Slate is saved to your account and returns on any device you log in to.' }));
+      scard(srow('Saved in your account', r), srow('Sync now', chipBtn('Sync', async () => { await syncNow(); r.textContent = S.err ? 'Problem' : 'Saved ' + S.ok; })), srow('Restore from account', chipBtn('Restore', restoreNow))),
+      el('p', { className: 'hint', textContent: S.err || (S.n ? S.n + ' items, ' + S.kb + ' KB saved in your account.' : (ls('absol-sync-info:' + uidNow()) || 'Your Slate is saved to your account and returns on any device you log in to.')) }));
   });
 
   const wait = setInterval(() => { if (uidNow()){ clearInterval(wait); check(); } }, 500);
