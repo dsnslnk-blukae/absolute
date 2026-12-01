@@ -12039,7 +12039,7 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   SlateDock.register('cards.mood', () => openNew('mood'));
 })();
 </script>
-<!-- ABSOL SLATE SYNC (step 1). Paste this at the very bottom of your file, just before </body>.
+  <!-- ABSOL SLATE SYNC (step 1). Paste this at the very bottom of your file, just before </body>.
      Run slate-supabase.sql in Supabase first. Keeps every Slate setting, charm, note, photo and voice tape safe in your account. -->
 <script>
 (function(){
@@ -12053,6 +12053,11 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   const bundle = u => { const o = {}; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (isKey(k, u)) o[k] = localStorage.getItem(k); } return o; };
   const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : setI.call(localStorage, k, v); } catch (e) { return null; } };
   let dirty = false, pushing = false, ready = false, busy = false, tm = 0, lastCheck = 0, restoring = false;
+  const S = { ok: '', err: '', said: 0 };
+  const fail = (w, e) => {
+    const m = (e && (e.message || e.error_description || e.error)) || String(e), old = S.err; S.err = w + ': ' + m; console.warn('[slate sync]', w, e);
+    if (S.err !== old) say('Slate sync problem — ' + S.err);
+  };
 
   function touch(k){
     const u = uidNow(); if (!u || !ready || restoring || !isKey(k, u)) return;
@@ -12098,9 +12103,10 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       const a = await sb.storage.from(BUCKET).upload(u + '/slate.json', body, { upsert: true, contentType: 'application/json' }); if (a.error) throw a.error;
       const ts = new Date().toISOString();
       const b = await sb.from('slates').upsert({ user_id: u, updated_at: ts, bytes: body.size }, { onConflict: 'user_id' }); if (b.error) throw b.error;
-      ls('absol-sync-ts:' + u, ts);
+      ls('absol-sync-ts:' + u, ts); S.ok = new Date().toLocaleTimeString(); S.err = '';
+      if (!S.said){ S.said = 1; say('Slate saved to your account'); }
       await pushTapes(u).catch(e => console.warn('[slate sync] tapes', e));
-    } catch (e){ console.warn('[slate sync]', e); dirty = true; clearTimeout(tm); tm = setTimeout(push, 15000); }
+    } catch (e){ fail('save', e); dirty = true; clearTimeout(tm); tm = setTimeout(push, 15000); }
     pushing = false;
   }
 
@@ -12127,9 +12133,23 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
       ready = true;
       if (dirty || (has && !row)){ clearTimeout(tm); tm = setTimeout(push, 800); }
       pullTapes(u).catch(e => console.warn('[slate sync] tapes', e));
-    } catch (e){ console.warn('[slate sync]', e); }
+    } catch (e){ fail('check', e); }
     busy = false;
   }
+
+  async function syncNow(){
+    if (!uidNow()) return say('Log in first');
+    say('Syncing Slate…');
+    if (!ready){ busy = false; await check(); }
+    if (ready){ dirty = true; clearTimeout(tm); await push(); }
+    say(S.err ? 'Slate sync problem — ' + S.err : 'Slate synced');
+  }
+  if (window.SX && SX.hook) SX.hook('data', b => {
+    const r = el('span', { className: 'r', textContent: S.err ? 'Problem' : S.ok ? 'Saved ' + S.ok : ready ? 'Ready' : 'Not synced yet' });
+    b.append(el('div', { className: 'sec', textContent: 'Slate backup' }),
+      scard(srow('Saved in your account', r), srow('Sync now', chipBtn('Sync', async () => { await syncNow(); r.textContent = S.err ? 'Problem' : 'Saved ' + S.ok; }))),
+      el('p', { className: 'hint', textContent: S.err || 'Your Slate is saved to your account and returns on any device you log in to.' }));
+  });
 
   const wait = setInterval(() => { if (uidNow()){ clearInterval(wait); check(); } }, 500);
   document.addEventListener('visibilitychange', () => {
