@@ -13554,5 +13554,141 @@ html body #chat #attSheet .grid>.act{flex:0 0 calc((100% - 30px)/4);box-sizing:b
 html body #chat #attSheet .act>span{width:44px!important;height:44px!important;border-radius:15px!important}
 </style>
 <!-- END PLUS PANEL ALIGN -->
+  <!-- START POLL -->
+<style>
+.att.poll{display:block;min-width:min(66vw,250px);max-width:100%;cursor:default}
+.poll .pq{display:block;font-size:14.5px;line-height:1.3;margin:0 0 8px}
+.poll .po{position:relative;display:flex;align-items:center;gap:8px;width:100%;margin:0 0 6px;padding:9px 11px;text-align:left;font-size:13.5px;font-weight:600;color:inherit;background:color-mix(in srgb,currentColor 12%,transparent);border-radius:12px;overflow:hidden}
+.poll .po i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,currentColor 22%,transparent);transition:width .3s}
+.poll .po>*{position:relative}
+.poll .po .pt{flex:1;min-width:0;overflow-wrap:anywhere}
+.poll .po em{font-style:normal;font-weight:800;font-size:12px}
+.poll .po.on i{background:color-mix(in srgb,currentColor 36%,transparent)}
+.poll .ps{display:block;font-size:11px;opacity:.7;margin-top:2px}
+</style>
+<script>
+(function(){
+  const U = id => document.getElementById(id), FUN = window.FUN, P2 = window.P2;
+  if (!FUN || !P2){ console.warn('[poll] needs the Fun patches above'); return; }
+  if (FUN.pl) return; FUN.pl = 1;
+  ICONS.poll = '<path d="M5 20V10M12 20V4M19 20v-7"/>';
+  const sprite = document.querySelector('body > svg[aria-hidden]');
+  if (sprite) sprite.insertAdjacentHTML('beforeend', `<symbol id="i-poll" viewBox="0 0 24 24">${ICONS.poll}</symbol>`);
+  const appVisible = () => [...document.querySelectorAll('#app > section')].some(s => !s.hidden && s.id !== 'auth');
+  let PV = {}, ch = null, init = null;
+  const pk = m => (m.group_id ? 'group' : 'dm') + ':' + m.id;
+  function redraw(){
+    if (U('chat').hidden) return;
+    const bx = U('msgs'), top = bx.scrollTop, atEnd = bx.scrollHeight - top - bx.clientHeight < 40;
+    renderMsgs(); if (!atEnd) bx.scrollTop = top;
+  }
+  function setRow(r, del){
+    const k = r.kind + ':' + r.message_id; PV[k] = PV[k] || {};
+    if (del) delete PV[k][r.user_id]; else PV[k][r.user_id] = r.choice;
+  }
+  async function loadPV(){
+    const { data, error } = await sb.from('poll_votes').select('*').limit(5000);
+    if (error){ console.warn('[poll]', error.message); return; }
+    PV = {}; (data || []).forEach(r => setRow(r));
+  }
+  function live(){
+    if (ch) sb.removeChannel(ch);
+    ch = sb.channel('pv-' + me.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, p => {
+        if (p.eventType === 'DELETE'){ if (p.old && p.old.message_id) setRow(p.old, true); }
+        else if (p.new && p.new.message_id) setRow(p.new);
+        redraw();
+      }).subscribe();
+  }
+  async function vote(m, i){
+    const kind = m.group_id ? 'group' : 'dm', id = String(m.id), k = kind + ':' + id, mine = (PV[k] || {})[me.id];
+    try {
+      if (mine === i){
+        setRow({ kind, message_id: id, user_id: me.id }, true); redraw();
+        const { error } = await sb.from('poll_votes').delete().eq('kind', kind).eq('message_id', id).eq('user_id', me.id);
+        if (error) throw error;
+      } else {
+        setRow({ kind, message_id: id, user_id: me.id, choice: i }); redraw();
+        const { error } = await sb.from('poll_votes').upsert({ kind, message_id: id, user_id: me.id, choice: i }, { onConflict: 'kind,message_id,user_id' });
+        if (error) throw error;
+      }
+    } catch (e) { await loadPV(); redraw(); toast('Could not vote: ' + friendly(e)); }
+  }
+  FUN.r.poll = (a, m) => {
+    const opts = Array.isArray(a.o) ? a.o.slice(0, 6) : [], map = PV[pk(m)] || {}, ids = Object.keys(map), total = ids.length, mine = map[me.id];
+    const rows = opts.map((t, i) => {
+      const n = ids.filter(u => map[u] === i).length, pct = total ? Math.round(n * 100 / total) : 0;
+      return el('button', { className: 'po' + (mine === i ? ' on' : ''), onclick: ev => { ev.stopPropagation(); vote(m, i); } },
+        el('i', { style: 'width:' + pct + '%' }),
+        el('span', { className: 'pt', textContent: (mine === i ? '\u2713 ' : '') + String(t).slice(0, 60) }),
+        el('em', { textContent: n ? String(n) : '' }));
+    });
+    return el('div', { className: 'att fun poll' },
+      el('b', { className: 'pq', textContent: String(a.q || '').slice(0, 120) }), ...rows,
+      el('span', { className: 'ps', textContent: total + (total === 1 ? ' vote' : ' votes') + ' \u00b7 tap again to undo' }));
+  };
+  function newPoll(){
+    const q = el('input', { placeholder: 'Ask a question…', maxLength: 120 }), list = el('div'), MAX = 6;
+    const more = el('button', { className: 'ghost', textContent: '+ Add option' });
+    const add = () => { if (list.children.length >= MAX) return; list.append(el('input', { placeholder: 'Option ' + (list.children.length + 1), maxLength: 60 })); more.hidden = list.children.length >= MAX; };
+    more.onclick = add; add(); add();
+    const go = el('button', { textContent: 'Send poll' });
+    go.onclick = async () => {
+      const text = q.value.trim(), seen = new Set(), o = [];
+      [...list.children].forEach(i => { const v = i.value.trim(); if (v && !seen.has(v.toLowerCase())){ seen.add(v.toLowerCase()); o.push(v); } });
+      if (!text) return toast('Type a question first');
+      if (o.length < 2) return toast('Add at least two different options');
+      go.disabled = true;
+      const ok = await FUN.send({ fun: 'poll', q: text, o }, '\ud83d\udcca ' + text);
+      if (ok) FUN.close(); else go.disabled = false;
+    };
+    FUN.show('New poll', [q, list, more], [go], { ic: 'poll', fx: '#4fa8ff', sub: 'One vote each, changeable any time' });
+  }
+  FUN.add('poll', 'Poll', newPoll);
+  setInterval(() => {
+    if (me && appVisible() && init !== me.id){ init = me.id; loadPV().then(() => { redraw(); live(); }); }
+    else if (!me && init){ init = null; PV = {}; if (ch){ sb.removeChannel(ch); ch = null; } }
+  }, 1000);
+})();
+</script>
+<!-- END POLL -->
+  <!-- START LOCATION -->
+<style>.att.loc{cursor:pointer}.att.loc .ai{color:#ff6b6b}</style>
+<script>
+(function(){
+  const FUN = window.FUN;
+  if (!FUN){ console.warn('[location] needs the Fun patches above'); return; }
+  if (FUN.lc) return; FUN.lc = 1;
+  ICONS.mappin = '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>';
+  const sprite = document.querySelector('body > svg[aria-hidden]');
+  if (sprite) sprite.insertAdjacentHTML('beforeend', `<symbol id="i-mappin" viewBox="0 0 24 24">${ICONS.mappin}</symbol>`);
+  FUN.r.loc = a => {
+    const la = Number(a.la), lo = Number(a.lo), ok = isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
+    return el('div', { className: 'att fun loc', onclick: ev => { ev.stopPropagation(); if (ok) window.open('https://www.google.com/maps/search/?api=1&query=' + la + ',' + lo, '_blank', 'noopener'); } },
+      el('div', { className: 'ai', textContent: '{{mappin}}' }),
+      el('div', { className: 'tx' }, el('b', { textContent: 'Location' }),
+        el('span', { className: 'as', textContent: ok ? la.toFixed(5) + ', ' + lo.toFixed(5) + (a.ac ? ' \u00b7 \u00b1' + Math.round(a.ac) + ' m' : '') : 'Invalid location' }),
+        el('span', { className: 'as', textContent: ok ? 'Tap to open in Maps' : '' })));
+  };
+  function shareLoc(){
+    const go = el('button', { textContent: 'Share location' });
+    const reset = () => { go.disabled = false; go.textContent = 'Share location'; };
+    go.onclick = () => {
+      if (!navigator.geolocation) return toast('This browser can’t share location');
+      go.disabled = true; go.textContent = 'Finding you…';
+      navigator.geolocation.getCurrentPosition(async p => {
+        const c = p.coords;
+        const ok = await FUN.send({ fun: 'loc', la: +c.latitude.toFixed(6), lo: +c.longitude.toFixed(6), ac: Math.round(c.accuracy || 0) }, '\ud83d\udccd Location');
+        if (ok) FUN.close(); else reset();
+      }, e => { reset(); toast(e && e.code === 1 ? 'Location is blocked. Allow it in your browser’s site settings.' : 'Could not get your location. Try again.'); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+    };
+    const note = el('p', { textContent: 'Sends where you are right now, once. It is end-to-end encrypted like every message, and your browser asks permission the first time.', style: 'margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.4' });
+    FUN.show('Share location', [note], [go], { ic: 'mappin', fx: '#ff6b6b', sub: 'A one-time snapshot, not live' });
+  }
+  FUN.add('mappin', 'Location', shareLoc);
+})();
+</script>
+<!-- END LOCATION -->
 </body>
 </html>
