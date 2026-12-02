@@ -13735,5 +13735,52 @@ html body #chat #attSheet .act>span{width:44px!important;height:44px!important;b
 })();
 </script>
 <!-- END STICK TO BOTTOM v2 -->
+  <!-- START DELETE DIALOG -->
+<style>
+#delAllDlg{text-align:center}
+#delAllDlg .dgem{width:54px;height:54px;margin:2px auto 12px;border-radius:18px;display:grid;place-items:center;color:var(--danger,#f0707a);background:color-mix(in srgb,var(--danger,#f0707a) 16%,var(--surface2))}
+#delAllDlg .dgem .i{width:26px;height:26px;margin:0}
+#delAllDlg h2{margin:0 0 6px}
+#delAllDlg p{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.45}
+#delAllDlg .dq{margin:0 0 14px;padding:9px 12px;border-radius:12px;background:var(--surface2);color:var(--text);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#delAllDlg .row button{flex:1}
+#delAllDlg .dno{background:var(--surface2)!important;color:var(--text)!important}
+#delAllDlg .dyes{background:var(--danger,#f0707a)!important;color:#fff!important}
+</style>
+<script>
+(function(){
+  const P2 = window.P2;
+  const item = P2 && P2.menu && P2.menu.find(i => /Delete for everyone$/.test(i.label));
+  if (!item || item.dlg) { if (!item) console.warn('[delete dialog] menu item not found'); return; }
+  item.dlg = 1;
+  const orig = item.run;
+  function ask(c){
+    return new Promise(res => {
+      let t = c && typeof c.t === 'string' ? c.t.replace(/\u2064/g, '').trim() : '';
+      if (t.startsWith(P2.PFX || '\u2063')) t = '';
+      const cancel = el('button', { className: 'dno', textContent: 'Cancel' });
+      const yes = el('button', { className: 'dyes', textContent: 'Delete' });
+      const d = el('dialog', { id: 'delAllDlg' },
+        el('div', { className: 'dgem', textContent: '{{trash}}' }),
+        el('h2', { textContent: 'Delete for everyone?' }),
+        el('p', { textContent: 'This removes the message for everyone in this chat. It can’t be undone.' }),
+        t ? el('div', { className: 'dq', textContent: t.slice(0, 90) }) : null,
+        el('div', { className: 'row' }, cancel, yes));
+      let done = false;
+      const fin = v => { if (done) return; done = true; res(v); if (d.open) d.close(); setTimeout(() => d.remove(), 0); };
+      cancel.onclick = () => fin(false); yes.onclick = () => fin(true);
+      d.addEventListener('close', () => fin(false));
+      d.addEventListener('click', e => { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) fin(false); });
+      document.body.appendChild(d); d.showModal();
+    });
+  }
+  item.run = c => ask(c).then(ok => {
+    if (!ok) return;
+    const real = window.confirm; window.confirm = () => true;
+    try { return orig.call(item, c); } finally { window.confirm = real; }
+  });
+})();
+</script>
+<!-- END DELETE DIALOG -->
 </body>
 </html>
