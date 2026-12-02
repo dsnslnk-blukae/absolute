@@ -14144,6 +14144,12 @@ html body #charmDlg>.row button{flex:1}
   })();
 })();
 </script>
-
+<!-- ===== ABSOL FIX · charm tiles: taps landed on the wrong charm ===== -->
+<style>
+#charmDlg .cho>svg,#charmDlg .cho>svg *,
+#chPgDlg .th svg,#chPgDlg .th svg *,
+#chPgDlg .sb svg,#chPgDlg .sb svg *{pointer-events:none!important}
+</style>
+  
 </body>
 </html>
