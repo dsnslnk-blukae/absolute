@@ -13782,5 +13782,266 @@ html body #chat #attSheet .act>span{width:44px!important;height:44px!important;b
 })();
 </script>
 <!-- END DELETE DIALOG -->
+  <!-- ===== ABSOL PATCH · Slate dialogs v2 =====
+     1. Every Slate dialog is the same size   2. Close is an X at the top right
+     3. Charms picker: Free / Normal / Rare / Epic / Legendary, with your old categories underneath
+     4. Collection > Roadmap drawn as a snake path
+     Paste at the very bottom of index.html, below everything else, just before </body>. -->
+<style>
+/* ---------- 1 · one size for every Slate dialog ---------- */
+html body dialog.abSheet{height:min(82vh,680px)!important;height:min(82dvh,680px)!important;max-height:none!important;padding:16px!important;overflow-x:hidden!important;overflow-y:auto!important}
+html body dialog.abSheet[open]{display:flex!important;flex-direction:column}
+html body dialog.abSheet>h2{flex:none;display:flex;align-items:center;min-height:36px;margin:0 0 8px!important;padding-right:48px;font-size:18px!important;font-weight:800!important;letter-spacing:0!important;text-transform:none!important}
+html body dialog.abSheet>.hint{flex:none;margin:0 0 10px}
+html body dialog.abSheet>.row{flex:none;margin-top:12px}
+html body dialog.abSheet>.row.xEmpty,html body dialog.abSheet .xHide{display:none!important}
+
+/* ---------- 2 · X at the top right (sticky, so it stays put even if the dialog scrolls) ---------- */
+html body dialog.abSheet>.dlgXw{position:sticky;top:0;order:-1;flex:none;height:0;z-index:30;overflow:visible}
+html body dialog.abSheet .dlgX{position:absolute;top:-4px;right:-4px;width:36px;height:36px;min-width:0;padding:0;margin:0;display:grid;place-items:center;border:0;border-radius:50%!important;background:var(--surface2)!important;color:var(--text)!important;box-shadow:none!important;cursor:pointer}
+html body dialog.abSheet .dlgX:active{transform:scale(.92)}
+html body dialog.abSheet .dlgX svg{width:18px;height:18px;display:block}
+
+/* ---------- 3 · Charms picker: rarity tabs + minimal sub-categories ---------- */
+#charmDlg #charmTray>.cht{display:none!important}
+#charmDlg .rarTabs{flex:none;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px;outline:0}
+#charmDlg .rarTabs::-webkit-scrollbar,#charmDlg .subTabs::-webkit-scrollbar{display:none}
+#charmDlg .rarTabs button{flex:1 1 auto;min-width:0;padding:8px 6px 9px;border:0;border-radius:999px!important;background:var(--surface2)!important;color:var(--text)!important;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:inset 0 -3px 0 var(--c)!important}
+#charmDlg .rarTabs button.on{background:var(--c)!important;color:var(--ct)!important;box-shadow:none!important}
+#charmDlg .subTabs{flex:none;display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px 10px;padding:0 0 0 12px;border-left:2px solid color-mix(in srgb,var(--c) 50%,transparent);outline:0}
+#charmDlg .subTabs button{flex:none;padding:4px 0!important;border:0;border-bottom:2px solid transparent;border-radius:0!important;background:none!important;color:var(--muted)!important;font-size:11px;font-weight:700;box-shadow:none!important}
+#charmDlg .subTabs button small{margin-left:3px;font-size:9.5px;font-weight:700;opacity:.7}
+#charmDlg .subTabs button.on{color:var(--text)!important;border-bottom-color:var(--c)}
+html body #charmDlg>.row button{flex:1}
+
+/* ---------- 4 · Roadmap as a snake ---------- */
+#chPgDlg .snk{padding:2px 0 6px}
+#chPgDlg .sg{margin:0 0 12px}
+#chPgDlg .sgh{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border:0;border-radius:18px!important;background:var(--surface2)!important;color:var(--text)!important;text-align:left;box-shadow:none!important}
+#chPgDlg .sgn{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-text);font-size:12.5px;font-weight:800}
+#chPgDlg .sgt{flex:1;min-width:0}
+#chPgDlg .sgt b{display:block;font-size:14px}
+#chPgDlg .sgt small{display:block;margin-top:1px;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--muted)}
+#chPgDlg .sgc{flex:none;font-size:12px;font-weight:800;color:var(--accent)}
+#chPgDlg .sgh::after{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+#chPgDlg .sg.open .sgh::after{transform:rotate(-135deg)}
+#chPgDlg .sgb{display:none;padding:18px 0 0}
+#chPgDlg .sg.open .sgb{display:block}
+#chPgDlg .sn{position:relative;padding-bottom:28px}
+#chPgDlg .sn:last-child{padding-bottom:4px}
+#chPgDlg .sr{position:relative;z-index:1;display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+#chPgDlg .sn.L .sr{padding-left:calc(22% - 30px)}
+#chPgDlg .sn.R .sr{flex-direction:row-reverse;padding-right:calc(22% - 30px);text-align:right}
+#chPgDlg .sb{position:relative;flex:none;width:60px;height:60px;box-sizing:border-box;display:grid;place-items:center;border:3px solid var(--c);border-radius:50%;background:var(--surface);box-shadow:0 0 0 5px var(--surface)}
+#chPgDlg .sb .th{width:38px;height:38px}
+#chPgDlg .sb .th em{right:-16px;bottom:-14px}
+#chPgDlg .sn.done .sb{background:color-mix(in srgb,var(--c) 14%,var(--surface))}
+#chPgDlg .sn.lock .sb{border-style:dashed}
+#chPgDlg .sn.lock .sb>.th{opacity:.55}
+#chPgDlg .sn.now .sb{animation:snPulse 1.9s ease-out infinite}
+@keyframes snPulse{0%{box-shadow:0 0 0 5px var(--surface),0 0 0 5px color-mix(in srgb,var(--c) 55%,transparent)}100%{box-shadow:0 0 0 5px var(--surface),0 0 0 17px color-mix(in srgb,var(--c) 0%,transparent)}}
+#chPgDlg .sb .ck{position:absolute;right:-4px;top:-4px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:#2fa36f;color:#fff;font-size:12px;font-weight:900;line-height:1;box-shadow:0 0 0 3px var(--surface)}
+#chPgDlg .sn .st{flex:1;min-width:0;min-height:60px;display:flex;flex-direction:column;justify-content:center}
+#chPgDlg .sn .st b{display:block;font-size:14px;line-height:1.2}
+#chPgDlg .sn .st small{display:block;margin-top:2px;font-size:11.5px;font-weight:600;line-height:1.25;color:var(--muted)}
+#chPgDlg .sn .sp{margin-top:4px;font-size:10.5px;font-weight:800;color:var(--c)}
+#chPgDlg .sn .st .bar{margin-top:6px}
+#chPgDlg .sk{position:absolute;left:0;top:30px;width:100%;height:100%;z-index:0;overflow:visible;pointer-events:none}
+#chPgDlg .sk path{fill:none;stroke:var(--c);stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+#chPgDlg .sn:not(.done) .sk path{stroke:color-mix(in srgb,var(--muted) 55%,transparent);stroke-width:4;stroke-dasharray:.1 11}
+#chPgDlg .mr{display:none;position:relative;z-index:1;margin:12px 0 0;padding:10px;border-radius:16px;background:var(--surface2);gap:8px;flex-wrap:wrap}
+#chPgDlg .sn.xp .mr{display:flex}
+</style>
+
+<script>
+/* ---------- shared: X button + tidy bottom row on every Slate dialog ---------- */
+(function(){
+  'use strict';
+  if (window.__slDlgV2) return; window.__slDlgV2 = 1;
+  const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const watched = new WeakSet();
+  function fix(d){
+    if (!d.querySelector(':scope>.dlgXw')){
+      const w = document.createElement('div'); w.className = 'dlgXw';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'dlgX'; b.setAttribute('aria-label', 'Close'); b.innerHTML = X;
+      /* use the dialog's own Close button when there is one, so any clean-up it does still runs */
+      b.onclick = () => { const c = d.querySelector('.xHide'); if (c) c.click(); else d.close(); };
+      w.append(b); d.append(w);
+    }
+    d.querySelectorAll(':scope>.row').forEach(r => {
+      let shown = 0;
+      r.querySelectorAll('button').forEach(b => {
+        if (/^close$/i.test(b.textContent.trim())) b.classList.add('xHide');
+        else if (!b.hidden && b.style.display !== 'none') shown++;
+      });
+      r.classList.toggle('xEmpty', shown === 0);
+    });
+  }
+  function watch(d){
+    if (watched.has(d)) return; watched.add(d);
+    fix(d);
+    let t = 0;
+    new MutationObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => fix(d)); }).observe(d, { childList: true, subtree: true });
+  }
+  const scan = () => document.querySelectorAll('dialog.abSheet').forEach(watch);
+  scan();
+  new MutationObserver(scan).observe(document.body, { childList: true });
+})();
+</script>
+
+<script>
+/* ---------- Charms picker: rarity tabs on top, your old categories as small sub-tabs ---------- */
+(function(){
+  'use strict';
+  if (window.__charmRarity) return; window.__charmRarity = 1;
+  const dlg = document.getElementById('charmDlg'), tray = document.getElementById('charmTray');
+  const row = tray && tray.querySelector('.chr');
+  if (!dlg || !tray || !row){ console.warn('[charm rarity] needs the Charms picker'); return; }
+
+  /* [name, colour, text colour on the selected tab] */
+  const RAR = [['Free', '#9a95b5', '#fff'], ['Normal', '#2fa36f', '#fff'], ['Rare', '#2f7cf0', '#fff'], ['Epic', '#9448ee', '#fff'], ['Legendary', '#e89a10', '#2a1c00']];
+  const CATN = { e: 'Enamel', a: 'Art', l: 'Line', f: 'Faces', x: 'Extras' };
+  /* EDIT HERE to move a charm: key: [rarity 0-4, category]  (0 Free, 1 Normal, 2 Rare, 3 Epic, 4 Legendary) */
+  const MAP = {
+    leaf: [0, 'a'], sprout: [0, 'l'], sun: [0, 'l'], waves: [0, 'l'], heartline: [0, 'l'], happy: [0, 'f'], sleepy: [0, 'f'], cat: [0, 'f'], paw: [0, 'x'], tape: [0, 'x'],
+    moon: [1, 'l'], peak: [1, 'l'], sparkline: [1, 'l'], phones: [1, 'l'], boba: [1, 'e'], camera: [1, 'e'], mushroom: [1, 'e'], sunflower: [1, 'a'], sad: [1, 'f'],
+    whale: [2, 'e'], rocket: [2, 'a'], knit: [2, 'a'], blossom: [2, 'a'], angry: [2, 'f'], love: [2, 'f'], snow: [2, 'x'],
+    planet: [3, 'e'], flame: [3, 'e'], mount: [3, 'a'], cool: [3, 'f'], rainbow: [3, 'x'],
+    crystal: [4, 'e'], sparkle: [4, 'x']
+  };
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const keyOf = b => { const u = b.querySelector('use'), h = u && (u.getAttribute('href') || u.getAttribute('xlink:href') || ''); return h && h.indexOf('#ch-') === 0 ? h.slice(4) : null; };
+
+  const rarTabs = mk('div', 'rarTabs'), subTabs = mk('div', 'subTabs');
+  tray.prepend(rarTabs, subTabs);
+  let R = 0, sub = 'all';
+
+  /* drive the picker's own (now hidden) tabs, so its add-to-Slate code is reused untouched */
+  function pickOriginal(label){
+    const c = [...tray.querySelectorAll('.cht .chip')].find(x => x.textContent.trim() === label);
+    if (c) c.click();
+  }
+  function filter(){
+    row.querySelectorAll('.cho').forEach(b => { const k = keyOf(b); if (k && MAP[k]) b.style.display = MAP[k][0] === R ? '' : 'none'; });
+  }
+  function subList(){
+    const n = {}; let all = 0;
+    Object.values(MAP).forEach(v => { if (v[0] === R){ n[v[1]] = (n[v[1]] || 0) + 1; all++; } });
+    const out = [['all', 'All', all]];
+    Object.keys(CATN).forEach(c => { if (n[c]) out.push([c, CATN[c], n[c]]); });
+    if (R === 0) out.push(['pet', 'Pet', 0]);       /* Pet stays where it was: a "coming soon" tile, kept under Free */
+    return out;
+  }
+  function draw(){
+    const col = RAR[R][1];
+    tray.style.setProperty('--c', col);
+    rarTabs.replaceChildren(...RAR.map((r, i) => {
+      const b = mk('button', i === R ? 'on' : '', r[0]); b.type = 'button';
+      b.style.setProperty('--c', r[1]); b.style.setProperty('--ct', r[2]);
+      b.onclick = () => { R = i; sub = 'all'; draw(); apply(); };
+      return b;
+    }));
+    subTabs.style.setProperty('--c', col);
+    subTabs.replaceChildren(...subList().map(([k, t, n]) => {
+      const b = mk('button', k === sub ? 'on' : '', t); b.type = 'button';
+      if (n) b.append(mk('small', '', String(n)));
+      b.onclick = () => { sub = k; draw(); apply(); };
+      return b;
+    }));
+  }
+  function apply(){
+    if (sub === 'pet'){ const p = tray.querySelector('.petTab'); if (p) p.click(); return; }
+    pickOriginal(sub === 'all' ? 'All' : CATN[sub]);
+    filter();
+  }
+  new MutationObserver(filter).observe(row, { childList: true });
+  draw(); apply();
+})();
+</script>
+
+<script>
+/* ---------- Collection > Roadmap, drawn as a snake ---------- */
+(function(){
+  'use strict';
+  if (window.__absolSnake) return; window.__absolSnake = 1;
+  let tries = 0;
+  (function boot(){
+    const P = window.CharmsPage, dlg = document.getElementById('chPgDlg'), body = dlg && dlg.querySelector('.sbd');
+    if (!P || !body){ if (++tries < 40) setTimeout(boot, 250); return; }
+
+    const RC = ['#9a95b5', '#2fa36f', '#2f7cf0', '#9448ee', '#e89a10'], RN = ['Free', 'Normal', 'Rare', 'Epic', 'Legendary'];
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    let openSet = null, justOpened = true;
+    dlg.addEventListener('close', () => { openSet = null; justOpened = true; });
+
+    function build(dets){
+      /* reuse the charm drawings the page already made (so owned charms show their art, the rest stay "?") */
+      const src = [...dets].map(det => {
+        const rows = []; let cur = null;
+        [...det.children].forEach(c => {
+          if (c.classList.contains('chtk')){ cur = { th: c.querySelector('.th'), more: null }; rows.push(cur); }
+          else if (c.classList.contains('chmore') && cur) cur.more = c;
+        });
+        return rows;
+      });
+      const foot = body.querySelector(':scope>p.hint');
+
+      let flat = 0, now = -1, nowStage = -1;
+      const info = P.stages.map((S, si) => S.a.map(t => {
+        const done = t.s.length > 0 && t.s.every(s => P.owned.has(s.k)), pr = Math.min(P.progress[t.id] || 0, t.g);
+        if (!done && now < 0){ now = flat; nowStage = si; }
+        flat++; return { t, done, pr, i: flat - 1 };
+      }));
+      if (!openSet) openSet = new Set([nowStage >= 0 ? nowStage : 1]);
+
+      const wrap = mk('div', 'snk');
+      let nowEl = null;
+      P.stages.forEach((S, si) => {
+        const total = S.a.reduce((a, t) => a + t.s.length, 0), got = S.a.reduce((a, t) => a + t.s.filter(s => P.owned.has(s.k)).length, 0);
+        const sec = mk('section', 'sg' + (openSet.has(si) ? ' open' : ''));
+        const h = mk('button', 'sgh'); h.type = 'button';
+        const tt = mk('span', 'sgt'); tt.append(mk('b', '', S.t), mk('small', '', S.d));
+        h.append(mk('span', 'sgn', String(si + 1)), tt, mk('span', 'sgc', got + '/' + total));
+        h.onclick = () => { sec.classList.toggle('open'); if (sec.classList.contains('open')) openSet.add(si); else openSet.delete(si); };
+        const nodes = mk('div', 'sgb');
+
+        info[si].forEach((o, j) => {
+          const t = o.t, state = o.done ? 'done' : o.i === now ? 'now' : o.pr > 0 ? 'prog' : 'lock';
+          const n = mk('div', 'sn ' + (j % 2 ? 'R' : 'L') + ' ' + state);
+          n.style.setProperty('--c', RC[t.r]);
+          if (j < S.a.length - 1){
+            n.insertAdjacentHTML('afterbegin', '<svg class="sk" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="' + (j % 2 ? 'M78 0C78 50 22 50 22 100' : 'M22 0C22 50 78 50 78 100') + '"/></svg>');
+          }
+          const r = mk('div', 'sr'), b = mk('div', 'sb'), sc = src[si] && src[si][j];
+          b.append(sc && sc.th ? sc.th.cloneNode(true) : mk('span', 'th'));
+          if (o.done) b.append(mk('span', 'ck', '✓'));
+          const st = mk('div', 'st');
+          st.append(mk('b', '', t.t), mk('small', '', t.d));
+          st.append(mk('span', 'sp', o.done ? 'Unlocked' : RN[t.r] + (t.g > 1 ? '  ·  ' + o.pr + '/' + t.g : '')));
+          if (t.g > 1 && (state === 'now' || state === 'prog')){ const bar = mk('div', 'bar'), fi = mk('i'); fi.style.width = (o.pr / t.g * 100) + '%'; bar.append(fi); st.append(bar); }
+          r.append(b, st); n.append(r);
+          if (sc && sc.more){
+            const mr = mk('div', 'mr'); sc.more.querySelectorAll('.th').forEach(x => mr.append(x.cloneNode(true)));
+            n.append(mr); r.onclick = () => n.classList.toggle('xp');
+          }
+          if (o.i === now) nowEl = n;
+          nodes.append(n);
+        });
+        sec.append(h, nodes); wrap.append(sec);
+      });
+
+      body.replaceChildren(...(foot ? [wrap, foot] : [wrap]));
+      if (justOpened && dlg.open && nowEl){ justOpened = false; try { nowEl.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    }
+
+    new MutationObserver(() => {
+      const dets = body.querySelectorAll(':scope>details');
+      if (dets.length) build(dets);
+    }).observe(body, { childList: true });
+    const first = body.querySelectorAll(':scope>details'); if (first.length) build(first);
+  })();
+})();
+</script>
+
 </body>
 </html>
