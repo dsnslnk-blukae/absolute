@@ -14042,7 +14042,7 @@ html body #charmDlg>.row button{flex:1}
   })();
 })();
 </script>
-<!-- ===== ABSOL PATCH · Charms picker: the Collection charms, locked by their task =====
+        <!-- ===== ABSOL PATCH · Charms picker: the Collection charms, locked by their task =====
      Paste at the very bottom of index.html, BELOW the "Slate dialogs v2" patch, just before </body>.
      - The 10 Welcome set charms are free to use.
      - Every other Collection charm is locked until the task that rewards it is done (or it drops from the daily charm).
@@ -14060,8 +14060,9 @@ html body #charmDlg>.row button{flex:1}
   'use strict';
   if (window.__charmCollectionPicker) return; window.__charmCollectionPicker = 1;
 
-  /* TEST_LOCKS = true : locks follow the TASKS only (use this while your account owns everything).
-     TEST_LOCKS = false: locks follow what the server says you own (use this when you go live). */
+  /* The lock icon shows what the TASKS say. Tapping a locked charm still adds it if the server says your account owns it
+     (your test account owns all 60), so testers can use everything while still seeing what is gated.
+     TEST_LOCKS = false: icons follow server ownership instead (set this when you go live, then testers see no locks). */
   const TEST_LOCKS = true;
 
   let tries = 0;
@@ -14094,6 +14095,7 @@ html body #charmDlg>.row button{flex:1}
       b.innerHTML = '<svg class="chs" viewBox="-7 -7 78 78">' + P.art[s.k] + '</svg>' + (ok ? '' : '<i class="lkb">' + LOCK + '</i>');
       b.onclick = e => {
         if (ok) return S.add(s.k);                                  /* the row's own listener closes the dialog */
+        if (P.owned.has(s.k)){ S.add(s.k); say('Tester: your account owns this one. ' + (task[s.k] ? task[s.k].text : '')); return; }   /* the lock is only shown, ownership decides */
         e.stopPropagation(); say(task[s.k] ? task[s.k].text : 'Locked');
       };
       return b;
@@ -14134,6 +14136,7 @@ html body #charmDlg>.row button{flex:1}
   })();
 })();
 </script>
+
 
 </body>
 </html>
