@@ -13705,5 +13705,25 @@ html body #chat #attSheet .act>span{width:44px!important;height:44px!important;b
 })();
 </script>
 <!-- END KEEP KEYBOARD -->
+  <!-- START STICK TO BOTTOM -->
+<script>
+(function(){
+  const U = id => document.getElementById(id), box = U('msgs'), inp = U('msgInput'), snd = U('sendBtn'), chat = U('chat');
+  if (!box || !inp || !snd || !chat || box.dataset.stick) return; box.dataset.stick = '1';
+  let stick = true, q = 0;
+  const near = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const down = () => { box.scrollTop = box.scrollHeight; };
+  const sched = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; const s = U('csearch'); if (stick && (!s || s.hidden)) down(); }); };
+  box.addEventListener('scroll', () => { stick = near(); }, { passive: true });
+  const pin = () => { stick = true; down(); sched(); };
+  snd.addEventListener('click', pin);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') pin(); });
+  new ResizeObserver(sched).observe(box);
+  new MutationObserver(sched).observe(box, { childList: true, subtree: true });
+  box.addEventListener('load', sched, true);
+  new MutationObserver(() => { if (!chat.hidden){ stick = true; sched(); } }).observe(chat, { attributes: true, attributeFilter: ['hidden'] });
+})();
+</script>
+<!-- END STICK TO BOTTOM -->
 </body>
 </html>
