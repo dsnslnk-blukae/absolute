@@ -13782,7 +13782,7 @@ html body #chat #attSheet .act>span{width:44px!important;height:44px!important;b
 })();
 </script>
 <!-- END DELETE DIALOG -->
-  <!-- ===== ABSOL PATCH · Slate dialogs v2 =====
+ <!-- ===== ABSOL PATCH · Slate dialogs v2 =====
      1. Every Slate dialog is the same size   2. Close is an X at the top right
      3. Charms picker: Free / Normal / Rare / Epic / Legendary, with your old categories underneath
      4. Collection > Roadmap drawn as a snake path
@@ -13903,10 +13903,10 @@ html body #charmDlg>.row button{flex:1}
   const CATN = { e: 'Enamel', a: 'Art', l: 'Line', f: 'Faces', x: 'Extras' };
   /* EDIT HERE to move a charm: key: [rarity 0-4, category]  (0 Free, 1 Normal, 2 Rare, 3 Epic, 4 Legendary) */
   const MAP = {
-    leaf: [0, 'a'], sprout: [0, 'l'], sun: [0, 'l'], waves: [0, 'l'], heartline: [0, 'l'], happy: [0, 'f'], sleepy: [0, 'f'], cat: [0, 'f'], paw: [0, 'x'], tape: [0, 'x'],
-    moon: [1, 'l'], peak: [1, 'l'], sparkline: [1, 'l'], phones: [1, 'l'], boba: [1, 'e'], camera: [1, 'e'], mushroom: [1, 'e'], sunflower: [1, 'a'], sad: [1, 'f'],
-    whale: [2, 'e'], rocket: [2, 'a'], knit: [2, 'a'], blossom: [2, 'a'], angry: [2, 'f'], love: [2, 'f'], snow: [2, 'x'],
-    planet: [3, 'e'], flame: [3, 'e'], mount: [3, 'a'], cool: [3, 'f'], rainbow: [3, 'x'],
+    sprout: [0, 'l'], sun: [0, 'l'], waves: [0, 'l'], happy: [0, 'f'], sleepy: [0, 'f'], cat: [0, 'f'], paw: [0, 'x'], 
+    peak: [1, 'l'], sparkline: [1, 'l'], mushroom: [1, 'e'], sad: [1, 'f'],
+    knit: [2, 'a'], angry: [2, 'f'], love: [2, 'f'], 
+    flame: [3, 'e'], mount: [3, 'a'], cool: [3, 'f'], 
     crystal: [4, 'e'], sparkle: [4, 'x']
   };
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -13922,7 +13922,7 @@ html body #charmDlg>.row button{flex:1}
     if (c) c.click();
   }
   function filter(){
-    row.querySelectorAll('.cho').forEach(b => { const k = keyOf(b); if (k && MAP[k]) b.style.display = MAP[k][0] === R ? '' : 'none'; });
+    row.querySelectorAll('.cho').forEach(b => { const k = keyOf(b); if (k) b.style.display = MAP[k] && MAP[k][0] === R ? '' : 'none'; });
   }
   function subList(){
     const n = {}; let all = 0;
@@ -14039,6 +14039,98 @@ html body #charmDlg>.row button{flex:1}
       if (dets.length) build(dets);
     }).observe(body, { childList: true });
     const first = body.querySelectorAll(':scope>details'); if (first.length) build(first);
+  })();
+})();
+</script>
+<!-- ===== ABSOL PATCH · Charms picker: the Collection charms, locked by their task =====
+     Paste at the very bottom of index.html, BELOW the "Slate dialogs v2" patch, just before </body>.
+     - The 10 Welcome set charms are free to use.
+     - Every other Collection charm is locked until the task that rewards it is done (or it drops from the daily charm).
+     - Locked charms show a lock and tell you what to do when tapped. Unlocked ones are added to the Slate. -->
+<style>
+#charmDlg .cho.v4t{position:relative}
+#charmDlg .cho.v4t .chs{width:52px;height:52px;overflow:visible}
+#charmDlg .cho.v4t.lk .chs{filter:grayscale(1);opacity:.4}
+#charmDlg .cho.v4t.lk::after{color:var(--muted)}
+#charmDlg .cho.v4t .lkb{position:absolute;top:8px;right:8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--surface);color:var(--muted)}
+#charmDlg .cho.v4t .lkb svg{width:13px;height:13px;display:block}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__charmCollectionPicker) return; window.__charmCollectionPicker = 1;
+
+  /* TEST_LOCKS = true : locks follow the TASKS only (use this while your account owns everything).
+     TEST_LOCKS = false: locks follow what the server says you own (use this when you go live). */
+  const TEST_LOCKS = true;
+
+  let tries = 0;
+  (function boot(){
+    const P = window.CharmsPage, S = window.CharmsSlate;
+    const dlg = document.getElementById('charmDlg'), tray = document.getElementById('charmTray');
+    const row = tray && tray.querySelector('.chr'), subTabs = tray && tray.querySelector('.subTabs'), rarTabs = tray && tray.querySelector('.rarTabs');
+    if (!P || !S || !row || !subTabs || !rarTabs){ if (++tries < 40) setTimeout(boot, 250); else console.warn('[picker collection] needs Slate dialogs v2, the Charms page and Charms step 3'); return; }
+
+    const RAR = [['Free', '#9a95b5'], ['Normal', '#2fa36f'], ['Rare', '#2f7cf0'], ['Epic', '#9448ee'], ['Legendary', '#e89a10']];
+    const CAT = ['Animals', 'Nature', 'Food', 'Space', 'Objects', 'Fun'];      /* the Collection's own categories */
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const say = t => { try { toast(t); } catch (e) {} };
+    const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+
+    /* ---- which task owns which charm (read live from your task list) ---- */
+    const free = new Set(), task = {}, daily = new Set();
+    P.stages.forEach((st, i) => st.a.forEach(t => t.s.forEach(s => {
+      if (i === 0) free.add(s.k);
+      else if (/^Daily roll/.test(t.t)){ daily.add(s.k); task[s.k] = { t: null, text: 'Comes from your daily charm' }; }
+      else task[s.k] = { t, text: 'Earn it: ' + t.t + ' (' + t.d + ')' };
+    })));
+    const taskDone = t => (P.progress[t.id] || 0) >= t.g;
+    const unlocked = s => free.has(s.k) || (TEST_LOCKS ? !!(task[s.k] && task[s.k].t && taskDone(task[s.k].t)) : P.owned.has(s.k));
+    const slotsOf = r => P.slots.filter(s => s.r === r && P.art[s.k] !== undefined && P.art[s.k] !== '');
+
+    function tile(s){
+      const ok = unlocked(s);
+      const b = mk('button', 'cho v4t' + (ok ? '' : ' lk')); b.type = 'button'; b.title = s.n; b.dataset.v4 = s.k; b.setAttribute('aria-label', s.n + (ok ? '' : ', locked'));
+      b.innerHTML = '<svg class="chs" viewBox="-7 -7 78 78">' + P.art[s.k] + '</svg>' + (ok ? '' : '<i class="lkb">' + LOCK + '</i>');
+      b.onclick = e => {
+        if (ok) return S.add(s.k);                                  /* the row's own listener closes the dialog */
+        e.stopPropagation(); say(task[s.k] ? task[s.k].text : 'Locked');
+      };
+      return b;
+    }
+
+    /* ---- the rarity tabs / sub tabs belong to the v2 patch; we add our categories to its sub tab row ---- */
+    const curR = () => [...rarTabs.children].findIndex(b => b.classList.contains('on'));
+    const curSub = () => { const o = subTabs.querySelector('button.on'); return o ? o.firstChild.textContent.trim() : 'All'; };
+
+    let busy = false;
+    function sync(){
+      if (busy) return; busy = true;
+      try {
+        const r = curR(); if (r < 0) return;
+        const mine = slotsOf(r), sub = curSub();
+        /* sub tabs: add one per Collection category that has charms in this rarity */
+        if (!subTabs.querySelector('[data-v4c]')){
+          const counts = {}; mine.forEach(s => counts[s.c] = (counts[s.c] || 0) + 1);
+          const all = subTabs.querySelector('button'), pet = [...subTabs.querySelectorAll('button')].find(b => b.textContent.startsWith('Pet'));
+          if (all && all.lastChild && all.lastChild.tagName === 'SMALL') all.lastChild.textContent = String((+all.lastChild.textContent || 0) + mine.length);
+          CAT.forEach((n, c) => {
+            if (!counts[c]) return;
+            const b = mk('button', sub === n ? 'on' : '', n); b.type = 'button'; b.dataset.v4c = c; b.append(mk('small', '', String(counts[c])));
+            b.onclick = () => { subTabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); show(r, c); };
+            subTabs.insertBefore(b, pet || null);
+          });
+        }
+        /* "All" and the old categories: after the picker redraws, add this rarity's Collection tiles under the old ones (All only) */
+        if (sub === 'All' && !row.querySelector('.v4t')) mine.forEach(s => row.append(tile(s)));
+      } finally { setTimeout(() => { busy = false; }, 0); }
+    }
+    function show(r, c){ row.replaceChildren(...slotsOf(r).filter(s => s.c === c).map(tile)); }
+
+    new MutationObserver(sync).observe(row, { childList: true });
+    new MutationObserver(() => setTimeout(sync, 0)).observe(subTabs, { childList: true });
+    new MutationObserver(() => { if (dlg.open) setTimeout(sync, 0); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    sync();
   })();
 })();
 </script>
