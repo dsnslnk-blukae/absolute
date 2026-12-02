@@ -13208,6 +13208,43 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   if (pr && !pr.querySelector('.chCol')){ const b = mk('button', 'ghost chCol', 'Collection'); b.type = 'button'; b.onclick = open; pr.prepend(b); }
 })();
 </script>
+<!-- ===== ABSOL PATCH · Charms step 2: ownership from the server =====
+     Run charms-step2.sql in Supabase FIRST (it is safe to paste this before, nothing breaks).
+     Paste at the very bottom of index.html, below the Charms page and batch 1 blocks, before </body>. -->
+<script>
+(function(){
+  'use strict';
+  if (window.__chOwn) return; window.__chOwn = 1;
+  const P = window.CharmsPage, dlg = document.getElementById('chPgDlg');
+  if (!P || !dlg){ console.warn('[charms] paste this below the Charms page block'); return; }
+  let welcomed = false, busy = false;
+
+  async function load(){
+    if (busy || typeof sb === 'undefined' || typeof me === 'undefined' || !me) return;
+    busy = true;
+    try {
+      if (!welcomed){                                   /* gives the 10 Free charms once, server-side */
+        const w = await sb.rpc('claim_welcome');
+        if (w.error) throw w.error;
+        welcomed = true;
+      }
+      const r = await sb.rpc('my_charms');              /* testers get all 60 here */
+      if (r.error) throw r.error;
+      P.owned.clear();
+      (r.data || []).forEach(k => P.owned.add(k));
+      /* real ownership is live, so the device-only Preview switch goes away */
+      [...dlg.querySelectorAll('.row button')].forEach(b => { if (/^Preview/.test(b.textContent)) b.style.display = 'none'; });
+      P.refresh();
+    } catch (e) {
+      console.warn('[charms] server ownership not ready yet:', (e && e.message) || e);
+    }
+    busy = false;
+  }
+
+  new MutationObserver(() => { if (dlg.open) load(); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+  if (dlg.open) load();
+})();
+</script>
 
 
 </body>
