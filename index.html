@@ -13510,7 +13510,41 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   window.CharmsSlate = { add, items: () => items, redraw: draw };
 })();
 </script>
-
+<!-- START PLUS PANEL -->
+<style>
+html body #chat #attSheet{position:static!important;display:none;flex:none;width:auto!important;max-width:none!important;height:min(46vh,340px);max-height:none!important;margin:0!important;padding:14px 14px 16px!important;overflow-y:auto;background:var(--surface)!important;border-radius:22px 22px 0 0!important;box-shadow:0 -8px 20px -12px rgba(0,0,0,.5)!important;animation:plRise .2s ease-out!important}
+html body #chat #attSheet[open]{display:block!important}
+html body #chat #attSheet>h2,html body #chat #attSheet>.row{display:none!important}
+html body #chat #attSheet .grid{grid-template-columns:repeat(4,1fr);gap:10px;margin:0}
+html body #chat:has(#attSheet[open]) #composer{padding-bottom:8px!important}
+html body #plusBtn.pl-on{transform:rotate(45deg)}
+@keyframes plRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+</style>
+<script>
+(function(){
+  const U = id => document.getElementById(id);
+  const sheet = U('attSheet'), comp = U('composer'), inp = U('msgInput'), plus = U('plusBtn'), box = U('msgs'), chat = U('chat');
+  if (!sheet || !comp || !inp || !plus || !box || !chat){ console.warn('[plus panel] missing attSheet / composer / msgInput / plusBtn'); return; }
+  if (sheet.dataset.panel) return; sheet.dataset.panel = '1';
+  comp.after(sheet);
+  const mark = () => plus.classList.toggle('pl-on', sheet.open);
+  const keep = fn => { const h = box.clientHeight; fn(); const d = h - box.clientHeight; if (d > 0) box.scrollTop += d; };
+  sheet.showModal = function(){
+    if (sheet.open){ sheet.close(); return; }
+    inp.blur();
+    keep(() => HTMLDialogElement.prototype.show.call(sheet));
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    mark();
+  };
+  sheet.addEventListener('close', mark);
+  const shut = () => { if (sheet.open) sheet.close(); };
+  inp.addEventListener('focus', shut);
+  inp.addEventListener('input', shut);
+  box.addEventListener('click', shut);
+  new MutationObserver(() => { if (chat.hidden) shut(); }).observe(chat, { attributes: true, attributeFilter: ['hidden'] });
+})();
+</script>
+<!-- END PLUS PANEL -->
 
 </body>
 </html>
