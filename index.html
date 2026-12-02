@@ -14064,6 +14064,8 @@ html body #charmDlg>.row button{flex:1}
      (your test account owns all 60), so testers can use everything while still seeing what is gated.
      TEST_LOCKS = false: icons follow server ownership instead (set this when you go live, then testers see no locks). */
   const TEST_LOCKS = true;
+  /* FORCE_TESTER = true: every locked charm can still be added (lock icon stays). Set to false before you go live. */
+  const FORCE_TESTER = true;
 
   let tries = 0;
   (function boot(){
@@ -14095,7 +14097,7 @@ html body #charmDlg>.row button{flex:1}
       b.innerHTML = '<svg class="chs" viewBox="-7 -7 78 78">' + P.art[s.k] + '</svg>' + (ok ? '' : '<i class="lkb">' + LOCK + '</i>');
       b.onclick = e => {
         if (ok) return S.add(s.k);                                  /* the row's own listener closes the dialog */
-        if (P.owned.has(s.k)){ S.add(s.k); say('Tester: your account owns this one. ' + (task[s.k] ? task[s.k].text : '')); return; }   /* the lock is only shown, ownership decides */
+        if (FORCE_TESTER || P.owned.has(s.k)){ S.add(s.k); say('Tester unlock. ' + (task[s.k] ? task[s.k].text : '')); return; }   /* the lock is only shown, ownership decides */
         e.stopPropagation(); say(task[s.k] ? task[s.k].text : 'Locked');
       };
       return b;
@@ -14132,11 +14134,16 @@ html body #charmDlg>.row button{flex:1}
     new MutationObserver(sync).observe(row, { childList: true });
     new MutationObserver(() => setTimeout(sync, 0)).observe(subTabs, { childList: true });
     new MutationObserver(() => { if (dlg.open) setTimeout(sync, 0); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
+    /* ownership is only loaded when the Collection page opens; load it here too */
+    function loadOwned(){
+      if (typeof sb === 'undefined' || typeof me === 'undefined' || !me) return;
+      sb.rpc('my_charms').then(r => { if (!r.error) (r.data || []).forEach(k => P.owned.add(k)); }).catch(() => {});
+    }
+    new MutationObserver(() => { if (dlg.open) loadOwned(); }).observe(dlg, { attributes: true, attributeFilter: ['open'] });
     sync();
   })();
 })();
 </script>
-
 
 </body>
 </html>
