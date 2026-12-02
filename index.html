@@ -13388,6 +13388,128 @@ html.slEditing,html.slEditing body{overscroll-behavior:none}
   })();
 })();
 </script>
+<!-- ===== ABSOL PATCH · Charms step 3, slice 1: put v4 charms on your Slate =====
+     Paste at the very bottom of index.html, below all charm batches and the ownership block, before </body>.
+     Use: Slate (Edit on) > Charms > Collection > tap an owned charm > "Add to Slate". -->
+<style>
+.v4m{position:absolute;aspect-ratio:1;z-index:2;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none}
+#slBoard.edit .v4m{pointer-events:auto}
+.v4m>svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.v4m.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:12px}
+.v4m.sel .chX,.v4m.sel .chH{display:grid}
+#slBoard:has(.v4m) .slEmpty{display:none!important}
+#chPgDlg .v4add{margin-left:8px;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:800}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__chV4s) return; window.__chV4s = 1;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!board || !editBtn){ console.warn('[charms slate] needs the Slate'); return; }
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const editing = () => editBtn.classList.contains('on');
+  const KEY = () => 'absol-slate-v4:' + me.id;
+  const MAXN = 30;
+  let items = [], sel = null, loadedFor = null, tries = 0;
+
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(items)); return true; } catch (e) { return false; } };
+  const place = (d, it) => {
+    d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%';
+    d.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
+  };
+  const frac = e => { const r = board.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+
+  function build(it, P){
+    const d = mk('div', 'v4m'); d.dataset.id = it.id;
+    d.insertAdjacentHTML('beforeend', '<svg viewBox="-7 -7 78 78">' + (P.art[it.k] || '') + '</svg>');
+    place(d, it);
+    const x = mk('button', 'chX', '×'), h = mk('button', 'chH');
+    x.type = h.type = 'button';
+    x.onpointerdown = e => e.stopPropagation();
+    x.onclick = e => { e.stopPropagation(); remove(it.id); };
+    h.onpointerdown = e => scaleStart(e, it, d);
+    d.append(x, h);
+    d.addEventListener('pointerdown', e => {
+      if (!editing() || e.target.closest('.chX,.chH')) return;
+      select(it.id); moveStart(e, d, it);
+    });
+    return d;
+  }
+  function draw(){
+    const P = window.CharmsPage; if (!P) return;
+    board.querySelectorAll('.v4m').forEach(d => d.remove());
+    items.forEach(it => { if (P.art[it.k] !== undefined) board.appendChild(build(it, P)); });
+    select(sel && items.some(i => i.id === sel) ? sel : null);
+  }
+  function select(id){
+    sel = id;
+    board.querySelectorAll('.v4m').forEach(d => d.classList.toggle('sel', d.dataset.id === id && editing()));
+  }
+  function remove(id){ items = items.filter(i => i.id !== id); sel = null; draw(); save(); }
+
+  function moveStart(e, d, it){
+    e.preventDefault(); const p0 = frac(e), x0 = it.x, y0 = it.y;
+    try { d.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => { const p = frac(ev); it.x = clamp(x0 + p[0] - p0[0], .03, .97); it.y = clamp(y0 + p[1] - p0[1], .05, .97); place(d, it); };
+    const up = () => { d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); save(); };
+    d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+  }
+  function scaleStart(e, it, d){
+    e.preventDefault(); e.stopPropagation();
+    const h = e.currentTarget, rc = d.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+    const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0 = Math.atan2(e.clientY - cy, e.clientX - cx), s0 = it.s, r0 = it.r || 0;
+    try { h.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => {
+      it.s = clamp(s0 * Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0, .08, .9);
+      it.r = Math.round(r0 + (Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0) * 180 / Math.PI);
+      place(d, it);
+    };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  }
+  board.addEventListener('pointerdown', e => { if (editing() && !e.target.closest('.v4m')) select(null); });
+  new MutationObserver(() => select(editing() ? sel : null)).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  function add(k){
+    if (typeof me === 'undefined' || !me) return say('Sign in first');
+    if (items.length >= MAXN) return say('A Slate holds up to ' + MAXN + ' of these charms');
+    const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), k, x: rnd(.35, .65), y: rnd(.3, .55), s: .24, r: Math.round(rnd(-6, 6)) };
+    items.push(it);
+    if (!save()){ items.pop(); return say('Not enough storage space for that'); }
+    draw(); select(it.id);
+  }
+
+  /* load per account (same pattern as photos/decor) */
+  setInterval(() => {
+    if (typeof me !== 'undefined' && me && loadedFor !== me.id){
+      loadedFor = me.id;
+      try { items = JSON.parse(localStorage.getItem(KEY()) || '[]'); if (!Array.isArray(items)) items = []; } catch (e) { items = []; }
+      draw();
+    }
+  }, 1000);
+
+  /* "Add to Slate" button inside the Charms page, for charms you own */
+  (function hook(){
+    const P = window.CharmsPage, dlg = document.getElementById('chPgDlg');
+    if (!P || !dlg){ if (++tries < 40) setTimeout(hook, 250); return; }
+    dlg.addEventListener('click', e => {
+      const tile = e.target.closest('.cl'), info = dlg.querySelector('.inf'); if (!tile || !info) return;
+      const name = tile.children[1] && tile.children[1].textContent;
+      const s = P.slots.find(x => x.n === name && P.owned.has(x.k) && P.art[x.k] !== undefined);
+      if (!s) return;
+      const b = mk('button', 'ghost v4add', '＋ Add to Slate'); b.type = 'button';
+      b.onclick = () => { add(s.k); dlg.close(); say(s.n + ' added to your Slate'); };
+      info.append(b);
+    });
+    draw();
+  })();
+
+  window.CharmsSlate = { add, items: () => items, redraw: draw };
+})();
+</script>
 
 
 </body>
