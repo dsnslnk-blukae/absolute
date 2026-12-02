@@ -13690,5 +13690,20 @@ html body #chat #attSheet .act>span{width:44px!important;height:44px!important;b
 })();
 </script>
 <!-- END LOCATION -->
+  <!-- START KEEP KEYBOARD -->
+<script>
+(function(){
+  const inp = document.getElementById('msgInput'), snd = document.getElementById('sendBtn');
+  if (!inp || !snd || snd.dataset.kk) return; snd.dataset.kk = '1';
+  let had = false;
+  snd.addEventListener('pointerdown', () => { had = document.activeElement === inp; });
+  snd.addEventListener('mousedown', e => e.preventDefault());
+  snd.addEventListener('click', () => {
+    if (!had) return; had = false;
+    setTimeout(() => { if (document.activeElement !== inp) inp.focus({ preventScroll: true }); }, 0);
+  });
+})();
+</script>
+<!-- END KEEP KEYBOARD -->
 </body>
 </html>
