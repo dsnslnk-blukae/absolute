@@ -14347,27 +14347,34 @@ html body #profile.card .sbody{flex:1 1 auto;min-height:0;overflow-y:auto;oversc
   sync();
 })();
 </script>
-  <!-- ===== ABSOL · Slate edit mode: full-screen card + floating dock you can drag up/down (v2) =====
+  <!-- ===== ABSOL · full-height cards + floating bottom bar + draggable Slate edit dock (v3) =====
      Paste at the very bottom of index.html, just before </body>, BELOW the bottom tab-bar patch.
-     If you pasted my earlier "dock overlay + move" patch (v1), DELETE that block first - this one replaces it.
-     - While editing, the Slate card stretches to the very bottom edge of the screen (no strip under it).
-     - The dock floats on top of the card.
-     - While editing, drag the dock (or its grip) up or down to move it out of the way.
-     - Outside edit mode nothing is draggable and everything is back to normal. -->
+     DELETE my earlier "dock overlay + move" block (v1 / v2) first - this one replaces it.
+     1. Slate, Chats, Calls and Profile cards now run to the bottom edge of the screen (rounded corners kept).
+     2. The bottom tab bar (and the Slate edit dock while editing) floats on top of the card.
+     3. The soft gradient on the sides of the Slate edit dock is gone.
+     4. While editing the Slate, drag the dock up or down (grab it anywhere, or use the grip on its left). -->
 <style>
-/* 1. card all the way to the bottom of the screen, only while editing */
-html body #list.sled{padding-bottom:0!important}
-html body #list.sled .viewport{padding-bottom:0!important}
-html body:has(#list.sled) #app{padding-bottom:0!important}
-html body #list.sled #cardSlate{border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
+/* 1. cards run to the very bottom of the screen on every home tab */
+html body #list{padding-bottom:0!important}
+html body #list .viewport{padding:0 8px 0!important}
+html body:has(#list:not([hidden])) #app{padding-bottom:0!important}
 
-/* 2. dock floats over the card; it can be dragged up/down while editing */
+/* content inside the cards keeps clear of the floating bar */
+html body #convos{padding-bottom:calc(var(--abs-bh) + 100px + env(safe-area-inset-bottom,0px))!important}
+html body #cardChats .fab{bottom:calc(var(--abs-bh) + 24px + env(safe-area-inset-bottom,0px))}
+html body #profile.card .sbody{padding-bottom:calc(var(--abs-bh) + 36px + env(safe-area-inset-bottom,0px))!important}
+html body #cardCalls .empty{padding-bottom:calc(var(--abs-bh) + 24px + env(safe-area-inset-bottom,0px))}
+
+/* 3. no gradient on the sides of the dock */
+html body #slDock,html body #slDock[data-l],html body #slDock[data-r],html body #slDock[data-l][data-r]{
+  -webkit-mask-image:none!important;mask-image:none!important}
+
+/* 4. draggable while the Slate is being edited */
 html body #list.sled #slDock{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html body #list.sled #slDock.dragging{cursor:grabbing;outline:2px solid var(--accent);
   box-shadow:0 16px 36px rgba(0,0,0,.45)!important;transition:none!important}
-html body #list.sled #slDock.dragging *{pointer-events:none}
 
-/* grip on the dock's left edge (only while editing) */
 #slGrip{display:none;flex:none;align-self:stretch;width:22px;margin-right:-2px;border-radius:18px;
   flex-direction:column;align-items:center;justify-content:center;gap:3px;
   cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -14377,19 +14384,19 @@ html body #list.sled #slGrip{display:flex}
 <script>
 (function(){
   'use strict';
-  if (window.SlateDockMove) return;
+  if (window.SlateDockFloat) return;
   const dock = document.getElementById('slDock'), list = document.getElementById('list');
-  if (!dock || !list){ console.warn('[slate dock move] needs the Slate dock'); return; }
+  if (!dock || !list){ console.warn('[slate dock float] needs the Slate dock'); return; }
 
   const grip = document.createElement('span');
   grip.id = 'slGrip'; grip.setAttribute('aria-label', 'Drag to move the dock up or down');
   grip.innerHTML = '<i class="gd"></i><i class="gd"></i><i class="gd"></i>';
   dock.insertBefore(grip, dock.firstChild);
 
-  const SLOP = 8, M = 6;
+  const SLOP = 6, M = 6;
   const editing = () => list.classList.contains('sled');
-  let posY = null;                                  // remembered while the page is open (px from the top)
-  let pid = null, sx = 0, sy = 0, oy = 0, dragging = false, justDragged = false;
+  let posY = null;                         // remembered while the page is open (px from the top)
+  let pid = null, state = 0, sx = 0, sy = 0, oy = 0, justDragged = false;   // state: 0 idle, 1 pressed, 2 dragging
 
   const clampY = y => Math.min(Math.max(M, y), Math.max(M, innerHeight - dock.offsetHeight - M));
   function apply(){
@@ -14400,38 +14407,36 @@ html body #list.sled #slGrip{display:flex}
   function clear(){ dock.style.removeProperty('top'); dock.style.removeProperty('bottom'); }
 
   function begin(){
-    dragging = true;
-    oy = dock.getBoundingClientRect().top;          // start from where the dock is right now
+    state = 2; oy = dock.getBoundingClientRect().top;
     posY = oy; apply();
     dock.classList.add('dragging');
-    try { dock.setPointerCapture(pid); } catch (e) {}
   }
   function finish(){
-    if (dragging){ justDragged = true; setTimeout(() => { justDragged = false; }, 350); }
-    dragging = false; pid = null; dock.classList.remove('dragging');
+    if (state === 2){ justDragged = true; setTimeout(() => { justDragged = false; }, 350); }
+    state = 0; pid = null; dock.classList.remove('dragging');
   }
 
   dock.addEventListener('pointerdown', e => {
-    if (!editing() || (e.pointerType === 'mouse' && e.button !== 0) || pid !== null) return;
-    pid = e.pointerId; sx = e.clientX; sy = e.clientY; dragging = false;
-    if (e.target.closest('#slGrip')) begin();       // the grip picks it up straight away
+    if (!editing() || state || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pid = e.pointerId; sx = e.clientX; sy = e.clientY; state = 1;
+    if (e.target.closest('#slGrip')) begin();          // the grip picks it up straight away
   });
-  dock.addEventListener('pointermove', e => {
-    if (e.pointerId !== pid) return;
-    if (!dragging){
+  // window-level listeners so the drag never loses the finger, even if the dock moves under it
+  window.addEventListener('pointermove', e => {
+    if (!state || e.pointerId !== pid) return;
+    if (state === 1){
       const dx = Math.abs(e.clientX - sx), dy = Math.abs(e.clientY - sy);
-      if (dy > SLOP && dy > dx * 1.2) begin();      // a mostly-vertical drag moves the dock
-      else if (dx > SLOP) pid = null;               // a sideways swipe just scrolls the dock
-      if (!dragging) return;
+      if (Math.max(dx, dy) < SLOP) return;
+      if (dy >= dx) begin();                           // up/down moves the dock
+      else { state = 0; pid = null; return; }          // sideways just scrolls the dock
     }
     posY = oy + (e.clientY - sy);
     apply();
   });
-  ['pointerup', 'pointercancel'].forEach(t => dock.addEventListener(t, e => { if (e.pointerId === pid) finish(); }));
-  dock.addEventListener('lostpointercapture', () => { if (dragging) finish(); });
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => { if (state && e.pointerId === pid) finish(); }));
 
-  // once picked up, keep the browser from scrolling anything under the finger
-  dock.addEventListener('touchmove', e => { if (dragging && e.cancelable) e.preventDefault(); }, { passive: false });
+  // once picked up, stop the browser from scrolling the dock or page under the finger
+  dock.addEventListener('touchmove', e => { if (state === 2 && e.cancelable) e.preventDefault(); }, { passive: false });
   // a drag must never also press the button the finger started on
   dock.addEventListener('click', e => { if (justDragged){ e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -14441,9 +14446,9 @@ html body #list.sled #slGrip{display:flex}
   window.addEventListener('resize', () => { if (editing() && posY != null) apply(); });
 
   if (editing()) apply();
-  window.SlateDockMove = { reset(){ posY = null; clear(); } };
+  window.SlateDockFloat = { reset(){ posY = null; clear(); } };
 })();
 </script>
-
+    
 </body>
 </html>
