@@ -14151,9 +14151,10 @@ html body #charmDlg>.row button{flex:1}
 #chPgDlg .sb svg,#chPgDlg .sb svg *{pointer-events:none!important}
 </style>
 </script>
-<!-- ===== ABSOL · bottom tab bar: Slate | Chats | Calls | Profile  (v3) =====
+<!-- ===== ABSOL · bottom tab bar: Slate | Chats | Calls | Profile  (v4) =====
      Paste this at the very bottom of your file, just before </body> (after the other patches).
-     If you pasted an earlier version of this tab-bar patch, DELETE that whole block first. -->
+     If you pasted an earlier version of this tab-bar patch, DELETE that whole block first.
+     v4: Profile is now a real 4th card in the same track, so it slides exactly like Slate / Chats / Calls. -->
 <style>
 :root{--abs-bh:52px}
 
@@ -14174,12 +14175,12 @@ body.abs-tabs-on #absTabs{display:flex}
 #absTabs button.on{background:var(--accent);color:var(--accent-text)}
 
 /* room so nothing hides behind the bar */
-body.abs-tabs-on #list,body.abs-tabs-on #profile{padding-bottom:calc(var(--abs-bh) + 22px + env(safe-area-inset-bottom,0px))}
+body.abs-tabs-on #list{padding-bottom:calc(var(--abs-bh) + 22px + env(safe-area-inset-bottom,0px))}
 body.abs-tabs-on #toast{bottom:calc(var(--abs-bh) + 40px + env(safe-area-inset-bottom,0px))}
 
 /* get out of the way of the multi-select dock and the keyboard */
 body:has(#absActionDock.on) #absTabs,
-body:has(#list input:focus,#profile input:focus,#profile textarea:focus) #absTabs{display:none!important}
+body:has(#list input:focus,#list textarea:focus) #absTabs{display:none!important}
 
 /* Slate edit dock: same spot and size as the tab bar (it replaces the bar while editing) */
 html body #list.sled #slDock{position:fixed!important;z-index:50;left:50%;transform:translateX(-50%);
@@ -14190,23 +14191,32 @@ html body #list.sled #slDock{position:fixed!important;z-index:50;left:50%;transf
 html body #list.sled #slDock .dk{border-radius:23px!important;padding-top:0!important;padding-bottom:0!important}
 html body #list.sled{padding-bottom:calc(var(--abs-bh) + 34px + env(safe-area-inset-bottom,0px))}
 
-/* soft slide for tab taps */
-@keyframes absInR{from{transform:translateX(34px);opacity:.35}to{transform:none;opacity:1}}
-@keyframes absInL{from{transform:translateX(-34px);opacity:.35}to{transform:none;opacity:1}}
-#profile.abs-in{animation:absInR .3s cubic-bezier(.22,1,.36,1)}
-#list.abs-back{animation:absInL .3s cubic-bezier(.22,1,.36,1)}
-
-/* Profile follows your finger while swiping */
-#profile.abs-drag{position:fixed;top:0;bottom:0;left:50%;width:min(640px,100vw);z-index:45;box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);will-change:transform;box-shadow:-12px 0 30px rgba(0,0,0,.2)}
+/* Profile as the 4th card of the home track */
+html body #profile.card{display:flex!important;flex-direction:column;overflow:hidden}
+html body #profile.card>.top{display:none}
+html body #profile.card .sbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;padding-bottom:16px}
 </style>
 <script>
 (function(){
   'use strict';
   if (window.AbsTabs) return;
   const $ = id => document.getElementById(id);
-  const sw = $('switch'), list = $('list'), prof = $('profile'), app = $('app') || document.body;
-  if (!sw || !list || !prof){ console.warn('[abs tabs] needs the home screen'); return; }
+  const sw = $('switch'), list = $('list'), prof = $('profile'), cc = $('cardCalls');
+  const track = cc && cc.parentElement, vp = track && track.closest('.viewport');
+  if (!sw || !list || !prof || !track || !vp){ console.warn('[abs tabs] needs the home screen'); return; }
+
+  // Profile becomes the 4th card (after Slate, Chats, Calls) in the same sliding track
+  prof.classList.add('card'); prof.hidden = false; track.appendChild(prof);
+
+  const EASE = 'transform .38s cubic-bezier(.22,1,.36,1)';   // same easing/time as the other cards
+  let profOn = false, activeKey = 'chats';
+  const gap = () => parseFloat(getComputedStyle(track).columnGap) || 12;
+  const setTrack = (p, anim) => {
+    const w = track.clientWidth;
+    track.style.transition = anim ? EASE : 'none';
+    track.style.transform = 'translate3d(' + (-p * (w + gap())) + 'px,0,0)';
+  };
 
   // the three existing home tabs, in their current order (Slate, Chats, Calls); edit-dock buttons have ids, so skip them
   const navBtns = () => [...sw.children].filter(b => b.tagName === 'BUTTON' && !b.id);
@@ -14217,8 +14227,10 @@ html body #list.sled{padding-bottom:calc(var(--abs-bh) + 34px + env(safe-area-in
     { key: 'profile', label: 'Profile', icon: '{{user}}',  i: -1 }
   ];
 
-  let wasProfile = !prof.hidden, activeKey = 'chats', dragging = false;
-  const play = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 360); };
+  function enterProfile(anim){
+    try { if (typeof fillProfile === 'function') fillProfile(); } catch (e) {}
+    profOn = true; setTrack(3, anim); sync();
+  }
 
   const bar = document.createElement('nav');
   bar.id = 'absTabs'; bar.setAttribute('aria-label', 'Main');
@@ -14230,14 +14242,10 @@ html body #list.sled{padding-bottom:calc(var(--abs-bh) + 34px + env(safe-area-in
     const lb = document.createElement('span'); lb.textContent = t.label;
     b.append(ic, lb); btn[t.key] = b;
     b.onclick = () => {
-      if (dragging) return;
       try {
-        if (t.key === 'profile'){
-          if (prof.hidden){ const a = $('avatarBtn'); if (a) a.click(); }
-          return;
-        }
-        if (!prof.hidden){ const back = $('profBack'); if (back) back.click(); }
-        const target = navBtns()[t.i]; if (target) target.click();
+        if (t.key === 'profile'){ if (!profOn) enterProfile(true); return; }
+        profOn = false;
+        const target = navBtns()[t.i]; if (target) target.click();   // your existing slide to that card
       } catch (e) { console.warn('[abs tabs]', e); }
       sync();
     };
@@ -14247,14 +14255,9 @@ html body #list.sled{padding-bottom:calc(var(--abs-bh) + 34px + env(safe-area-in
   try { if (typeof iconize === 'function') iconize(bar); } catch (e) {}
 
   function sync(){
-    if (dragging) return;
-    const onProfile = !prof.hidden;
-    if (onProfile && !wasProfile) play(prof, 'abs-in');
-    if (!onProfile && wasProfile && !list.hidden) play(list, 'abs-back');
-    wasProfile = onProfile;
     const onHome = !list.hidden && !list.classList.contains('sled');
-    document.body.classList.toggle('abs-tabs-on', onProfile || onHome);
-    let active = onProfile ? 'profile' : null;
+    document.body.classList.toggle('abs-tabs-on', onHome);
+    let active = profOn ? 'profile' : null;
     if (!active){
       const nb = navBtns(), at = nb.findIndex(b => b.classList.contains('on'));
       active = at >= 0 && TABS[at] ? TABS[at].key : 'chats';
@@ -14263,96 +14266,82 @@ html body #list.sled{padding-bottom:calc(var(--abs-bh) + 34px + env(safe-area-in
     TABS.forEach(t => btn[t.key].classList.toggle('on', t.key === active));
   }
 
-  /* ---- swipe: Calls <-> Profile, with Profile following the finger ---- */
-  (function(){
-    const cc = $('cardCalls'), vp = (cc && cc.closest('.viewport')) || list.querySelector('.viewport');
-    const EASE = 'transform .3s cubic-bezier(.22,1,.36,1)';
-    let sx = 0, sy = 0, lx = 0, lt = 0, vx = 0, from = null, lock = null, mode = null, W = 1, bg = '';
+  /* keep Profile in place whenever the home screen re-lays itself out */
+  const origLayout = window.layoutHome;
+  window.layoutHome = function(){ if (origLayout) origLayout.apply(this, arguments); if (profOn) setTrack(3, false); };
+  window.addEventListener('resize', () => { if (profOn) setTrack(3, false); });
 
+  /* anything that used to open the Profile screen now opens the Profile card */
+  const origShow = window.show;
+  if (typeof origShow === 'function'){
+    window.show = function(name){
+      if (name === 'auth') profOn = false;
+      if (name === 'profile'){
+        const wasHome = !list.hidden;
+        origShow.call(this, 'list');
+        enterProfile(wasHome && !profOn);
+        return;
+      }
+      return origShow.apply(this, arguments);
+    };
+  }
+
+  /* ---- swipe: Calls <-> Profile, moving the track exactly like the other cards ---- */
+  (function(){
+    let sx = 0, sy = 0, lx = 0, lt = 0, vx = 0, lock = null, owner = null, claimed = false, w = 1;
     const blocked = el => {
       if (el.closest('input,textarea,select,dialog,[contenteditable]')) return true;
-      for (let n = el; n && n !== document.body; n = n.parentElement){
+      for (let n = el; n && n !== document.body && n !== vp; n = n.parentElement){
         if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
       }
       return false;
     };
-    const place = x => { prof.style.transform = 'translateX(calc(-50% + ' + x + 'px))'; };
-    const clear = () => {
-      prof.classList.remove('abs-drag');
-      prof.style.transform = ''; prof.style.transition = ''; prof.style.background = '';
-    };
-
-    function begin(e, which){
-      from = null; lock = null; mode = null;
-      if (dragging || e.touches.length !== 1 || window.__slateEditing) return;
-      if (which === 'calls' && activeKey !== 'calls') return;
-      if (which === 'profile' && prof.hidden) return;
-      if (blocked(e.target)) return;
-      const t = e.touches[0]; sx = lx = t.clientX; sy = t.clientY; lt = e.timeStamp; vx = 0; from = which;
-      W = Math.min(640, window.innerWidth);
-    }
-    function move(e){
-      if (!from) return;
+    vp.addEventListener('touchstart', e => {
+      lock = null; claimed = false; owner = null;
+      if (e.touches.length !== 1 || window.__slateEditing) return;
+      const t = e.touches[0]; sx = lx = t.clientX; sy = t.clientY; lt = e.timeStamp; vx = 0; w = track.clientWidth || 1;
+      if (profOn){ owner = 'profile'; e.stopPropagation(); }          // Profile owns its own swipes
+      else if (activeKey === 'calls' && !blocked(e.target)) owner = 'calls';
+    }, { capture: true, passive: true });
+    vp.addEventListener('touchmove', e => {
+      if (!owner) return;
+      if (profOn) e.stopPropagation();
       const t = e.touches[0], ax = t.clientX - sx, ay = t.clientY - sy;
       if (lock === null && (Math.abs(ax) > 8 || Math.abs(ay) > 8)){
         lock = Math.abs(ax) > Math.abs(ay) ? 'x' : 'y';
-        if (lock === 'x'){
-          if (from === 'calls' && ax < 0){
-            try { if (typeof fillProfile === 'function') fillProfile(); } catch (err) {}
-            dragging = true; mode = 'in';
-            bg = getComputedStyle(app).backgroundColor;
-            prof.style.background = bg; prof.classList.add('abs-drag'); prof.hidden = false; place(W);
-          } else if (from === 'profile' && ax > 0){
-            dragging = true; mode = 'out';
-            bg = getComputedStyle(app).backgroundColor;
-            list.hidden = false; try { if (window.layoutHome) layoutHome(); } catch (err) {}
-            prof.style.background = bg; prof.classList.add('abs-drag'); place(0);
-          } else { from = null; }
+        if (lock === 'x' && !blocked(e.target)){
+          if (owner === 'calls' && ax < 0){ claimed = true; try { if (typeof fillProfile === 'function') fillProfile(); } catch (err) {} }
+          if (owner === 'profile' && ax > 0) claimed = true;
         }
       }
-      if (!dragging) return;
+      if (!claimed) return;
+      e.stopPropagation();
       const dt = Math.max(1, e.timeStamp - lt); vx = (t.clientX - lx) / dt; lx = t.clientX; lt = e.timeStamp;
-      const x = mode === 'in' ? Math.max(0, Math.min(W, W + ax)) : Math.max(0, Math.min(W, ax));
-      place(x);
-    }
-    function end(e){
-      if (!dragging){ from = null; return; }
+      const base = owner === 'calls' ? 2 : 3;
+      setTrack(Math.max(2, Math.min(3, base - ax / w)), false);    // same follow-the-finger rule as the other cards
+    }, { capture: true, passive: true });
+    const end = e => {
+      if (profOn) e.stopPropagation();
+      if (!claimed){ owner = null; return; }
+      e.stopPropagation();
       const ch = (e.changedTouches && e.changedTouches[0]) || { clientX: lx };
-      const ax = ch.clientX - sx;
-      const fast = Math.abs(vx) > .45 && Math.abs(ax) > 24;
-      const far = Math.abs(ax) > W * .25;
-      const commit = mode === 'in' ? (ax < 0 && (far || (fast && vx < 0))) : (ax > 0 && (far || (fast && vx > 0)));
-      const goal = mode === 'in' ? (commit ? 0 : W) : (commit ? W : 0);
-      const m = mode; from = null; lock = null;
-      prof.style.transition = EASE; place(goal);
-      setTimeout(() => {
-        clear();
-        if (m === 'in'){
-          if (commit){ wasProfile = true; try { show('profile'); } catch (err) { list.hidden = true; } }
-          else { prof.hidden = true; }
-        } else {
-          if (commit){ wasProfile = false; try { show('list'); } catch (err) { prof.hidden = true; } }
-          else { list.hidden = true; }
-        }
-        dragging = false; mode = null; sync();
-      }, 310);
-    }
-
-    if (vp){
-      vp.addEventListener('touchstart', e => begin(e, 'calls'), { passive: true });
-      vp.addEventListener('touchmove', move, { passive: true });
-      vp.addEventListener('touchend', end, { passive: true });
-      vp.addEventListener('touchcancel', end, { passive: true });
-    }
-    prof.addEventListener('touchstart', e => begin(e, 'profile'), { passive: true });
-    prof.addEventListener('touchmove', move, { passive: true });
-    prof.addEventListener('touchend', end, { passive: true });
-    prof.addEventListener('touchcancel', end, { passive: true });
+      const ax = ch.clientX - sx, far = Math.abs(ax) > w * .2, flick = Math.abs(vx) > .45 && Math.abs(ax) > 24;
+      const o = owner; owner = null; claimed = false;
+      if (o === 'calls'){
+        const go = ax < 0 && (far || (flick && vx < 0));
+        if (go){ profOn = true; setTrack(3, true); } else setTrack(2, true);
+      } else {
+        const back = ax > 0 && (far || (flick && vx > 0));
+        if (back){ profOn = false; setTrack(2, true); } else setTrack(3, true);
+      }
+      sync();
+    };
+    vp.addEventListener('touchend', end, { capture: true, passive: true });
+    vp.addEventListener('touchcancel', end, { capture: true, passive: true });
   })();
 
   const mo = new MutationObserver(sync);
   mo.observe(list, { attributes: true, attributeFilter: ['hidden', 'class'] });
-  mo.observe(prof, { attributes: true, attributeFilter: ['hidden'] });
   navBtns().forEach(b => mo.observe(b, { attributes: true, attributeFilter: ['class'] }));
   window.AbsTabs = { sync };
   sync();
