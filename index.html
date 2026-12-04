@@ -14150,6 +14150,96 @@ html body #charmDlg>.row button{flex:1}
 #chPgDlg .th svg,#chPgDlg .th svg *,
 #chPgDlg .sb svg,#chPgDlg .sb svg *{pointer-events:none!important}
 </style>
-  
+  <!-- ===== ABSOL · bottom tab bar: Slate | Chats | Calls | Profile =====
+     Paste this at the very bottom of your file, just before </body> (after the other patches).
+     It reuses your existing tab logic, so swipe, Slate edit mode and the multi-select dock keep working. -->
+<style>
+/* the old top pill is replaced by the bottom bar (the Slate edit dock still uses it while editing) */
+html body #list:not(.sled) #switch{display:none!important}
+
+#absTabs{display:none;position:fixed;z-index:50;left:50%;transform:translateX(-50%);
+  bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  width:min(616px,calc(100vw - 24px));padding:5px;gap:4px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:28px;
+  box-shadow:0 6px 18px rgba(0,0,0,.22)}
+body.abs-tabs-on #absTabs{display:flex}
+#absTabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:7px 4px 6px;border:0;border-radius:23px;background:none;background-image:none;
+  color:var(--muted);font-size:11px;font-weight:700;line-height:1.1;font-family:inherit;box-shadow:none;
+  transition:background .2s,color .2s}
+#absTabs button .i{width:22px;height:22px;margin:0;stroke-width:1.9}
+#absTabs button.on{background:var(--accent);color:var(--accent-text)}
+
+/* give the screens room so nothing hides behind the bar */
+body.abs-tabs-on #list,body.abs-tabs-on #profile{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+body.abs-tabs-on #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+
+/* get out of the way of the multi-select dock and the keyboard */
+body:has(#absActionDock.on) #absTabs,
+body:has(#list input:focus,#profile input:focus,#profile textarea:focus) #absTabs{display:none!important}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.AbsTabs) return;
+  const $ = id => document.getElementById(id);
+  const sw = $('switch'), list = $('list'), prof = $('profile');
+  if (!sw || !list || !prof){ console.warn('[abs tabs] needs the home screen'); return; }
+
+  // the three existing home tabs, in their current order (Slate, Chats, Calls); edit-dock buttons have ids, so skip them
+  const navBtns = () => [...sw.children].filter(b => b.tagName === 'BUTTON' && !b.id);
+  const TABS = [
+    { key: 'slate',   label: 'Slate',   icon: '{{slate}}', i: 0 },
+    { key: 'chats',   label: 'Chats',   icon: '{{chat}}',  i: 1 },
+    { key: 'calls',   label: 'Calls',   icon: '{{phone}}', i: 2 },
+    { key: 'profile', label: 'Profile', icon: '{{user}}',  i: -1 }
+  ];
+
+  const bar = document.createElement('nav');
+  bar.id = 'absTabs'; bar.setAttribute('aria-label', 'Main');
+  const btn = {};
+  TABS.forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-label', t.label);
+    const ic = document.createElement('span'); ic.textContent = t.icon;
+    const lb = document.createElement('span'); lb.textContent = t.label;
+    b.append(ic, lb); btn[t.key] = b;
+    b.onclick = () => {
+      try {
+        if (t.key === 'profile'){
+          if (prof.hidden){ const a = $('avatarBtn'); if (a) a.click(); }
+          return;
+        }
+        if (!prof.hidden){ const back = $('profBack'); if (back) back.click(); }
+        const target = navBtns()[t.i]; if (target) target.click();
+      } catch (e) { console.warn('[abs tabs]', e); }
+      sync();
+    };
+    bar.appendChild(b);
+  });
+  document.body.appendChild(bar);
+  try { if (typeof iconize === 'function') iconize(bar); } catch (e) {}
+
+  function sync(){
+    const onProfile = !prof.hidden;
+    const onHome = !list.hidden && !list.classList.contains('sled');
+    document.body.classList.toggle('abs-tabs-on', onProfile || onHome);
+    let active = onProfile ? 'profile' : null;
+    if (!active){
+      const nb = navBtns(), at = nb.findIndex(b => b.classList.contains('on'));
+      active = at >= 0 && TABS[at] ? TABS[at].key : 'chats';
+    }
+    TABS.forEach(t => btn[t.key].classList.toggle('on', t.key === active));
+  }
+
+  const mo = new MutationObserver(sync);
+  mo.observe(list, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  mo.observe(prof, { attributes: true, attributeFilter: ['hidden'] });
+  navBtns().forEach(b => mo.observe(b, { attributes: true, attributeFilter: ['class'] }));
+  window.AbsTabs = { sync };
+  sync();
+})();
+</script>
+
 </body>
 </html>
