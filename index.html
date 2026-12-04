@@ -14525,5 +14525,10 @@ html body #cardCalls > div:nth-child(2){padding-bottom:calc(var(--abs-bh) + 100p
 /* ABSOL · remove the top-right profile avatar button (Profile now lives in the dock) */
 html body #avatarBtn{display:none!important}
   </style>
+  <style>
+/* ABSOL · search pill takes the space the avatar button used to occupy */
+html body .top .topr{flex:1;min-width:0}
+html body .top .searchpill{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
+  </style>
 </body>
 </html>
