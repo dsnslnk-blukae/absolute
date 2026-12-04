@@ -14150,7 +14150,8 @@ html body #charmDlg>.row button{flex:1}
 #chPgDlg .th svg,#chPgDlg .th svg *,
 #chPgDlg .sb svg,#chPgDlg .sb svg *{pointer-events:none!important}
 </style>
-  <!-- ===== ABSOL · bottom tab bar: Slate | Chats | Calls | Profile =====
+</script>
+<!-- ===== ABSOL · bottom tab bar: Slate | Chats | Calls | Profile =====
      Paste this at the very bottom of your file, just before </body> (after the other patches).
      It reuses your existing tab logic, so swipe, Slate edit mode and the multi-select dock keep working. -->
 <style>
@@ -14159,7 +14160,7 @@ html body #list:not(.sled) #switch{display:none!important}
 
 #absTabs{display:none;position:fixed;z-index:50;left:50%;transform:translateX(-50%);
   bottom:calc(10px + env(safe-area-inset-bottom,0px));
-  width:min(616px,calc(100vw - 24px));padding:5px;gap:4px;
+  width:min(616px,calc(100vw - 24px));height:64px;padding:5px;gap:4px;
   background:var(--surface2);border:1px solid var(--border);border-radius:28px;
   box-shadow:0 6px 18px rgba(0,0,0,.22)}
 body.abs-tabs-on #absTabs{display:flex}
@@ -14177,6 +14178,21 @@ body.abs-tabs-on #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 /* get out of the way of the multi-select dock and the keyboard */
 body:has(#absActionDock.on) #absTabs,
 body:has(#list input:focus,#profile input:focus,#profile textarea:focus) #absTabs{display:none!important}
+
+/* Slate edit dock: same spot and size as the tab bar (it replaces the bar while editing) */
+html body #list.sled #slDock{position:fixed!important;z-index:50;left:50%;transform:translateX(-50%);
+  bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(616px,calc(100vw - 24px));height:64px!important;
+  margin:0!important;padding:5px!important;gap:4px!important;align-items:stretch;
+  background:var(--surface2)!important;border:1px solid var(--border)!important;border-radius:28px!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.22)}
+html body #list.sled #slDock .dk{border-radius:23px!important}
+html body #list.sled{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+
+/* soft slide when moving between Calls and Profile */
+@keyframes absInR{from{transform:translateX(34px);opacity:.35}to{transform:none;opacity:1}}
+@keyframes absInL{from{transform:translateX(-34px);opacity:.35}to{transform:none;opacity:1}}
+#profile.abs-in{animation:absInR .3s cubic-bezier(.22,1,.36,1)}
+#list.abs-back{animation:absInL .3s cubic-bezier(.22,1,.36,1)}
 </style>
 <script>
 (function(){
@@ -14220,8 +14236,13 @@ body:has(#list input:focus,#profile input:focus,#profile textarea:focus) #absTab
   document.body.appendChild(bar);
   try { if (typeof iconize === 'function') iconize(bar); } catch (e) {}
 
+  let wasProfile = !prof.hidden, activeKey = 'chats';
+  const play = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 360); };
   function sync(){
     const onProfile = !prof.hidden;
+    if (onProfile && !wasProfile) play(prof, 'abs-in');
+    if (!onProfile && wasProfile && !list.hidden) play(list, 'abs-back');
+    wasProfile = onProfile;
     const onHome = !list.hidden && !list.classList.contains('sled');
     document.body.classList.toggle('abs-tabs-on', onProfile || onHome);
     let active = onProfile ? 'profile' : null;
@@ -14229,8 +14250,34 @@ body:has(#list input:focus,#profile input:focus,#profile textarea:focus) #absTab
       const nb = navBtns(), at = nb.findIndex(b => b.classList.contains('on'));
       active = at >= 0 && TABS[at] ? TABS[at].key : 'chats';
     }
+    activeKey = active;
     TABS.forEach(t => btn[t.key].classList.toggle('on', t.key === active));
   }
+
+
+  // swipe: Calls -> (left) -> Profile, and Profile -> (right) -> Calls
+  (function(){
+    const vp = $('viewport');
+    let sx = 0, sy = 0, on = null;
+    const horizontalScroller = el => { for (let n = el; n && n !== document.body; n = n.parentElement){
+      if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true; } return false; };
+    const begin = (e, from) => {
+      const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = null;
+      if (e.touches.length !== 1 || e.target.closest('input,textarea,select,dialog,[contenteditable]') || horizontalScroller(e.target)) return;
+      on = from;
+    };
+    const finish = (e, from, go) => {
+      if (on !== from) return; on = null;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) go(dx);
+    };
+    if (vp){
+      vp.addEventListener('touchstart', e => begin(e, activeKey === 'calls' ? 'calls' : null), { passive: true });
+      vp.addEventListener('touchend', e => finish(e, 'calls', dx => { if (dx < 0 && activeKey === 'calls') btn.profile.click(); }), { passive: true });
+    }
+    prof.addEventListener('touchstart', e => begin(e, 'profile'), { passive: true });
+    prof.addEventListener('touchend', e => finish(e, 'profile', dx => { if (dx > 0) btn.calls.click(); }), { passive: true });
+  })();
 
   const mo = new MutationObserver(sync);
   mo.observe(list, { attributes: true, attributeFilter: ['hidden', 'class'] });
