@@ -14347,6 +14347,111 @@ html body #profile.card .sbody{flex:1 1 auto;min-height:0;overflow-y:auto;oversc
   sync();
 })();
 </script>
+<!-- ===== ABSOL · Slate edit dock: overlays the live card + movable while editing (v1) =====
+     Pasted at the very bottom of the file, just before </body>.
+     - The dock no longer reserves its own strip below the card: the Slate card fills the screen and the dock floats over it.
+     - Only while the Slate is in edit mode: press and hold the dock for a moment (or grab the grip on its left) and drag it anywhere on screen.
+     - Outside edit mode nothing is draggable. -->
+<style>
+/* overlay: no reserved strip under the card while editing */
+html body #list.sled{padding-bottom:0!important}
+html body #list.sled .viewport{padding-bottom:0!important}
+
+/* grip handle (only visible while editing) */
+#slGrip{display:none;flex:none;align-self:stretch;width:22px;margin-right:-2px;border-radius:18px;
+  flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+html body #list.sled #slGrip{display:flex}
+#slGrip i.gd{display:block;width:14px;height:3px;border-radius:2px;background:var(--muted);opacity:.8}
+
+/* while editing the dock can be picked up */
+html body #list.sled #slDock{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html body #list.sled #slDock.dragging{cursor:grabbing;outline:2px solid var(--accent);
+  box-shadow:0 16px 36px rgba(0,0,0,.45)!important;transition:none!important}
+html body #list.sled #slDock.dragging *{pointer-events:none}
+html body #list.sled #slDock.dragging #slGrip{pointer-events:auto}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.SlateDockMove) return;
+  const dock = document.getElementById('slDock'), list = document.getElementById('list');
+  if (!dock || !list){ console.warn('[slate dock move] needs the Slate dock'); return; }
+
+  const grip = document.createElement('span');
+  grip.id = 'slGrip'; grip.setAttribute('aria-label', 'Drag to move the dock');
+  grip.innerHTML = '<i class="gd"></i><i class="gd"></i><i class="gd"></i>';
+  dock.insertBefore(grip, dock.firstChild);
+
+  const HOLD = 280, SLOP = 8, M = 6;
+  const editing = () => list.classList.contains('sled');
+  let pos = null;                                  // remembered while the page is open: {x, y} (top-left, px)
+  let pid = null, sx = 0, sy = 0, ox = 0, oy = 0, timer = 0, dragging = false, justDragged = false;
+
+  function clamp(x, y){
+    const w = dock.offsetWidth, h = dock.offsetHeight;
+    const maxX = Math.max(M, innerWidth - w - M), maxY = Math.max(M, innerHeight - h - M);
+    return { x: Math.min(Math.max(M, x), maxX), y: Math.min(Math.max(M, y), maxY) };
+  }
+  function apply(){
+    if (!pos) return;
+    pos = clamp(pos.x, pos.y);
+    dock.style.left = pos.x + 'px'; dock.style.top = pos.y + 'px';
+    dock.style.bottom = 'auto'; dock.style.transform = 'none';
+  }
+  function clear(){ ['left', 'top', 'bottom', 'transform'].forEach(p => dock.style.removeProperty(p)); }
+
+  function begin(){
+    dragging = true; clearTimeout(timer);
+    const r = dock.getBoundingClientRect();
+    ox = r.left; oy = r.top;                        // start from where the dock is right now
+    pos = { x: ox, y: oy }; apply();
+    dock.classList.add('dragging');
+    try { dock.setPointerCapture(pid); } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate(10); } catch (e) {}
+  }
+  function finish(){
+    clearTimeout(timer);
+    if (dragging){ justDragged = true; setTimeout(() => { justDragged = false; }, 350); }
+    dragging = false; pid = null; dock.classList.remove('dragging');
+  }
+
+  dock.addEventListener('pointerdown', e => {
+    if (!editing() || (e.pointerType === 'mouse' && e.button !== 0) || pid !== null) return;
+    pid = e.pointerId; sx = e.clientX; sy = e.clientY; dragging = false;
+    if (e.target.closest('#slGrip')) begin();       // the grip picks it up straight away
+    else timer = setTimeout(begin, HOLD);           // anywhere else: press and hold
+  });
+  dock.addEventListener('pointermove', e => {
+    if (e.pointerId !== pid) return;
+    if (!dragging){
+      // moved before the hold finished: the person is just scrolling the dock sideways
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > SLOP){ clearTimeout(timer); pid = null; }
+      return;
+    }
+    pos = { x: ox + (e.clientX - sx), y: oy + (e.clientY - sy) };
+    apply();
+  });
+  ['pointerup', 'pointercancel'].forEach(t => dock.addEventListener(t, e => { if (e.pointerId === pid) finish(); }));
+  dock.addEventListener('lostpointercapture', () => { if (dragging) finish(); });
+
+  // once picked up, stop the browser from scrolling the dock or the page under the finger
+  dock.addEventListener('touchmove', e => { if (dragging && e.cancelable) e.preventDefault(); }, { passive: false });
+  dock.addEventListener('contextmenu', e => { if (editing()) e.preventDefault(); });
+  // a drag must never also press the button the finger started on
+  dock.addEventListener('click', e => { if (justDragged){ e.stopPropagation(); e.preventDefault(); } }, true);
+
+  // draggable only while the Slate is being edited
+  new MutationObserver(() => {
+    if (editing()) apply();
+    else { finish(); clear(); }
+  }).observe(list, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', () => { if (editing() && pos) apply(); });
+
+  if (editing()) apply();
+  window.SlateDockMove = { reset(){ pos = null; clear(); } };
+})();
+</script>
 
   
 </body>
