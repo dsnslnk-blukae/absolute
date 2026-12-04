@@ -14456,6 +14456,70 @@ html body #cardCalls > #callFab{bottom:calc(var(--abs-bh) + 24px + env(safe-area
 /* so the last calls scroll clear of the bar and the + button */
 html body #cardCalls > div:nth-child(2){padding-bottom:calc(var(--abs-bh) + 100px + env(safe-area-inset-bottom,0px))}
 </style>
- 
+ <script>
+/* ABSOL · Calls: select mode only on long press, exits when nothing is selected */
+(function(){
+  const AC = window.AbsolCall; if (!AC) return;
+  const card = $('cardCalls'), bar = card.children[0], list = card.children[1], fab = $('callFab');
+  const KEY = () => 'absol-calls:' + me.id;
+  const save = a => { try { localStorage.setItem(KEY(), JSON.stringify(a.slice(0, 100))); } catch {} };
+  const load = () => { let a = []; try { a = JSON.parse(localStorage.getItem(KEY()) || '[]'); } catch {}
+    let ch = false; a.forEach((e, i) => { if (!e.id){ e.id = e.t + '-' + i; ch = true; } }); if (ch) save(a); return a; };
+  const dur = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const tried = new Set();
+  let sel = false, picked = new Set(), lpAt = 0, held = false;
+  const exit = () => { sel = false; picked = new Set(); AC.render(); };
+  const del = ids => { save(load().filter(e => !ids.has(e.id))); exit(); };
+  // swallow the click that follows a long press
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { if (held){ held = false; lpAt = Date.now(); } }, true));
+
+  AC.render = function(){
+    if (!me) return;
+    const a = load();
+    const ids = new Set(a.map(e => e.id));
+    picked = new Set([...picked].filter(id => ids.has(id)));
+    if (sel && !picked.size) sel = false;            // nothing selected -> leave select mode now
+    list.textContent = ''; bar.textContent = '';
+    if (!a.length){
+      sel = false; picked = new Set(); bar.hidden = true; fab.hidden = false;
+      list.appendChild(el('div', { className: 'empty', textContent: 'No calls yet. Open a chat and tap the phone icon.' })); return;
+    }
+    bar.hidden = !sel; fab.hidden = sel;
+    if (sel){
+      bar.append(chipBtn('{{x}} Cancel', exit),
+        chipBtn(picked.size === a.length ? 'None' : 'All', () => { picked = picked.size === a.length ? new Set() : new Set(a.map(e => e.id)); AC.render(); }),
+        chipBtn('{{trash}} Delete (' + picked.size + ')', () => { if (!picked.size) return toast('Select calls first'); if (confirm('Delete ' + picked.size + ' selected?')) del(new Set(picked)); }),
+        chipBtn('Clear all', () => { if (confirm('Delete your entire call history on this device?')) del(new Set(a.map(e => e.id))); }));
+    }
+    a.forEach(e => {
+      const label = { completed: dur(e.dur || 0), missed: 'Missed', declined: 'Declined', noanswer: 'No answer', busy: 'Busy', failed: 'Failed' }[e.status] || '';
+      const miss = e.status === 'missed';
+      const tx = el('div', { className: 'tx' }, el('b', { textContent: dname(e.peer) }),
+        el('span', { className: miss ? 'miss' : '', textContent: (e.dir === 'out' ? 'Outgoing' : 'Incoming') + ' · ' + label + ' · ' + fmtTime(new Date(e.t).toISOString()) }));
+      const row = el('div', { className: 'convo callrow' + (sel && picked.has(e.id) ? ' picked' : '') });
+      const tail = sel ? el('span', { className: 'ck', textContent: picked.has(e.id) ? '{{check-circle}}' : '' })
+        : el('button', { className: 'iconbtn', textContent: e.video ? '{{video}}' : '{{phone}}', onclick: ev => { ev.stopPropagation(); AC.start(e.peer, e.video); } });
+      row.append(el('div', { className: 'cico' + (miss ? ' miss' : ''), textContent: '{{' + (e.video ? 'video' : 'phone') + '}}' }), avatar((profiles[e.peer] || {}).username), tx, tail);
+      const toggle = () => { if (picked.has(e.id)) picked.delete(e.id); else picked.add(e.id); AC.render(); };
+      let tm = 0, sx = 0, sy = 0;
+      const stop = () => { clearTimeout(tm); tm = 0; };
+      row.addEventListener('pointerdown', ev => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        sx = ev.clientX; sy = ev.clientY; stop();
+        tm = setTimeout(() => { tm = 0; held = true; lpAt = Date.now(); if (navigator.vibrate) navigator.vibrate(15);
+          if (!sel){ sel = true; picked = new Set([e.id]); AC.render(); } else toggle(); }, 550);
+      });
+      row.addEventListener('pointermove', ev => { if (tm && (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10)) stop(); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => row.addEventListener(n, stop));
+      row.addEventListener('contextmenu', ev => ev.preventDefault());   // no select mode from right-click / text menu
+      row.onclick = () => { if (Date.now() - lpAt < 700) return; if (sel) toggle(); else openChat(e.peer); };
+      list.appendChild(row);
+    });
+    const miss = [...new Set(a.map(e => e.peer))].filter(id => id && !profiles[id] && !tried.has(id));
+    if (miss.length){ miss.forEach(id => tried.add(id)); loadProfiles(miss).then(() => AC.render()); }
+  };
+  if (me) AC.render();
+})();
+ </script>
 </body>
 </html>
