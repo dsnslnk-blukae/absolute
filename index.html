@@ -14530,6 +14530,14 @@ html body #avatarBtn{display:none!important}
 html body .top .topr{flex:1;min-width:0}
 html body .top .searchpill{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
   </style>
+</script>
+<!-- ============================================================================
+  ABSOL · SLATE MERGE · ALL-IN-ONE (replaces Blocks 1, 2 and 3)
+  1) Delete the three old Slate Merge blocks (Block 1, Block 2, Block 3) completely.
+  2) Paste this whole file at the very bottom of index.html, just before </body>,
+     after the last remaining script/style block.
+  Needs the same merge SQL (5 migrations) as before. Nothing else is edited.
+============================================================================ -->
   <!-- ============================================================================
   ABSOL · SLATE MERGE · PATCH 1 · BLOCK 1  (requests + chat integration)
   PASTE THIS WHOLE BLOCK just before the closing body tag, after the last existing script/style block.
@@ -15042,6 +15050,9 @@ html body #toast{z-index:200}
 #mgTwoDlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
 #mgTwoDlg .two small{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:3px}
 </style>
+<style>
+#mgScreen .mgInfo .mgIA{margin-left:8px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+</style>
 <script>
 (function(){
   'use strict';
@@ -15120,6 +15131,7 @@ html body #toast{z-index:200}
 
   /* ---------- state of the open merged Slate ---------- */
   let V = null;
+  const ITEM_ACTIONS = [], openHooks = [];
   const key = (r, i) => r + '|' + i;
   const keyOf = it => key(it.region, it.id);
   const uname = id => id === V.me.user_id ? 'You' : (V.partner && id === V.partner.user_id ? ((typeof profiles !== 'undefined' && profiles[id]) ? dname(id) : (V.partner.username || 'Partner')) : 'A former member');
@@ -15149,10 +15161,10 @@ html body #toast{z-index:200}
     if (!V) return;
     if (V.drag){ V.need = true; return; }
     Object.values(LAY).forEach(l => l.replaceChildren());
-    const list = [...V.items.values()].filter(i => !i.deleted).sort((a, b) => a.seq - b.seq);
+    const list = [...V.items.values()].filter(i => !i.deleted && i.kind !== 'cover').sort((a, b) => a.seq - b.seq);
     const delPend = new Set([...V.pending.values()].filter(c => c.status === 'pending' && c.op === 'delete').map(c => key(c.region, c.item_id)));
     list.forEach((it, n) => { const e = build(it); e.style.zIndex = n + 1; if (delPend.has(keyOf(it))) e.classList.add('mgDelPend'); LAY[it.region].append(e); });
-    [...V.pending.values()].filter(c => c.status === 'pending' && c.after && !c.after.deleted).forEach(c => {
+    [...V.pending.values()].filter(c => c.status === 'pending' && c.after && !c.after.deleted && c.after.kind !== 'cover').forEach(c => {
       const g = bare(c.after.kind, c.after.data); g.classList.add('mgGhost'); place(g, c.after.data); LAY.ghost.append(g);
     });
     if (V.sel && !V.items.get(V.sel)) V.sel = null;
@@ -15174,8 +15186,8 @@ html body #toast{z-index:200}
     board.querySelectorAll('[data-key]').forEach(d => { const on = d.dataset.key === k; d.classList.toggle('sel', on); d.style.zIndex = on ? 1000 : d.style.zIndex; });
     chrome();
   }
+  let last = { id: null, t: 0 };   /* shared across redraws, so a double-tap survives the rebuild */
   function attach(d, h, it){
-    let last = { id: null, t: 0 };
     d.addEventListener('pointerdown', e => {
       if (!V.edit || e.target.closest('.chX,.chH')) return;
       e.preventDefault(); select(keyOf(it)); V.drag = true;
@@ -15208,6 +15220,7 @@ html body #toast{z-index:200}
     V.busy.set(k, (V.busy.get(k) || 0) + 1);
     const prev = V.q.get(k) || Promise.resolve();
     const p = prev.then(fn, fn).catch(e => console.warn('[slate merge] op failed', e)).finally(() => {
+      if (!V) return;
       const n = (V.busy.get(k) || 1) - 1; if (n) V.busy.set(k, n); else V.busy.delete(k);
       if (!V.busy.size){ if (!V.outbox.length) setStatus('live'); scheduleSync(); }
     });
@@ -15220,7 +15233,7 @@ html body #toast{z-index:200}
     if (!V) return;
     setStatus('saving');
     const args = { p_merge: V.id, p_region: o.region, p_item: o.id, p_op: o.op, p_kind: o.kind || null, p_data: o.data || null,
-                   p_base_rev: valOf(o.baseRev), p_hidden: null, p_op_id: o.opId || (o.opId = uuid()), p_batch: null };
+                   p_base_rev: valOf(o.baseRev), p_hidden: (o.hidden == null ? null : !!o.hidden), p_op_id: o.opId || (o.opId = uuid()), p_batch: null };
     let res = null;
     for (let a = 0; a < 3; a++){
       const r = await sb.rpc('merge_apply_change', args);
@@ -15232,6 +15245,7 @@ html body #toast{z-index:200}
     return handle(res, o);
   }
   function fail(e, o){
+    if (!V) return;
     const it = V && V.items.get(key(o.region, o.id));
     if (it){ if (o.op === 'upsert' && o.baseRev === 0 && it.rev === 0) V.items.delete(key(o.region, o.id)); else if (o.prev) it.data = o.prev; if (o.op === 'delete') it.deleted = false; }
     say(errMsg(e)); redraw();
@@ -15239,6 +15253,7 @@ html body #toast{z-index:200}
     scheduleSync();
   }
   function handle(res, o){
+    if (!V) return;
     const k = key(o.region, o.id), it = V.items.get(k);
     if (!res) return;
     if (res.ok){
@@ -15284,6 +15299,7 @@ html body #toast{z-index:200}
 
   /* conflicts: two people changed the same item. Position-only changes are merged quietly. */
   async function conflict(res, o){
+    if (!V) return;
     const k = key(o.region, o.id), it = V.items.get(k), cur = res.current;
     if (!cur){ if (it && it.rev === 0) V.items.delete(k); redraw(); return scheduleSync(); }
     const adopt = () => { if (it){ it.data = cur.data; it.rev = cur.rev; it.deleted = !!cur.deleted; it.hidden = !!cur.hidden; } else V.items.set(k, { region: o.region, id: o.id, kind: cur.kind, data: cur.data, hidden: !!cur.hidden, rev: cur.rev, seq: V.since, deleted: !!cur.deleted }); redraw(); scheduleSync(); };
@@ -15299,6 +15315,7 @@ html body #toast{z-index:200}
     const pick = await askTwo(cur.deleted ? 'It was deleted' : 'You both edited this',
       cur.deleted ? partnerName() + ' deleted this while you were editing it.' : partnerName() + ' changed this while you were editing it. Which version do you want?',
       theirs, mine, cur.deleted ? 'Leave deleted' : 'Keep theirs', cur.deleted ? 'Restore mine' : 'Keep mine');
+    if (!V) return;
     if (pick !== 'b'){ adopt(); return; }
     if (it){ it.data = o.data; it.rev = cur.rev; it.deleted = false; redraw(); }
     return send({ ...o, baseRev: cur.rev, retried: true, opId: null });
@@ -15321,6 +15338,7 @@ html body #toast{z-index:200}
     setStatus('saving'); const list = V.outbox.splice(0);
     for (const x of list){
       const r = await sb.rpc('merge_apply_change', x.args);
+      if (!V) return;
       if (r.error){ if (isLogical(r.error)) fail(r.error, x.o); else { V.outbox.push(x); } continue; }
       handle(r.data, x.o);
     }
@@ -15343,7 +15361,7 @@ html body #toast{z-index:200}
     finally { syncing = false; if (again){ again = false; sync(true); } }
   }
   function applySync(d, full){
-    if (full){ V.items.clear(); V.pending.clear(); }
+    if (full){ const keep = [...V.items].filter(([k]) => V.busy.has(k)); V.items.clear(); keep.forEach(([k, v]) => V.items.set(k, v)); V.pending.clear(); }
     V.merge = d.merge; V.me = d.me; V.partner = d.partner; V.charms = d.charms || []; V.milestones = d.milestones || []; V.events = d.events || [];
     (d.items || []).forEach(i => { const k = key(i.region, i.id); if (V.busy.has(k)) return;
       V.items.set(k, { region: i.region, id: i.id, kind: i.kind, data: i.data, hidden: i.hidden, rev: i.rev, seq: i.seq, created_by: i.created_by, updated_by: i.updated_by, updated_at: i.updated_at, deleted: i.deleted }); });
@@ -15395,6 +15413,7 @@ html body #toast{z-index:200}
     const it = V.sel && V.items.get(V.sel);
     if (it){ const k = it.kind === 'charm' ? 'Charm' : it.kind === 'note' ? 'Note' : 'Bubble'; info.textContent = k + ' · added by ' + uname(it.created_by) + (it.updated_by && it.updated_by !== it.created_by ? ' · edited by ' + uname(it.updated_by) : '') + ' · ' + ago(it.updated_at); }
     else info.textContent = V.edit ? (V.sel === null ? 'Tap an item to move or resize it. Double-tap text to edit.' : '') : '';
+    if (it && V.edit){ ITEM_ACTIONS.forEach(a => { let ok = false; try { ok = a.when(it, V); } catch (e) {} if (!ok) return; const x = mk('button', 'mgIA', a.label(it)); x.type = 'button'; x.onclick = () => a.run(it, V); info.append(x); }); }
     menuBadges();
   }
 
@@ -15455,7 +15474,7 @@ html body #toast{z-index:200}
   const apprDlg = sheet('mgApprDlg', 'Changes to review', 'Nothing changes on your side until you approve it.');
   const aList = mk('div', 'mgListA'), aRow = mk('div', 'row'), aClose = mk('button', 'ghost', 'Close');
   aClose.onclick = () => apprDlg.close(); aRow.append(aClose); apprDlg.append(aList, aRow);
-  const noun = k => k === 'charm' ? 'a charm' : k === 'note' ? 'a note' : 'a bubble';
+  const noun = k => k === 'charm' ? 'a charm' : k === 'note' ? 'a note' : k === 'cover' ? 'the cover' : 'a bubble';
   function describe(c){
     const who = uname(c.actor), k = (c.after || c.before || {}).kind;
     if (c.op === 'delete') return who + ' wants to delete ' + noun(k);
@@ -15491,6 +15510,7 @@ html body #toast{z-index:200}
     if (data && data.ok === false && data.error !== 'stale'){ say('That request was already handled'); await sync(true); paintAppr(); return data; }
     if (data && data.error === 'stale') return data;
     say(action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Withdrawn');
+    if (!V) return data;
     V.pending.delete(id); await sync(false); paintAppr(); if (!pendingForMe().length && !pendingFromMe().length && apprDlg.open) apprDlg.close(); return data;
   }
 
@@ -15503,6 +15523,7 @@ html body #toast{z-index:200}
   function openPerms(){
     const m = V.me; P0 = { mode: m.grant_mode, add: m.grant_add, edit: m.grant_edit, del: m.grant_delete, dur: '' };
     const active = m.grant_mode !== 'none' && m.grant_until && new Date(m.grant_until) > Date.now();
+    if (active) P0.dur = 'keep';
     permDlg.querySelector('.hint').textContent = 'Choose what ' + partnerName() + ' can do on your side. The shared middle is always editable by both of you.';
     pBody.replaceChildren();
     const seg = mk('div', 'mgSeg3'); const modes = [['none', 'Off'], ['approval', 'Ask me first'], ['direct', 'Allow']];
@@ -15511,18 +15532,18 @@ html body #toast{z-index:200}
       sub.append(mk('div', 'sec', 'They can'));
       [['add', 'Add things'], ['edit', 'Edit and move things'], ['del', 'Delete things']].forEach(([k, t]) => { const l = mk('label', 'ck'), i = mk('input'); i.type = 'checkbox'; i.checked = !!P0[k]; i.onchange = () => { P0[k] = i.checked; }; l.append(i, mk('span', '', t)); sub.append(l); });
       sub.append(mk('div', 'sec', 'For how long'));
-      const sel = mk('select'); DURS.forEach(([v, t]) => { const o = mk('option', '', t); o.value = v; sel.append(o); }); sel.value = P0.dur; sel.onchange = () => { P0.dur = sel.value; }; sub.append(sel);
+      const sel = mk('select'); (active ? [['keep', 'Keep current end time'], ...DURS] : DURS).forEach(([v, t]) => { const o = mk('option', '', t); o.value = v; sel.append(o); }); sel.value = P0.dur; sel.onchange = () => { P0.dur = sel.value; }; sub.append(sel);
       if (active) sub.append(mk('p', 'hint', 'Currently ends ' + new Date(m.grant_until).toLocaleString()));
       sub.append(mk('p', 'hint', P0.mode === 'approval' ? 'Their changes show up as previews. Nothing happens until you approve.' : 'Their changes apply straight away. You can undo anything from the history.'));
     };
-    const paintSeg = () => { seg.replaceChildren(...modes.map(([k, t]) => { const b = mk('button', P0.mode === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { P0.mode = k; paintSeg(); paintSub(); }; return b; })); };
+    const paintSeg = () => { seg.replaceChildren(...modes.map(([k, t]) => { const b = mk('button', P0.mode === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { const was = P0.mode; P0.mode = k; if (was === 'none' && k !== 'none' && !P0.add && !P0.edit && !P0.del){ P0.add = true; P0.edit = true; } paintSeg(); paintSub(); }; return b; })); };
     paintSeg(); paintSub(); pBody.append(mk('div', 'sec', partnerName() + ' on my side'), seg, sub);
     if (V.partner.grant_mode !== 'none') pBody.append(mk('p', 'hint', partnerName() + ' lets you edit their side' + (V.partner.grant_mode === 'approval' ? ' (they approve each change).' : '.')));
     permDlg.showModal();
   }
   pSave.onclick = async () => {
     pSave.disabled = true;
-    const patch = { grant_mode: P0.mode, grant_add: P0.add, grant_edit: P0.edit, grant_delete: P0.del, grant_until: P0.mode !== 'none' && P0.dur ? new Date(Date.now() + (+P0.dur) * 1000).toISOString() : null };
+    const patch = { grant_mode: P0.mode, grant_add: P0.add, grant_edit: P0.edit, grant_delete: P0.del, grant_until: P0.mode === 'none' ? null : P0.dur === 'keep' ? V.me.grant_until : (P0.dur ? new Date(Date.now() + (+P0.dur) * 1000).toISOString() : null) };
     const { error } = await sb.rpc('merge_set_settings', { p_merge: V.id, p_patch: patch });
     pSave.disabled = false;
     if (error) return say(errMsg(error));
@@ -15563,6 +15584,7 @@ html body #toast{z-index:200}
     scr.classList.add('on'); board.classList.remove('edit'); Object.values(LAY).forEach(l => l.replaceChildren()); banner.classList.remove('on'); bar.replaceChildren(); info.textContent = '';
     await sync(true);
     if (!V || V.id !== id) return;
+    openHooks.forEach(f => { try { f(V); } catch (e) { console.warn('[slate merge] open hook', e); } });
     try {
       V.chan = sb.channel('merge-' + id)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merge_items', filter: 'merge_id=eq.' + id }, scheduleSync)
@@ -15583,7 +15605,7 @@ html body #toast{z-index:200}
     if (!silent){ sb.rpc('merge_mark_seen', { p_merge: id }).then(() => {}, () => {}); SM.refresh(); }
   }
   function gone(){ say('This merged Slate has ended'); close(); }
-  back.onclick = () => close();
+  back.onclick = () => { if (V && V.outbox.length && !window.confirm('Some changes aren’t saved yet. Leave anyway?')) return; close(); };
   document.addEventListener('visibilitychange', () => { if (V && !document.hidden){ if (V.outbox.length) flush(); else sync(false); } });
   window.addEventListener('online', () => { if (V){ if (V.outbox.length) flush(); else sync(true); } });
   window.addEventListener('offline', () => { if (V) setStatus('offline'); });
@@ -15606,8 +15628,11 @@ html body #toast{z-index:200}
 
   /* ---------- public surface (block 3 plugs into this) ---------- */
   window.SlateMergeScreen = {
-    version: 2, open, close, redraw: () => redraw(), current: () => V,
+    version: 3, open, close, redraw: () => redraw(), current: () => V,
     addMenu: item => { MENU.push(item); },
+    onOpen: fn => { openHooks.push(fn); if (V) { try { fn(V); } catch (e) {} } },
+    addItemAction: a => { ITEM_ACTIONS.push(a); },
+    setLocal: it => { if (!V) return; V.items.set(keyOf(it), it); redraw(); },
     onSync: fn => { if (V) V.listeners.add(fn); },
     sync, perms, mini, bare, look, charmEl, errMsg, snack, uname,
     send: (o) => V && enqueue(key(o.region, o.id), () => send(o))
@@ -15797,7 +15822,7 @@ html body #toast{z-index:200}
     hBody.replaceChildren(...nodes);
   }
   function paintDeleted(V){
-    const del = [...V.items.values()].filter(i => i.deleted).sort((a, b) => b.seq - a.seq);
+    const del = [...V.items.values()].filter(i => i.deleted && i.kind !== 'cover').sort((a, b) => b.seq - a.seq);
     if (!del.length){ hBody.replaceChildren(mk('div', 'mgEmpty', 'No deleted items')); return; }
     hBody.replaceChildren(...del.map(it => {
       const el = mk('div', 'mgCard mgH'), pm = SS.perms(it.region);
@@ -15935,7 +15960,7 @@ html body #toast{z-index:200}
 
   /* bring your things back to your personal Slate (it stores items on this device, so it reloads once) */
   const impDlg = sheet('mgImpDlg', 'Your things are back', '');
-  const iBody = mk('div', 'body'), iBtn = mk('button', '', 'Refresh my Slate'); iBtn.onclick = () => { try { sessionStorage.setItem('mg-imp-reload', '1'); } catch (e) {} location.reload(); };
+  const iBody = mk('div', 'body'), iBtn = mk('button', '', 'Refresh my Slate'); iBtn.onclick = () => { iBtn.disabled = true; iBtn.textContent = 'Saving…'; try { sessionStorage.setItem('mg-imp-reload', '1'); } catch (e) {} setTimeout(() => location.reload(), 2500); };
   impDlg.append(iBody, closeRow(impDlg, [iBtn])); impDlg.addEventListener('cancel', e => { /* closing is fine: items are already saved */ });
   async function importArchive(mergeId){
     const { data: s, error } = await sb.rpc('merge_claim_archive', { p_merge: mergeId });
@@ -15956,7 +15981,7 @@ html body #toast{z-index:200}
       '• Your side: ' + cnt.section, '• Shared middle, added by you: ' + cnt.center_owned, '• Shared middle, added by ' + pn + ' (copies): ' + cnt.center_copies];
     if (skip) lines.push('', skip + ' didn’t fit because your Slate is full. They’re kept for 90 days. Make room and import again from Merged Slates.');
     lines.push('', 'Your Slate refreshes once so you can see them.');
-    iBody.replaceChildren(...lines.map(t => { const p = mk('p', 'n', t || ' '); return p; })); impDlg.showModal(); SM.refresh();
+    iBody.replaceChildren(...lines.map(t => { const p = mk('p', 'n', t || ' '); return p; })); iBtn.disabled = false; iBtn.textContent = 'Refresh my Slate'; impDlg.showModal(); SM.refresh();
   }
 
   /* anything that ended while you were away (their unmerge, or a deleted account) */
@@ -16012,7 +16037,7 @@ html body #toast{z-index:200}
     const sec = (s, cls) => { const e = mk('div', 'mgSec ' + cls), w = mk('span', 'who', s.username); e.append(w); pBoard.append(e); return e; };
     sec(d.sections[0], 'left'); sec(d.sections[1], 'right');
     const lay = () => { const l = mk('div', 'mgLayer'); pBoard.append(l); return l; };
-    const put = (l, items) => (items || []).forEach(it => { const e = SS.bare(it.kind, it.data); const dt = it.data; e.style.left = dt.x * 100 + '%'; e.style.top = dt.y * 100 + '%'; e.style.width = dt.s * 100 + '%'; e.style.transform = 'translate(-50%,-50%) rotate(' + dt.r + 'deg)'; l.append(e); });
+    const put = (l, items) => (items || []).filter(it => it.kind !== 'cover').forEach(it => { const e = SS.bare(it.kind, it.data); const dt = it.data; e.style.left = dt.x * 100 + '%'; e.style.top = dt.y * 100 + '%'; e.style.width = dt.s * 100 + '%'; e.style.transform = 'translate(-50%,-50%) rotate(' + dt.r + 'deg)'; l.append(e); });
     const LL = lay(), LR = lay(); put(LL, d.sections[0].items); put(LR, d.sections[1].items);
     const cen = mk('div', 'mgCenter'); cen.append(mk('span', '', 'Shared')); pBoard.append(cen); const LC = lay(); put(LC, d.center.items);
     d.sections.forEach((s, i) => { if (!s.public){ const v = mk('div', 'veil', '🔒 ' + s.username + '’s side is private'); v.style[i ? 'right' : 'left'] = '0'; pBoard.append(v); } });
@@ -16087,6 +16112,6 @@ html body #toast{z-index:200}
   window.SlateMergeView = { version: 3, openPublic, openPublicList, importArchive, checkArchives, coverEl, confirm: confirmDlg };
 })();
 </script>
-
+ 
 </body>
 </html>
