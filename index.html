@@ -14530,5 +14530,425 @@ html body #avatarBtn{display:none!important}
 html body .top .topr{flex:1;min-width:0}
 html body .top .searchpill{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
   </style>
+  <!-- ============================================================================
+  ABSOL · SLATE MERGE · PATCH 1 · BLOCK 1  (requests + chat integration)
+  PASTE THIS WHOLE BLOCK just before the closing body tag, after the last existing script/style block.
+  It changes nothing that is already there: it wraps renderMsgs and the chat menu handler,
+  and adds one option to Social. Needs the Slate dock patch and the merge SQL (4 migrations).
+============================================================================ -->
+<style>
+/* ----- Social > Requests ----- */
+#slDock .dk{position:relative}
+.mgDot{position:absolute;top:6px;right:8px;min-width:8px;height:8px;border-radius:99px;background:var(--accent);box-shadow:0 0 0 2px var(--surface)}
+#slCatDlg .opt.mgReqOpt small.mgNew{color:var(--accent)}
+#mgReqDlg .mgTabs{display:flex;gap:6px;margin:0 0 10px;flex:none}
+#mgReqDlg .mgTab{flex:1;background:var(--surface2);color:var(--muted);font-weight:700;font-size:13px;padding:9px 6px;border-radius:12px;position:relative}
+#mgReqDlg .mgTab.on{background:var(--accent);color:var(--accent-text)}
+#mgReqDlg .mgTab i{font-style:normal;margin-left:4px;opacity:.85}
+#mgReqDlg .mgList{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.mgRow{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:16px;background:var(--surface2);border:1px solid var(--border)}
+.mgRow .av{flex:none}
+.mgMid{flex:1;min-width:0}
+.mgMid b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mgMid small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.mgQuote{margin:6px 0 0;font-size:13px;color:var(--text);opacity:.9;word-break:break-word}
+.mgAct{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mgAct button{padding:8px 12px;font-size:13px;font-weight:700;border-radius:10px}
+.mgAct button.ghost{border:1px solid var(--border)}
+.mgChip{flex:none;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:var(--surface);color:var(--muted);letter-spacing:.02em}
+.mgChip[data-s="pending"]{color:var(--accent)}
+.mgChip[data-s="accepted"]{color:#7be0a8}
+.mgChip[data-s="rejected"]{color:var(--danger)}
+.mgEmpty{margin:auto;text-align:center;color:var(--muted);font-size:14px;padding:24px 12px;line-height:1.5}
+.mgEmpty b{display:block;font-size:34px;margin-bottom:6px}
+#mgReqDlg .mgForm{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;flex:1}
+#mgReqDlg .mgForm label{font-size:12px;font-weight:700;color:var(--muted);margin-top:4px}
+.mgChips{display:flex;flex-wrap:wrap;gap:6px}
+.mgPick{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 5px;border-radius:99px;background:var(--surface2);color:var(--text);border:1px solid var(--border);font-size:13px;font-weight:700}
+.mgPick .av{width:24px;height:24px;font-size:12px}
+.mgPick.on{outline:2px solid var(--accent)}
+/* ----- per-chat sheet ----- */
+#mgPeerDlg{width:min(92vw,380px)}
+#mgPeerDlg .mgBig{font-size:40px;text-align:center;margin:4px 0}
+#mgPeerDlg p{margin:6px 0;color:var(--muted);font-size:14px;line-height:1.45}
+#mgPeerDlg .row{margin-top:12px;flex-wrap:wrap}
+/* ----- quiet notice inside a conversation ----- */
+.mgChatNote{align-self:center;display:flex;align-items:center;gap:8px;margin:8px auto 2px;padding:6px 12px;border-radius:99px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);font-size:12px;font-weight:600;cursor:pointer;max-width:92%}
+.mgChatNote b{color:var(--accent);font-weight:800}
+.mgChatNote:active{transform:scale(.98)}
+.mgChatNote .x{background:none;color:var(--muted);padding:0 2px;font-size:14px;line-height:1}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.SlateMerge) return;
+  if (typeof sb === 'undefined' || typeof $ === 'undefined'){ console.warn('[slate merge] needs the main app'); return; }
+
+  /* ---------- small helpers (text only: every name and note is set with textContent, never as HTML) ---------- */
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const ERR = {
+    not_signed_in: 'Please sign in again', unavailable: 'This person can’t receive merge requests right now',
+    cooldown: 'They declined recently. Try again in a few days', already_merged: 'You’re already merged with this person',
+    limit_reached: 'You’ve reached the limit of merged Slates', too_many_requests: 'You have too many pending requests',
+    rate_limited: 'Slow down a little and try again later', bad_target: 'Pick someone else',
+    bad_note: 'Keep the note under 140 characters', not_found: 'That request is no longer available',
+    permission_denied: 'You can’t do that', inactive: 'That merge has ended'
+  };
+  function errText(e){
+    const m = String((e && e.message) || e || ''), x = /merge:([a-z_]+)/.exec(m);
+    if (x) return ERR[x[1]] || 'Something went wrong';
+    try { return friendly(e); } catch (_) { return 'Something went wrong'; }
+  }
+  const ago = iso => {
+    const s = Math.max(1, (Date.now() - new Date(iso)) / 1000);
+    if (s < 60) return 'just now'; const m = s / 60; if (m < 60) return Math.floor(m) + 'm ago';
+    const h = m / 60; if (h < 24) return Math.floor(h) + 'h ago'; return Math.floor(h / 24) + 'd ago';
+  };
+  const leftTxt = iso => { const d = (new Date(iso) - Date.now()) / 86400000; return d <= 1 ? 'expires today' : 'expires in ' + Math.floor(d) + 'd'; };
+  const STATUS = { pending: 'Pending', accepted: 'Merged', rejected: 'Declined', cancelled: 'Cancelled', expired: 'Expired' };
+
+  /* ---------- state: the server is the source of truth, this is only a cache ---------- */
+  const S = { rows: [], merges: [], loaded: false, busy: false, again: false, listeners: new Set(), timer: null, chan: null, uid: null };
+  const nameOf = (id, fallback) => { try { return profiles[id] ? dname(id) : (fallback || 'Someone'); } catch (e) { return fallback || 'Someone'; } };
+  const pendingFor = id => S.rows.find(r => r.peer_id === id && r.status === 'pending') || null;
+  const mergeWith = id => S.merges.find(m => m.partner_id === id) || null;
+  const unseenCount = () => S.rows.filter(r => r.direction === 'in' && r.status === 'pending' && !r.seen_at).length;
+  const pendingInCount = () => S.rows.filter(r => r.direction === 'in' && r.status === 'pending').length;
+
+  async function refresh(){
+    if (!me || !me.id) return;
+    if (S.busy){ S.again = true; return; }
+    S.busy = true;
+    try {
+      const [a, b] = await Promise.all([sb.rpc('merge_list_requests'), sb.rpc('merge_list_mine')]);
+      if (a.error) throw a.error;
+      S.rows = Array.isArray(a.data) ? a.data : [];
+      S.merges = (!b.error && b.data && Array.isArray(b.data.merges)) ? b.data.merges : S.merges;
+      S.loaded = true; emit();
+    } catch (e) { console.warn('[slate merge] refresh failed', e); }
+    finally { S.busy = false; if (S.again){ S.again = false; refresh(); } }
+  }
+  function emit(){
+    S.listeners.forEach(f => { try { f(S.rows, S.merges); } catch (e) {} });
+    paintBadges(); paintNote();
+    if (reqDlg.open && tab !== 'new') paintReq();
+  }
+
+  /* ---------- actions ---------- */
+  async function send(peerId, note){
+    const { data, error } = await sb.rpc('merge_send_request', { p_to: peerId, p_note: (note || '').trim() || null });
+    if (error){ say(errText(error)); return null; }
+    if (data && data.ok === false){
+      say(data.error === 'incoming_pending' ? 'They already asked you. Check your requests' : data.error === 'already_sent' ? 'You already sent a request' : 'Couldn’t send the request');
+      await refresh(); return data;
+    }
+    say('Merge request sent'); await refresh(); return data;
+  }
+  async function respond(id, action){
+    const { data, error } = await sb.rpc('merge_respond_request', { p_request: id, p_action: action });
+    if (error){ say(errText(error)); await refresh(); return null; }
+    if (data && data.ok === false){
+      say(data.error === 'expired' ? 'That request expired' : data.error === 'not_pending' ? 'That request was already answered'
+        : data.error === 'limit_reached' ? ERR.limit_reached : data.error === 'already_merged' ? ERR.already_merged : ERR.unavailable);
+      await refresh(); return data;
+    }
+    if (action === 'accept'){ say('Slates merged 🧩'); await refresh(); if (data && data.merge_id) window.SlateMerge.openMerge(data.merge_id); }
+    else { say(action === 'reject' ? 'Request declined' : 'Request cancelled'); await refresh(); }
+    return data;
+  }
+
+  /* ---------- Requests sheet (Social > Requests) ---------- */
+  const reqDlg = mk('dialog', 'abSheet'); reqDlg.id = 'mgReqDlg';
+  const rh = mk('h2', '', 'Merge requests');
+  const rhint = mk('p', 'hint', 'Merge Slates to share one Slate. You each keep your own side.');
+  const tabs = mk('div', 'mgTabs'), body = mk('div', 'mgList');
+  const rclose = mk('button', 'ghost', 'Close'), rnew = mk('button', '', '＋ New request');
+  rclose.onclick = () => reqDlg.close();
+  rnew.onclick = () => { tab = 'new'; sel = null; paintReq(); };
+  const rrow = mk('div', 'row'); rrow.append(rclose, rnew);
+  reqDlg.append(rh, rhint, tabs, body, rrow); document.body.appendChild(reqDlg);
+  let tab = 'in', sel = null;
+  const TABS = [['in', 'Received'], ['out', 'Sent'], ['merged', 'Merged']];
+
+  function openReq(t){ tab = t || 'in'; sel = null; paintReq(); if (!reqDlg.open) reqDlg.showModal(); refresh(); }
+
+  function markSeen(){
+    if (!unseenCount()) return;
+    S.rows.forEach(r => { if (r.direction === 'in' && r.status === 'pending' && !r.seen_at) r.seen_at = new Date().toISOString(); });
+    paintBadges();
+    sb.rpc('merge_mark_requests_seen').then(() => {}, () => {});
+  }
+
+  function tabCount(k){
+    if (k === 'in') return S.rows.filter(r => r.direction === 'in' && r.status === 'pending').length;
+    if (k === 'out') return S.rows.filter(r => r.direction === 'out' && r.status === 'pending').length;
+    return S.merges.length;
+  }
+  function paintReq(){
+    tabs.replaceChildren(...TABS.map(([k, t]) => {
+      const b = mk('button', 'mgTab' + (tab === k ? ' on' : ''), t); b.type = 'button';
+      const n = tabCount(k); if (n) b.append(mk('i', '', String(n)));
+      b.onclick = () => { tab = k; sel = null; paintReq(); }; return b;
+    }));
+    rnew.hidden = tab === 'new';
+    rhint.textContent = tab === 'new' ? 'Pick someone from your chats or type a username.' : 'Merge Slates to share one Slate. You each keep your own side.';
+    if (tab === 'new') return paintNew();
+    if (tab === 'in') markSeen();
+    if (tab === 'merged') return paintMerged();
+    const rows = S.rows.filter(r => r.direction === tab);
+    if (!S.loaded){ body.replaceChildren(mk('div', 'mgEmpty', 'Loading…')); return; }
+    if (!rows.length){
+      const e = mk('div', 'mgEmpty'); e.append(mk('b', '', tab === 'in' ? '📨' : '🧩'),
+        document.createTextNode(tab === 'in' ? 'No requests yet' : 'You haven’t sent any requests'));
+      body.replaceChildren(e); return;
+    }
+    body.replaceChildren(...rows.map(rowEl));
+  }
+
+  function rowEl(r){
+    const el = mk('div', 'mgRow'), mid = mk('div', 'mgMid'), nm = nameOf(r.peer_id, r.peer_username);
+    el.append(avatar(r.peer_username));
+    const sub = r.status === 'pending'
+      ? (r.direction === 'in' ? 'Wants to merge Slates' : 'You asked to merge') + ' · ' + ago(r.created_at) + ' · ' + leftTxt(r.expires_at)
+      : (STATUS[r.status] || r.status) + ' · ' + ago(r.responded_at || r.created_at);
+    mid.append(mk('b', '', nm), mk('small', '', sub));
+    if (r.note) mid.append(mk('p', 'mgQuote', r.note));
+    const act = mk('div', 'mgAct');
+    const btn = (txt, cls, fn) => { const b = mk('button', cls, txt); b.type = 'button'; b.onclick = async () => { act.querySelectorAll('button').forEach(x => x.disabled = true); await fn(); }; act.append(b); };
+    if (r.status === 'pending' && r.direction === 'in'){
+      btn('Accept', '', () => respond(r.id, 'accept')); btn('Decline', 'ghost', () => respond(r.id, 'reject'));
+    } else if (r.status === 'pending'){
+      btn('Cancel request', 'ghost', () => respond(r.id, 'cancel'));
+    } else if (r.status === 'accepted' && mergeWith(r.peer_id)){
+      btn('Open', '', async () => { reqDlg.close(); window.SlateMerge.openMerge(mergeWith(r.peer_id).id); });
+    }
+    if (act.childElementCount) mid.append(act);
+    const chip = mk('span', 'mgChip', STATUS[r.status] || r.status); chip.dataset.s = r.status;
+    el.append(mid, chip); return el;
+  }
+
+  function paintMerged(){
+    if (!S.merges.length){
+      const e = mk('div', 'mgEmpty'); e.append(mk('b', '', '🧩'), document.createTextNode('No merged Slates yet'));
+      body.replaceChildren(e); return;
+    }
+    body.replaceChildren(...S.merges.map(m => {
+      const el = mk('div', 'mgRow'), mid = mk('div', 'mgMid');
+      el.append(avatar(m.partner_username));
+      const bits = ['Merged ' + ago(m.created_at)];
+      if (m.unseen) bits.push(m.unseen + ' new edit' + (m.unseen > 1 ? 's' : ''));
+      if (m.pending_approvals) bits.push(m.pending_approvals + ' to approve');
+      mid.append(mk('b', '', m.title || ('You + ' + nameOf(m.partner_id, m.partner_username))), mk('small', '', bits.join(' · ')));
+      const act = mk('div', 'mgAct'), b = mk('button', '', 'Open'); b.type = 'button';
+      b.onclick = () => { reqDlg.close(); window.SlateMerge.openMerge(m.id); };
+      act.append(b); mid.append(act); el.append(mid); return el;
+    }));
+  }
+
+  /* new request: people from your chats, or any username */
+  function chatPeople(){
+    const seen = new Set(), out = [];
+    try {
+      msgs.forEach(m => {
+        if (m.pending || !visible(m)) return;
+        const id = otherId(m); if (!id || id === me.id || seen.has(id)) return; seen.add(id);
+        if (pendingFor(id) || mergeWith(id) || !profiles[id]) return;
+        if (typeof st === 'function' && st(id).blocked) return;
+        out.push(id);
+      });
+    } catch (e) {}
+    return out.slice(0, 10);
+  }
+  function paintNew(){
+    const f = mk('div', 'mgForm');
+    const people = chatPeople();
+    if (people.length){
+      f.append(mk('label', '', 'From your chats'));
+      const chips = mk('div', 'mgChips');
+      people.forEach(id => {
+        const b = mk('button', 'mgPick' + (sel && sel.id === id ? ' on' : '')); b.type = 'button';
+        b.append(avatar(profiles[id].username), document.createTextNode(nameOf(id)));
+        b.onclick = () => { sel = { id, username: profiles[id].username }; user.value = ''; chips.querySelectorAll('.mgPick').forEach(x => x.classList.remove('on')); b.classList.add('on'); };
+        chips.append(b);
+      });
+      f.append(chips);
+    }
+    f.append(mk('label', '', 'Or a username'));
+    const user = mk('input'); user.placeholder = 'Their username'; user.autocapitalize = 'off'; user.autocomplete = 'off';
+    user.oninput = () => { sel = null; f.querySelectorAll('.mgPick').forEach(x => x.classList.remove('on')); };
+    f.append(user, mk('label', '', 'Note (optional)'));
+    const note = mk('input'); note.maxLength = 140; note.placeholder = 'Say something kind'; f.append(note);
+    const go = mk('button', '', 'Send request'); go.type = 'button'; go.style.marginTop = '8px';
+    go.onclick = async () => {
+      go.disabled = true;
+      try {
+        let target = sel;
+        if (!target){
+          const u = user.value.trim().toLowerCase();
+          if (!u){ say('Pick someone first'); return; }
+          if (u === me.username){ say('That’s you'); return; }
+          const { data } = await sb.from('profiles').select('id,username').eq('username', u).maybeSingle();
+          if (!data){ say('User not found'); return; }
+          target = { id: data.id, username: data.username };
+        }
+        const r = await send(target.id, note.value);
+        if (r && r.ok){ tab = 'out'; paintReq(); }
+      } finally { go.disabled = false; }
+    };
+    f.append(go); body.replaceChildren(f);
+  }
+
+  /* ---------- per-chat sheet (chat menu > Merge Slates, and the notice) ---------- */
+  const peerDlg = mk('dialog'); peerDlg.id = 'mgPeerDlg'; document.body.appendChild(peerDlg);
+  async function openPeer(id){
+    if (!id) return;
+    if (!S.loaded) await refresh();
+    const nm = nameOf(id), r = pendingFor(id), mg = mergeWith(id), blocked = (typeof st === 'function') && st(id).blocked;
+    const h = mk('h2', '', 'Merge Slates'), big = mk('div', 'mgBig', '🧩'), p = mk('p'), row = mk('div', 'row');
+    const close = mk('button', 'ghost', 'Close'); close.onclick = () => peerDlg.close();
+    const btn = (txt, cls, fn) => { const b = mk('button', cls, txt); b.type = 'button'; b.onclick = async () => { row.querySelectorAll('button').forEach(x => x.disabled = true); try { await fn(); } finally { row.querySelectorAll('button').forEach(x => x.disabled = false); } }; row.append(b); return b; };
+    const parts = [h, big, p];
+    if (mg){
+      p.textContent = 'You and ' + nm + ' share a merged Slate.';
+      btn('Open merged Slate', '', async () => { peerDlg.close(); window.SlateMerge.openMerge(mg.id); });
+    } else if (blocked){
+      p.textContent = 'You blocked ' + nm + '. Unblock them to send a merge request.';
+    } else if (r && r.direction === 'in'){
+      p.textContent = nm + ' asked to merge Slates with you.';
+      if (r.note){ const q = mk('p', '', '“' + r.note + '”'); q.style.color = 'var(--text)'; parts.push(q); }
+      btn('Accept', '', async () => { const d = await respond(r.id, 'accept'); if (d) peerDlg.close(); });
+      btn('Decline', 'ghost', async () => { const d = await respond(r.id, 'reject'); if (d) peerDlg.close(); });
+    } else if (r){
+      p.textContent = 'Request sent to ' + nm + '. Waiting for their answer (' + leftTxt(r.expires_at) + ').';
+      btn('Cancel request', 'ghost', async () => { const d = await respond(r.id, 'cancel'); if (d) peerDlg.close(); });
+    } else {
+      p.textContent = 'Share one Slate with ' + nm + '. You each keep your own side, with a shared space in the middle. You choose what the other person can edit.';
+      const note = mk('input'); note.maxLength = 140; note.placeholder = 'Add a note (optional)'; parts.push(note);
+      btn('Send request', '', async () => { const d = await send(id, note.value); if (d && d.ok) peerDlg.close(); });
+    }
+    row.append(close); parts.push(row);
+    peerDlg.replaceChildren(...parts);
+    if (!peerDlg.open) peerDlg.showModal();
+  }
+
+  /* ---------- quiet notice inside an existing conversation ---------- */
+  const DKEY = () => 'absol-merge-note-dismissed:' + (me && me.id);
+  const dismissed = () => { try { return JSON.parse(localStorage.getItem(DKEY()) || '[]'); } catch (e) { return []; } };
+  const dismiss = id => { try { localStorage.setItem(DKEY(), JSON.stringify([id, ...dismissed()].slice(0, 50))); } catch (e) {} };
+  const hasConversation = id => { try { return msgs.some(m => !m.pending && visible(m) && otherId(m) === id); } catch (e) { return false; } };
+
+  function paintNote(){
+    const box = $('msgs'); if (!box) return;
+    box.querySelectorAll('.mgChatNote').forEach(n => n.remove());
+    try { if (typeof curGroup !== 'undefined' && curGroup) return; } catch (e) {}
+    if (!me || !current || !hasConversation(current)) return;          // only inside a conversation that already exists
+    const peer = current, nm = nameOf(peer), r = pendingFor(peer);
+    let note = null;
+    if (r && r.direction === 'in'){
+      note = mk('div', 'mgChatNote'); note.append(document.createTextNode('🧩 ' + nm + ' wants to merge Slates · '), mk('b', '', 'Review'));
+      note.onclick = () => openPeer(peer);
+    } else if (r){
+      note = mk('div', 'mgChatNote', '🧩 Merge request sent · waiting for ' + nm);
+      note.onclick = () => openPeer(peer);
+    } else {
+      const acc = S.rows.find(x => x.peer_id === peer && x.status === 'accepted' && x.merge_id && mergeWith(peer)
+        && Date.now() - new Date(x.responded_at || x.created_at) < 7 * 86400000 && !dismissed().includes(x.id));
+      if (acc){
+        note = mk('div', 'mgChatNote'); note.append(document.createTextNode('🧩 You and ' + nm + ' merged Slates'));
+        const x = mk('button', 'x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss');
+        x.onclick = e => { e.stopPropagation(); dismiss(acc.id); note.remove(); };
+        note.append(x); note.onclick = () => openPeer(peer);
+      }
+    }
+    if (!note) return;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.appendChild(note);
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------- badges ---------- */
+  function paintBadges(){
+    const n = unseenCount();
+    document.querySelectorAll('#slDock .dk').forEach(b => {
+      if (!/Social/.test(b.textContent)) return;
+      let d = b.querySelector('.mgDot');
+      if (n && !d){ d = mk('i', 'mgDot'); b.appendChild(d); } else if (!n && d){ d.remove(); }
+    });
+    const sm = document.querySelector('#slCatDlg .mgReqOpt small');
+    if (sm){ sm.textContent = n ? n + ' new' : (pendingInCount() ? pendingInCount() + ' waiting' : 'Ready'); sm.classList.toggle('mgNew', !!n); }
+  }
+
+  /* ---------- hooks into the existing UI (nothing existing is edited) ---------- */
+  function hookSocial(){
+    const dlg = document.getElementById('slCatDlg'); if (!dlg) return false;
+    const grid = dlg.querySelector('.og'), h2 = dlg.querySelector('h2'); if (!grid || !h2) return false;
+    const add = () => {
+      if (h2.textContent !== 'Social' || grid.querySelector('.mgReqOpt')) return;
+      const b = mk('button', 'opt live mgReqOpt'); b.type = 'button';
+      b.append(mk('b', '', '📨'), document.createTextNode('Requests'), mk('small', '', 'Ready'));
+      b.onclick = () => { dlg.close(); openReq('in'); };
+      grid.appendChild(b); paintBadges();
+    };
+    new MutationObserver(add).observe(grid, { childList: true });
+    add(); return true;
+  }
+  function hookMenu(){
+    const menu = $('menu'); if (!menu || menu.querySelector('[data-a="merge"]')) return !!menu;
+    const b = mk('button', '', '🧩 Merge Slates'); b.dataset.a = 'merge';
+    const after = menu.querySelector('[data-a="search"]'); if (after) after.after(b); else menu.prepend(b);
+    const prev = menu.onclick;
+    menu.onclick = e => {
+      const bt = e.target.closest('button');
+      if (bt && bt.dataset.a === 'merge'){
+        $('menuWrap').hidden = true;
+        try { if (!curGroup && current) openPeer(current); } catch (er) {}
+        return;
+      }
+      return prev ? prev.call(menu, e) : undefined;
+    };
+    return true;
+  }
+  function hookChat(){
+    if (typeof renderMsgs !== 'function' || renderMsgs.__mg) return;
+    const _rm = renderMsgs;
+    const wrapped = function(){ const r = _rm.apply(this, arguments); try { paintNote(); } catch (e) {} return r; };
+    wrapped.__mg = true; renderMsgs = wrapped;
+  }
+  hookChat(); hookMenu();
+  let tries = 0; const hk = setInterval(() => { if (hookSocial() || ++tries > 40) clearInterval(hk); }, 250);
+
+  /* ---------- live updates + safety-net polling ---------- */
+  function start(){
+    if (S.uid === me.id) return; stop(); S.uid = me.id;
+    refresh();
+    try {
+      S.chan = sb.channel('merge-req-' + me.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merge_requests' }, () => refresh())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merges' }, () => refresh())
+        .subscribe();
+    } catch (e) { console.warn('[slate merge] realtime off, polling only', e); }
+    S.timer = setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+  }
+  function stop(){
+    if (S.chan){ try { sb.removeChannel(S.chan); } catch (e) {} S.chan = null; }
+    clearInterval(S.timer); S.timer = null; S.uid = null; S.rows = []; S.merges = []; S.loaded = false;
+    try { paintBadges(); paintNote(); } catch (e) {}
+  }
+  setInterval(() => { try { if (me && me.id) start(); else if (S.uid) stop(); } catch (e) {} }, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
+
+  /* ---------- public surface for the next blocks ---------- */
+  window.SlateMerge = {
+    version: 1,
+    get requests(){ return S.rows; }, get merges(){ return S.merges; },
+    refresh, send, respond, errText, openRequests: openReq, openPeer,
+    onChange: fn => { S.listeners.add(fn); return () => S.listeners.delete(fn); },
+    openMerge: id => say('Merged. Your shared Slate opens in the next update')   // block 2 replaces this
+  };
+})();
+</script>
+
 </body>
 </html>
