@@ -16257,6 +16257,490 @@ html body #cardCalls>:first-child:not([hidden]) .chip.abs-dng{color:var(--danger
   new MutationObserver(fix).observe(bar, { childList: true }); fix();
 })();
 </script>
+<!-- ============================================================================
+  ABSOL · MERGED SLATE · PATCH 4
+  1. Notes, bubbles and charms can no longer sit half over the line (moving AND resizing)
+  2. Undo / Redo icons in the merged Slate's top bar (+ Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z)
+  3. History & restore redesigned: Activity timeline, Deleted, Go back in time
+  PASTE THIS WHOLE BLOCK at the very end of index.html, just before the closing body tag.
+  Needs Blocks 1, 2 and 3 of the merged Slate. Nothing existing is edited.
+============================================================================ -->
+<style>
+/* ---------- undo / redo icons ---------- */
+#mgScreen .mgUR{flex:none;color:var(--text)}
+#mgScreen .mgUR svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#mgScreen .mgUR:disabled{opacity:.32}
+#mgScreen .mgUR:not(:disabled):active{background:var(--accent);color:var(--accent-text)}
+#mgScreen .mgTop{gap:6px}
+
+/* ---------- History & restore ---------- */
+html body dialog#mgHist2.abSheet{width:min(96vw,460px)!important;height:min(90vh,760px)!important;height:min(90dvh,760px)!important;max-height:none!important;padding:14px 14px 12px;margin:calc(env(safe-area-inset-top,0px) + 10px) auto auto!important}
+#mgHist2 h2{margin:0 0 8px}
+#mgHist2 .h2Tabs{display:flex;background:var(--surface2);border-radius:14px;padding:3px;gap:2px;flex:none;margin:0 0 8px}
+#mgHist2 .h2Tabs button{flex:1;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;padding:8px 4px;border-radius:11px}
+#mgHist2 .h2Tabs button.on{background:var(--accent);color:var(--accent-text)}
+#mgHist2 .h2Tabs button i{font-style:normal;margin-left:4px;font-size:11px;opacity:.85}
+#mgHist2 .h2Body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:4px}
+#mgHist2 .h2Chips{display:flex;gap:6px;flex-wrap:wrap;flex:none}
+#mgHist2 .h2Chips button{background:var(--surface2);color:var(--muted);font-size:12px;font-weight:700;padding:7px 11px;border-radius:99px}
+#mgHist2 .h2Chips button.on{background:var(--accent);color:var(--accent-text)}
+#mgHist2 .h2Day{position:sticky;top:0;z-index:1;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface);padding:6px 2px 2px;flex:none}
+#mgHist2 .hRow{flex:none;border-radius:14px;background:var(--surface2);border:1px solid var(--border);overflow:hidden}
+#mgHist2 .hRow .hTop{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;color:var(--text);padding:9px 10px;border-radius:0}
+#mgHist2 .hRow .hTh{width:46px;flex:none}
+#mgHist2 .hRow .hTh .mgMini{border-radius:10px}
+#mgHist2 .hTile{aspect-ratio:1;display:grid;place-items:center;font-size:20px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
+#mgHist2 .hRow .hTx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#mgHist2 .hRow .hTx b{font-size:13.5px;line-height:1.25;font-weight:700}
+#mgHist2 .hRow .hTx small{color:var(--muted);font-size:11.5px}
+#mgHist2 .hRow .hCh{color:var(--muted);font-size:20px;transition:transform .15s;flex:none}
+#mgHist2 .hRow.open .hCh{transform:rotate(90deg)}
+#mgHist2 .hRow.undone .hTop{opacity:.55}
+#mgHist2 .hRow .hMore{display:none;flex-direction:column;gap:8px;padding:2px 10px 10px}
+#mgHist2 .hRow.open .hMore{display:flex}
+#mgHist2 .hMore .ba{display:grid;grid-template-columns:1fr 18px 1fr;gap:6px;align-items:center}
+#mgHist2 .hMore .ba small{display:block;text-align:center;color:var(--muted);font-size:11px;margin-top:3px}
+#mgHist2 .hMore .ba .ar{text-align:center;color:var(--muted)}
+#mgHist2 .hMore .when{font-size:12px;color:var(--muted)}
+#mgHist2 .h2Act{display:flex;gap:6px;flex-wrap:wrap}
+#mgHist2 .h2Act button{padding:8px 12px;font-size:12.5px;font-weight:800;border-radius:10px}
+#mgHist2 .h2Act button.ghost{border:1px solid var(--border)}
+#mgHist2 .h2tag{display:inline-block;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--surface);color:var(--muted);margin-left:6px}
+#mgHist2 .h2Empty{margin:auto;text-align:center;color:var(--muted);font-size:14px;padding:28px 12px;line-height:1.5}
+#mgHist2 .h2More{flex:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px;font-weight:700}
+#mgHist2 .h2Grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+#mgHist2 .h2Del{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:var(--surface2);border:1px solid var(--border)}
+#mgHist2 .h2Del .mgMini{border-radius:10px}
+#mgHist2 .h2Del small{color:var(--muted);font-size:11.5px;line-height:1.3}
+#mgHist2 .h2Del button{padding:8px;font-size:12.5px;font-weight:800;border-radius:10px}
+#mgHist2 .h2Back{display:flex;flex-direction:column;gap:12px}
+#mgHist2 .h2Back .sec{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:2px 0 -4px}
+#mgHist2 .h2Back p{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+#mgHist2 .h2Back input[type=datetime-local]{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+#mgHist2 .h2Sum{padding:12px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);font-size:14px;font-weight:700;line-height:1.4}
+#mgHist2 .h2Sum small{display:block;margin-top:3px;color:var(--muted);font-weight:500;font-size:12px}
+#mgHist2 .h2Go{padding:13px;border-radius:14px;font-weight:800;font-size:15px}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__mgPatch4) return; window.__mgPatch4 = true;
+  const SS = window.SlateMergeScreen;
+  if (!SS || typeof sb === 'undefined'){ console.warn('[merged slate patch 4] needs blocks 1-3 first'); return; }
+  const scr = document.getElementById('mgScreen');
+  if (!scr) return;
+  const board = scr.querySelector('.mgBoard'), top = scr.querySelector('.mgTop'), menuBtn = top && top.querySelector('.mgIc'), menu = scr.querySelector('.mgMenu');
+  if (!board || !top || !menuBtn) return;
+
+  /* ---------- helpers ---------- */
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clone = v => v == null ? v : JSON.parse(JSON.stringify(v));
+  const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  const ago = iso => { const s = Math.max(1, (Date.now() - new Date(iso)) / 1000); if (s < 60) return 'just now'; const m = s / 60; if (m < 60) return Math.floor(m) + 'm ago'; const h = m / 60; if (h < 24) return Math.floor(h) + 'h ago'; return Math.floor(h / 24) + 'd ago'; };
+  const clock = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const dayLabel = iso => {
+    const d = new Date(iso), n = new Date(), s = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((s(n) - s(d)) / 864e5);
+    return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  };
+  const cur = () => SS.current();
+  const normRot = r => ((Math.round(r) + 180) % 360 + 360) % 360 - 180;
+  const place = (d, dt) => { d.style.left = dt.x * 100 + '%'; d.style.top = dt.y * 100 + '%'; d.style.width = dt.s * 100 + '%'; d.style.transform = 'translate(-50%,-50%) rotate(' + dt.r + 'deg)'; };
+  const regionName = (r, V) => r === 'center' ? 'the shared middle' : r === V.me.side ? 'your side' : SS.uname(V.partner.user_id) + '’s side';
+  const confirmDlg = (...a) => (window.SlateMergeView && window.SlateMergeView.confirm) ? window.SlateMergeView.confirm(...a) : Promise.resolve(window.confirm(a[1]));
+
+  /* ===================================================================
+     1. STAY INSIDE YOUR SIDE
+     The whole item (not just its centre) has to fit inside its own area.
+     =================================================================== */
+  const AREA = { left: [.012, .488, .012, .988], right: [.512, .988, .012, .988], center: [.345, .655, .305, .695] };   // x0, x1, y0, y1 as fractions of the board
+  const fitC = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
+  /* half width / half height of the item's bounding box (it may be rotated); rho = height / width */
+  const ext = (s, r, rho, k) => {
+    const a = Math.abs(r) * Math.PI / 180, c = Math.abs(Math.cos(a)), n = Math.abs(Math.sin(a));
+    return [s * k * (c + rho * n) / 2, s * k * (n + rho * c) / 2];
+  };
+  let G = null, synth = false;
+
+  board.addEventListener('pointerdown', e => {
+    G = null;
+    const V = cur(); if (!V || !V.edit || !e.target.closest || e.target.closest('.chX')) return;
+    const d = e.target.closest('[data-key]'); if (!d || !board.contains(d) || !d.classList.contains('can')) return;
+    const it = V.items.get(d.dataset.key); if (!it) return;
+    const pm = SS.perms(it.region); if (!pm || !pm.edit) return;
+    const rect = board.getBoundingClientRect(), ow = d.offsetWidth || 1, oh = d.offsetHeight || ow;
+    const g = { it, d, region: it.region, rho: oh / ow, k: (ow / (board.clientWidth || rect.width)) / (it.data.s || .2), rw: rect.width, rh: rect.height, pid: e.pointerId, sx: e.clientX, sy: e.clientY, o: { ...it.data } };
+    const hnd = e.target.closest('.chH');
+    if (hnd){ e.preventDefault(); e.stopImmediatePropagation(); return resizeGesture(e, g, hnd); }
+    [g.hw, g.hh] = ext(g.o.s, g.o.r || 0, g.rho, g.k); G = g;
+  }, true);
+
+  /* moving: the original handler keeps working (double-tap to edit, saving), but the finger position it sees is kept inside the area */
+  board.addEventListener('pointermove', ev => {
+    if (synth || !G || ev.pointerId !== G.pid) return;
+    const [x0, x1, y0, y1] = AREA[G.region];
+    const nx = fitC(G.o.x + (ev.clientX - G.sx) / G.rw, x0 + G.hw, x1 - G.hw), ny = fitC(G.o.y + (ev.clientY - G.sy) / G.rh, y0 + G.hh, y1 - G.hh);
+    const cx = G.sx + (nx - G.o.x) * G.rw, cy = G.sy + (ny - G.o.y) * G.rh;
+    ev.stopImmediatePropagation();
+    synth = true;
+    try { G.d.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, pointerId: ev.pointerId, pointerType: ev.pointerType, isPrimary: ev.isPrimary, clientX: cx, clientY: cy })); }
+    finally { synth = false; }
+  }, true);
+  const endG = () => { G = null; };
+  window.addEventListener('pointerup', endG, true); window.addEventListener('pointercancel', endG, true);
+
+  /* resizing / rotating: size is capped so the item always fits, and it slides away from the line while it grows */
+  function resizeGesture(e, g, h){
+    const V = cur(); if (!V) return;
+    V.drag = true;
+    try { h.setPointerCapture(e.pointerId); } catch (x) {}
+    const r = board.getBoundingClientRect(), cx = r.left + g.o.x * r.width, cy = r.top + g.o.y * r.height;
+    const a0 = Math.atan2(e.clientY - cy, e.clientX - cx), d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, s0 = g.o.s, r0 = g.o.r || 0;
+    const [x0, x1, y0, y1] = AREA[g.region], w = { ...g.o };
+    const mv = ev => {
+      const dx = ev.clientX - cx, dy = ev.clientY - cy;
+      let s = Math.max(.06, Math.min(.6, s0 * Math.hypot(dx, dy) / d0));
+      const rot = normRot(r0 + (Math.atan2(dy, dx) - a0) * 180 / Math.PI), [uw, uh] = ext(1, rot, g.rho, g.k);
+      s = Math.max(.03, Math.min(s, (x1 - x0) / 2 / uw, (y1 - y0) / 2 / uh));
+      const [hw, hh] = ext(s, rot, g.rho, g.k);
+      w.s = s; w.r = rot; w.x = fitC(g.o.x, x0 + hw, x1 - hw); w.y = fitC(g.o.y, y0 + hh, y1 - hh);
+      place(g.d, w);
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      const V2 = cur(); if (!V2) return;
+      V2.drag = false; V2.need = false;
+      commit(g.it, { ...g.it.data, s: +w.s.toFixed(4), r: w.r, x: +w.x.toFixed(4), y: +w.y.toFixed(4) });
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  }
+  function commit(it, data){
+    const V = cur(); if (!V) return;
+    const pm = SS.perms(it.region);
+    if (!pm || !pm.edit){ say('You can’t edit here'); return SS.redraw(); }
+    if (JSON.stringify(data) === JSON.stringify(it.data)) return SS.redraw();
+    const prev = it.data;
+    if (pm.mode === 'direct'){ it.data = data; it.updated_by = V.me.user_id; it.updated_at = new Date().toISOString(); }
+    SS.redraw();
+    SS.send({ region: it.region, id: it.id, op: 'upsert', kind: it.kind, data, baseRev: () => it.rev, geometry: true, prev, it });
+  }
+
+  /* ===================================================================
+     2. UNDO / REDO  (everything you change in this merged Slate, this visit)
+     =================================================================== */
+  const U = [], R = [], shadow = new Map(), seen = new Set(), skipOps = new Set();
+  let working = false;
+  const snapOfItem = it => ({ kind: it.kind, data: clone(it.data), hidden: !!it.hidden, deleted: !!it.deleted });
+  const refreshShadow = V => { V.items.forEach((it, k) => { if (!V.busy.has(k)) shadow.set(k, snapOfItem(it)); }); };
+
+  /* watch the writes (read-only: the original request is untouched) to learn what each change was */
+  try {
+    const orig = sb.rpc.bind(sb);
+    sb.rpc = function(fn, args, opts){
+      if (fn !== 'merge_apply_change' || !args) return orig(fn, args, opts);
+      const p = Promise.resolve(orig(fn, args, opts));
+      p.then(r => { try { record(args, r); } catch (e) { console.warn('[merged slate patch 4] record', e); } }, () => {});
+      return p;
+    };
+  } catch (e) { console.warn('[merged slate patch 4] undo/redo off', e); }
+
+  function record(args, r){
+    const V = cur(); if (!V || args.p_merge !== V.id) return;
+    if (!r || r.error || !r.data || !r.data.ok || r.data.status === 'pending') return;
+    const opId = args.p_op_id; if (opId){ if (seen.has(opId)) return; seen.add(opId); }
+    const region = args.p_region, id = args.p_item, k = region + '|' + id, before = shadow.get(k) || null, kind = args.p_kind || (before && before.kind);
+    if (!id || kind === 'cover' || id === '__cover') return;
+    let after;
+    if (args.p_op === 'upsert') after = { kind, data: clone(args.p_data), hidden: args.p_hidden == null ? (before ? before.hidden : false) : !!args.p_hidden, deleted: false };
+    else if (args.p_op === 'delete' && before) after = { ...before, deleted: true };
+    else if (args.p_op === 'restore' && before) after = { ...before, deleted: false };
+    else return;
+    shadow.set(k, after);
+    if (skipOps.has(opId) || JSON.stringify(before) === JSON.stringify(after)) return;
+    U.push({ region, id, kind, before, after }); if (U.length > 60) U.shift(); R.length = 0; paintUR();
+  }
+
+  const kindWord = e => e.kind === 'charm' ? 'the charm' : e.kind === 'note' ? 'the note' : 'the bubble';
+  function whatWas(e){
+    if (!e.before) return 'adding ' + kindWord(e);
+    if (e.after.deleted) return 'deleting ' + kindWord(e);
+    if (e.before.deleted) return 'restoring ' + kindWord(e);
+    const a = e.after.data || {}, b = e.before.data || {};
+    if (a.txt !== b.txt || a.c !== b.c) return 'editing ' + kindWord(e);
+    if (e.after.hidden !== e.before.hidden) return 'the visibility change';
+    return 'moving ' + kindWord(e);
+  }
+
+  /* put an item into a given state (null / deleted = gone) */
+  async function applyTo(e, target){
+    const V = cur(); if (!V) return false;
+    const k = e.region + '|' + e.id, it = V.items.get(k), pm = SS.perms(e.region);
+    if (!pm || pm.mode !== 'direct'){ say('That side needs approval now, so this can’t be changed from here'); return false; }
+    const send = o => { const opId = uuid(); skipOps.add(opId); return SS.send({ ...o, opId, region: e.region, id: e.id, kind: e.kind, it, baseRev: () => it.rev }); };
+    const want = target && !target.deleted ? target : null;
+    if (!want){
+      if (!it || it.deleted) return true;
+      if (!pm.del){ say('You can’t delete here'); return false; }
+      it.deleted = true; if (V.sel === k) V.sel = null; SS.redraw(); send({ op: 'delete' }); return true;
+    }
+    if (!it){ say('That item isn’t available any more'); return false; }
+    if (!pm.edit){ say('You can’t edit here'); return false; }
+    if (it.deleted){ it.deleted = false; send({ op: 'restore' }); }
+    if (JSON.stringify(it.data) !== JSON.stringify(want.data) || !!it.hidden !== !!want.hidden){
+      const prev = it.data; it.data = clone(want.data); it.hidden = !!want.hidden; it.updated_by = V.me.user_id; it.updated_at = new Date().toISOString();
+      send({ op: 'upsert', data: clone(want.data), hidden: !!want.hidden, prev });
+    }
+    SS.redraw(); return true;
+  }
+  async function step(from, to, target, verb){
+    if (working || !from.length) return;
+    working = true; paintUR();
+    const e = from.pop();
+    let ok = false;
+    try { ok = await applyTo(e, target(e)); } catch (x) { console.warn(x); }
+    if (ok){ to.push(e); shadow.set(e.region + '|' + e.id, target(e) || shadow.get(e.region + '|' + e.id)); say(verb + ' ' + whatWas(e)); }
+    working = false; paintUR();
+  }
+  const doUndo = () => step(U, R, e => e.before, 'Undid');
+  const doRedo = () => step(R, U, e => e.after, 'Redid');
+
+  /* the icons */
+  const svg = path => '<svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg>';
+  const ub = mk('button', 'mgIc mgUR'), rb = mk('button', 'mgIc mgUR');
+  ub.type = rb.type = 'button';
+  ub.innerHTML = svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>');
+  rb.innerHTML = svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>');
+  ub.setAttribute('aria-label', 'Undo'); rb.setAttribute('aria-label', 'Redo');
+  ub.onclick = doUndo; rb.onclick = doRedo;
+  top.insertBefore(ub, menuBtn); top.insertBefore(rb, menuBtn);
+  function paintUR(){
+    ub.disabled = working || !U.length; rb.disabled = working || !R.length;
+    ub.title = U.length ? 'Undo ' + whatWas(U[U.length - 1]) : 'Nothing to undo';
+    rb.title = R.length ? 'Redo ' + whatWas(R[R.length - 1]) : 'Nothing to redo';
+  }
+  paintUR();
+  document.addEventListener('keydown', e => {
+    if (!scr.classList.contains('on') || !(e.ctrlKey || e.metaKey)) return;
+    const k = (e.key || '').toLowerCase(); if (k !== 'z' && k !== 'y') return;
+    if (document.querySelector('dialog[open]') || (e.target && e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) return;
+    e.preventDefault(); (k === 'y' || e.shiftKey) ? doRedo() : doUndo();
+  });
+  SS.onOpen(V => {
+    U.length = 0; R.length = 0; shadow.clear(); seen.clear(); skipOps.clear(); working = false;
+    refreshShadow(V); SS.onSync(() => { const v = cur(); if (v) refreshShadow(v); }); paintUR();
+  });
+
+  /* ===================================================================
+     3. HISTORY & RESTORE (new)
+     =================================================================== */
+  const HD = mk('dialog', 'abSheet mgxDlg'); HD.id = 'mgHist2'; document.body.appendChild(HD);
+  const hTitle = mk('h2', '', 'History'), hTabs = mk('div', 'h2Tabs'), hBody = mk('div', 'h2Body'), hFoot = mk('div', 'row'), hClose = mk('button', 'ghost', 'Close');
+  hClose.onclick = () => HD.close(); hFoot.append(hClose); HD.append(hTitle, hTabs, hBody, hFoot);
+  const HS = { tab: 'activity', scope: 'all', item: null, items: [], end: false, loading: false, tok: 0, open: new Set(),
+               tm: { region: 'mine', pick: 3600e3, custom: null, res: null, tok: 0, busy: false } };
+
+  function openHistory(opts){
+    const V = cur(); if (!V) return;
+    HS.tab = 'activity'; HS.scope = 'all'; HS.item = (opts && opts.item) || null; HS.items = []; HS.end = false; HS.open.clear();
+    HS.tm.res = null; HS.tm.region = 'mine';
+    paint(); if (!HD.open) HD.showModal(); load(true);
+  }
+  function paint(){
+    const V = cur(); if (!V){ if (HD.open) HD.close(); return; }
+    const delN = [...V.items.values()].filter(i => i.deleted && i.kind !== 'cover').length;
+    hTabs.replaceChildren(...[['activity', '🕘 Activity'], ['deleted', '🗑 Deleted'], ['back', '⏪ Go back']].map(([k, t]) => {
+      const b = mk('button', HS.tab === k ? 'on' : '', t); b.type = 'button';
+      if (k === 'deleted' && delN) b.append(mk('i', '', String(delN)));
+      b.onclick = () => { HS.tab = k; if (k === 'back' && !HS.tm.res) recalc(); paint(); };
+      return b;
+    }));
+    if (HS.tab === 'activity') paintActivity(V); else if (HS.tab === 'deleted') paintDeleted(V); else paintBack(V);
+  }
+
+  /* --- what happened --- */
+  const typeOf = c => c.op === 'region_restore' ? 'region' : c.op === 'revert' ? 'revert' : c.op === 'delete' ? 'delete'
+    : (c.op === 'restore' || (c.before && c.before.deleted && c.after && !c.after.deleted)) ? 'restore' : !c.before ? 'add'
+    : (((c.after.data || {}).txt !== (c.before.data || {}).txt) || ((c.after.data || {}).c !== (c.before.data || {}).c) || ((c.after.data || {}).bg !== (c.before.data || {}).bg) || ((c.after.data || {}).glyph !== (c.before.data || {}).glyph)) ? 'edit' : 'move';
+  const ICON = { region: '⏪', revert: '↩️', delete: '🗑️', restore: '♻️', add: '➕', edit: '✏️', move: '↔️' };
+  function describe(c, V){
+    const who = c.actor === V.me.user_id ? 'You' : (c.actor_username || SS.uname(c.actor)), k = (c.after || c.before || {}).kind, t = typeOf(c);
+    const noun = k === 'cover' ? 'the cover' : k === 'charm' ? 'a charm' : k === 'note' ? 'a note' : 'a bubble';
+    const where = k === 'cover' ? '' : ' on ' + regionName(c.region, V);
+    const verb = { region: ' restored ' + regionName(c.region, V) + ' to an earlier time', revert: ' undid a change to ' + noun, delete: ' deleted ' + noun + where, restore: ' restored ' + noun + where, add: ' added ' + noun + where, edit: ' edited ' + noun + where, move: ' moved or resized ' + noun + where }[t];
+    return ICON[t] + ' ' + who + verb;
+  }
+  function miniAny(snap){
+    if (snap && snap.kind === 'cover'){
+      const w = mk('div', 'mgMini'), ce = window.SlateMergeView && window.SlateMergeView.coverEl;
+      if (ce){ const c = ce(snap.data); c.style.cssText += ';position:absolute;inset:14%;width:auto;height:auto'; w.append(c); } else w.append(mk('span', 'mgNone', '🖼️'));
+      if (snap.deleted) w.classList.add('del'); return w;
+    }
+    return SS.mini(snap);
+  }
+  const scopeRegion = V => HS.scope === 'mine' ? V.me.side : HS.scope === 'theirs' ? (V.me.side === 'left' ? 'right' : 'left') : HS.scope === 'shared' ? 'center' : null;
+  const canRestoreRegion = (r, V) => r === 'center' || r === V.me.side;
+
+  async function load(reset){
+    const V = cur(); if (!V) return;
+    if (reset){ HS.items = []; HS.end = false; } else if (HS.loading || HS.end) return;
+    const tok = ++HS.tok; HS.loading = true; paint();
+    const region = HS.item ? HS.item.region : scopeRegion(V), item = HS.item ? HS.item.id : null;
+    const { data, error } = await sb.rpc('merge_history', { p_merge: V.id, p_region: region, p_item: item, p_before_seq: HS.items.length ? HS.items[HS.items.length - 1].seq : null, p_limit: 30 });
+    if (tok !== HS.tok) return;
+    HS.loading = false;
+    if (error){ say(SS.errMsg(error)); return paint(); }
+    HS.items.push(...(data || [])); if (!data || data.length < 30) HS.end = true; paint();
+  }
+  const actBtn = (row, text, cls, fn) => { const b = mk('button', cls, text); b.type = 'button'; b.onclick = async () => { row.querySelectorAll('button').forEach(x => x.disabled = true); try { await fn(); } finally { row.querySelectorAll('button').forEach(x => x.disabled = false); } }; row.append(b); };
+
+  function paintActivity(V){
+    const nodes = [];
+    if (HS.item){
+      const chips = mk('div', 'h2Chips'), b = mk('button', 'on', '✕ Only this item'); b.type = 'button'; b.onclick = () => { HS.item = null; load(true); };
+      chips.append(b); nodes.push(chips);
+    } else {
+      const chips = mk('div', 'h2Chips');
+      [['all', 'Everything'], ['mine', 'My side'], ['theirs', 'Their side'], ['shared', 'Shared']].forEach(([k, t]) => { const b = mk('button', HS.scope === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { HS.scope = k; load(true); }; chips.append(b); });
+      nodes.push(chips);
+    }
+    if (!HS.items.length) nodes.push(mk('div', 'h2Empty', HS.loading ? 'Loading…' : 'Nothing here yet.\nChanges show up as you and your partner edit.'));
+    let day = null;
+    HS.items.forEach(c => {
+      const dl = dayLabel(c.created_at); if (dl !== day){ day = dl; nodes.push(mk('div', 'h2Day', dl)); }
+      nodes.push(row(c, V));
+    });
+    if (HS.items.length && !HS.end){ const more = mk('button', 'h2More', HS.loading ? 'Loading…' : 'Load older'); more.type = 'button'; more.disabled = HS.loading; more.onclick = () => load(false); nodes.push(more); }
+    hBody.replaceChildren(...nodes);
+  }
+  function row(c, V){
+    const t = typeOf(c), el = mk('div', 'hRow' + (c.reverted_by ? ' undone' : '') + (HS.open.has(c.id) ? ' open' : ''));
+    const topB = mk('button', 'hTop'); topB.type = 'button';
+    const th = mk('div', 'hTh'); th.append(t === 'region' ? mk('div', 'hTile', '⏪') : miniAny((c.after && !c.after.deleted) ? c.after : (c.before || c.after)));
+    const tx = mk('div', 'hTx'), sm = mk('small', '', clock(c.created_at) + ' · ' + ago(c.created_at));
+    if (c.status !== 'applied') sm.append(mk('span', 'h2tag', c.status === 'pending' ? 'Waiting' : c.status === 'rejected' ? 'Rejected' : 'Withdrawn'));
+    else if (c.reverted_by) sm.append(mk('span', 'h2tag', 'Undone'));
+    tx.append(mk('b', '', describe(c, V)), sm); topB.append(th, tx, mk('span', 'hCh', '›'));
+    topB.onclick = () => { if (HS.open.has(c.id)) HS.open.delete(c.id); else HS.open.add(c.id); el.classList.toggle('open'); };
+    const more = mk('div', 'hMore');
+    more.append(mk('div', 'when', new Date(c.created_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
+    if (t !== 'region'){ const ba = mk('div', 'ba'), A = mk('div'), B = mk('div'); A.append(miniAny(c.before), mk('small', '', 'Before')); B.append(miniAny(c.after), mk('small', '', 'After')); ba.append(A, mk('div', 'ar', '→'), B); more.append(ba); }
+    const act = mk('div', 'h2Act');
+    if (c.status === 'applied' && !c.reverted_by && c.op !== 'revert') actBtn(act, '↩ Undo this change', '', () => undoChange(c, false));
+    if (c.status === 'applied' && c.op !== 'revert' && canRestoreRegion(c.region, V) && c.applied_seq != null) actBtn(act, '⏪ Put ' + regionName(c.region, V) + ' back to before this', 'ghost', () => restoreBefore(c, V));
+    if (act.childElementCount) more.append(act);
+    el.append(topB, more); return el;
+  }
+  async function undoChange(c, force){
+    const V = cur(); if (!V) return;
+    const { data, error } = await sb.rpc('merge_revert_change', { p_change: c.id, p_force: !!force, p_op_id: uuid() });
+    if (error) return say(SS.errMsg(error));
+    if (data && data.ok === false){
+      if (data.error === 'conflict'){ if (await confirmDlg('Changed since', 'This item was changed again after that edit. Undo anyway? The newer change stays in the history.', 'Undo anyway', false)) return undoChange(c, true); return; }
+      return say('That can’t be undone any more');
+    }
+    say('Undone'); await SS.sync(false); load(true);
+  }
+  async function restoreBefore(c, V){
+    const to = Math.max(0, (c.applied_seq != null ? c.applied_seq : c.seq) - 1);
+    if (!await confirmDlg('Restore ' + regionName(c.region, V), 'Put ' + regionName(c.region, V) + ' back how it was just before this change (' + ago(c.created_at) + ')?\nLater changes there are undone, and you can undo this restore from Activity.', 'Restore', false)) return;
+    const { data, error } = await sb.rpc('merge_restore_region', { p_merge: V.id, p_region: c.region, p_to_seq: to, p_batch: null });
+    if (error) return say(SS.errMsg(error));
+    say(data && data.restored ? 'Restored ' + data.restored + ' item' + (data.restored > 1 ? 's' : '') : 'Already how it was'); await SS.sync(true); load(true);
+  }
+
+  /* --- deleted items --- */
+  function paintDeleted(V){
+    const del = [...V.items.values()].filter(i => i.deleted && i.kind !== 'cover').sort((a, b) => b.seq - a.seq);
+    if (!del.length){ hBody.replaceChildren(mk('div', 'h2Empty', 'Nothing deleted.\nDeleted notes, bubbles and charms wait here so you can bring them back.')); return; }
+    const can = it => { const pm = SS.perms(it.region); return !!(pm && pm.edit); };
+    const bringBack = it => { it.deleted = false; SS.redraw(); SS.send({ region: it.region, id: it.id, op: 'restore', kind: it.kind, baseRev: () => it.rev, it }); };
+    const nodes = [], mine = del.filter(can);
+    if (mine.length > 1){ const all = mk('button', 'h2Go', 'Restore all (' + mine.length + ')'); all.type = 'button'; all.onclick = () => { mine.forEach(bringBack); say('Restored ' + mine.length + ' items'); setTimeout(paint, 300); }; nodes.push(all); }
+    const grid = mk('div', 'h2Grid');
+    del.forEach(it => {
+      const card = mk('div', 'h2Del'), mn = SS.mini({ kind: it.kind, data: it.data, deleted: false });
+      card.append(mn, mk('small', '', (it.kind === 'charm' ? 'Charm' : it.kind === 'note' ? 'Note' : 'Bubble') + ' · from ' + regionName(it.region, V)));
+      const b = mk('button', '', 'Restore'); b.type = 'button';
+      if (!can(it)){ b.disabled = true; card.append(mk('small', '', 'Only ' + (it.region === V.me.side ? 'you' : SS.uname(V.partner.user_id)) + ' can restore this.')); }
+      b.onclick = () => { bringBack(it); say('Restored'); setTimeout(paint, 300); };
+      card.append(b); grid.append(card);
+    });
+    nodes.push(grid); hBody.replaceChildren(...nodes);
+  }
+
+  /* --- go back in time --- */
+  const MOMENTS = [['15 min ago', 15 * 60e3], ['1 hour ago', 3600e3], ['3 hours ago', 3 * 3600e3], ['Yesterday', 864e5], ['3 days ago', 3 * 864e5], ['1 week ago', 7 * 864e5]];
+  const localISO = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return d.toISOString().slice(0, 16); };
+  const tmTime = () => HS.tm.pick === 'custom' && HS.tm.custom ? HS.tm.custom : Date.now() - (typeof HS.tm.pick === 'number' ? HS.tm.pick : 3600e3);
+  const tmRegion = V => HS.tm.region === 'center' ? 'center' : V.me.side;
+  async function scan(V, region, T, tok){
+    let before = null, hits = [], pages = 0;
+    for (;;){
+      const { data, error } = await sb.rpc('merge_history', { p_merge: V.id, p_region: region, p_item: null, p_before_seq: before, p_limit: 50 });
+      if (error) throw error;
+      if (tok !== HS.tm.tok) return null;
+      const rows = data || []; let stop = false;
+      for (const c of rows){ if (new Date(c.created_at).getTime() < T){ stop = true; break; } hits.push(c); }
+      if (stop || rows.length < 50 || ++pages >= 12) return { hits, capped: !stop && rows.length === 50 };
+      before = rows[rows.length - 1].seq;
+    }
+  }
+  async function recalc(){
+    const V = cur(); if (!V) return;
+    const tok = ++HS.tm.tok, region = tmRegion(V), T = tmTime(); HS.tm.res = null; HS.tm.busy = true; if (HS.tab === 'back') paint();
+    try {
+      const r = await scan(V, region, T, tok); if (!r) return;
+      const ap = r.hits.filter(c => c.status === 'applied' && c.applied_seq != null);
+      HS.tm.res = { region, T, n: ap.length, capped: r.capped, to: ap.length ? Math.max(0, Math.min(...ap.map(c => c.applied_seq)) - 1) : null };
+    } catch (e) { HS.tm.res = { region, T, error: true }; }
+    if (tok === HS.tm.tok){ HS.tm.busy = false; if (HS.tab === 'back') paint(); }
+  }
+  function paintBack(V){
+    const box = mk('div', 'h2Back'), tm = HS.tm;
+    box.append(mk('p', '', 'Pick a side and a moment. That side goes back to how it looked then. Anything changed there since is undone, and you can undo this from Activity.'));
+    box.append(mk('div', 'sec', 'Which side'));
+    const sides = mk('div', 'h2Chips');
+    [['mine', 'My side'], ['center', 'Shared middle']].forEach(([k, t]) => { const b = mk('button', tm.region === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { tm.region = k; recalc(); }; sides.append(b); });
+    box.append(sides, mk('div', 'sec', 'Back to'));
+    const mom = mk('div', 'h2Chips');
+    MOMENTS.forEach(([t, ms]) => { const b = mk('button', tm.pick === ms ? 'on' : '', t); b.type = 'button'; b.onclick = () => { tm.pick = ms; recalc(); }; mom.append(b); });
+    box.append(mom);
+    const inp = mk('input'); inp.type = 'datetime-local'; inp.max = localISO(Date.now()); if (tm.pick === 'custom' && tm.custom) inp.value = localISO(tm.custom);
+    inp.onchange = () => { const ms = inp.value ? new Date(inp.value).getTime() : NaN; if (!isFinite(ms)) return; tm.pick = 'custom'; tm.custom = Math.min(ms, Date.now()); recalc(); };
+    box.append(inp);
+    const sum = mk('div', 'h2Sum'), res = tm.res, name = regionName(tmRegion(V), V);
+    const whenTxt = new Date(res ? res.T : tmTime()).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    if (!res || tm.busy) sum.textContent = 'Checking…';
+    else if (res.error) sum.textContent = 'Couldn’t check that. Try again.';
+    else if (!res.n){ sum.textContent = 'Nothing changed on ' + name + ' since ' + whenTxt + '.'; }
+    else { sum.textContent = res.n + (res.capped ? '+' : '') + ' change' + (res.n > 1 ? 's' : '') + ' on ' + name + ' since ' + whenTxt; sum.append(mk('small', '', 'They will be undone. Nothing is lost: it all stays in Activity.')); }
+    const go = mk('button', 'h2Go', 'Go back to ' + whenTxt); go.type = 'button'; go.disabled = !res || tm.busy || !res.n || res.to == null;
+    go.onclick = async () => {
+      const V2 = cur(); if (!V2 || !res) return;
+      if (!await confirmDlg('Go back in time', 'Put ' + name + ' back how it was on ' + whenTxt + '?\n' + res.n + ' later change' + (res.n > 1 ? 's' : '') + ' there will be undone. You can undo this from Activity.', 'Go back', false)) return;
+      go.disabled = true;
+      const { data, error } = await sb.rpc('merge_restore_region', { p_merge: V2.id, p_region: res.region, p_to_seq: res.to, p_batch: null });
+      if (error){ go.disabled = false; return say(SS.errMsg(error)); }
+      say(data && data.restored ? 'Restored ' + data.restored + ' item' + (data.restored > 1 ? 's' : '') : 'Already how it was');
+      U.length = 0; R.length = 0; paintUR();
+      await SS.sync(true); HS.items = []; HS.tok++; recalc(); load(true);
+    };
+    box.append(sum, go); hBody.replaceChildren(box);
+  }
+
+  /* ---------- wiring ---------- */
+  /* the menu entry "History & restore" now opens this new screen */
+  if (menu) menu.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && /^History & restore/.test(b.textContent || '')){ e.stopImmediatePropagation(); e.preventDefault(); menu.classList.remove('on'); openHistory(); }
+  }, true);
+  /* "🕘 History" for the item you have selected */
+  SS.addItemAction({ when: it => !it.deleted && it.kind !== 'cover', label: () => '🕘 History', run: it => openHistory({ item: { region: it.region, id: it.id } }) });
+  SS.onOpen(() => { if (HD.open) HD.close(); });
+  window.MergedSlatePatch4 = { openHistory, undo: doUndo, redo: doRedo };
+})();
+</script>
 
 
 </body>
