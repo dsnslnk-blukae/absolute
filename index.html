@@ -16112,6 +16112,31 @@ html body #toast{z-index:200}
   window.SlateMergeView = { version: 3, openPublic, openPublicList, importArchive, checkArchives, coverEl, confirm: confirmDlg };
 })();
 </script>
- 
+ <!-- ===== ABSOL PATCH · Undo / History: refresh the board after Undo + show the real error =====
+     Paste at the very bottom of index.html, just before </body>, BELOW the Slate Merge block. -->
+<script>
+(function(){
+  const SS = window.SlateMergeScreen;
+  if (!SS || SS.__undoFix) return; SS.__undoFix = true;
+  const syncO = SS.sync, errO = SS.errMsg;
+  /* Undo/Restore call SS.sync once. If a sync was already running it was skipped, so the board kept the old picture.
+     Run one more quiet sync shortly after. */
+  SS.sync = async function(full){
+    const r = await syncO(full);
+    await new Promise(res => setTimeout(res, 700));
+    try { await syncO(false); } catch (e) {}
+    return r;
+  };
+  /* Show the real reason instead of only "Something went wrong". */
+  SS.errMsg = function(e){
+    const t = errO(e);
+    if (t !== 'Something went wrong') return t;
+    console.warn('[slate merge] error', e);
+    const m = String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 90);
+    return m ? t + ' · ' + m : t;
+  };
+})();
+</script>
+
 </body>
 </html>
