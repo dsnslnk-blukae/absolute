@@ -16172,6 +16172,91 @@ html body dialog#mgBubDlg.abSheet{height:min(78vh,600px)!important;height:min(78
   window.SlateMergeView = { version: 3, openPublic, openPublicList, importArchive, checkArchives, coverEl, confirm: confirmDlg };
 })();
 </script>
+<!-- ===== ABSOL PATCH · UI polish + unified long-press dock (ONE patch) =====
+     Paste at the very bottom of index.html, just before </body>, below everything else.
+     It REPLACES the two earlier patches: delete "UI polish patch" and "dock unify patch" first if you pasted them. -->
+<style>
+:root{--abs-bh:52px}
+
+/* 1. Block user / Report user: the merged-Slate confirm style leaked onto every .danger button.
+      Back to plain red text (the merged-Slate dialogs keep their filled red button). */
+html body button.danger:not(.mgxDlg *){background:none!important;color:var(--danger)!important}
+
+/* 2. Bubbles dialog (main Slate and merged Slate) */
+html body #bubDlg>h2,html body #mgBubDlg>h2{display:flex;align-items:center;gap:8px}
+html body #bubDlg>h2 .i,html body #mgBubDlg>h2 .i{width:20px;height:20px;margin:0;color:var(--accent2)}
+html body #bubDlg>.hint,html body #mgBubDlg>.hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;margin:0 0 10px!important}
+html body #bubDlg .nc-line,html body #mgBubDlg .nc-line{gap:8px;align-items:center;margin:0 0 8px}
+html body #bubDlg .nc-line input,html body #mgBubDlg .nc-line input{height:42px;padding:0 16px;font-size:14px;border-radius:999px}
+html body #bubDlg .nc-line button,html body #mgBubDlg .nc-line button{height:42px;padding:0 18px;font-size:14px;font-weight:700;border-radius:999px}
+html body #bubDlg .cht,html body #mgBubDlg .cht{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;flex:none;padding:2px 0 10px;scrollbar-width:none}
+html body #bubDlg .cht::-webkit-scrollbar,html body #mgBubDlg .cht::-webkit-scrollbar{display:none}
+html body #bubDlg .cht .chip,html body #mgBubDlg .cht .chip{flex:none;padding:7px 14px;font-size:13px;font-weight:700;border-radius:999px;white-space:nowrap}
+html body #bubDlg .bgrid,html body #mgBubDlg .bgrid{gap:2px 8px;align-items:center}
+html body #bubDlg .bubp,html body #mgBubDlg .bubp{background:none!important;box-shadow:none!important;border-radius:0!important;padding:6px 4px 14px!important}
+
+/* 3. One dock look for long-press actions (Chats + Calls): same slot, size and style as the tab bar */
+/* the shared dock shell: chats (when selecting) and call history (when selecting) */
+html body #cardChats>#absActionDock.on,
+html body #cardCalls>:first-child:not([hidden]){
+  position:absolute!important;left:50%!important;right:auto!important;top:auto!important;
+  bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;transform:translateX(-50%)!important;
+  width:min(616px,calc(100vw - 24px))!important;height:var(--abs-bh)!important;
+  box-sizing:border-box;margin:0!important;padding:5px!important;display:flex!important;align-items:stretch;gap:4px!important;
+  background:var(--surface2)!important;border:1px solid var(--border)!important;border-radius:28px!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.22)!important;backdrop-filter:none!important;z-index:50;overflow:hidden}
+
+/* the tab bar steps aside while call history is selecting (chats already does this) */
+body:has(#cardCalls>:first-child:not([hidden])) #absTabs{display:none!important}
+html body #cardCalls:has(>:first-child:not([hidden]))>:nth-child(2){padding-bottom:calc(var(--abs-bh) + 28px + env(safe-area-inset-bottom,0px))}
+
+/* chats: actions become plain dock buttons, scrolling sideways when there are more than fit */
+html body #cardChats>#absActionDock #absActionStrip{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;scrollbar-width:none;align-items:stretch}
+html body #absActionDock .abs-action{flex:0 0 auto;min-width:66px;height:auto;padding:2px 8px;gap:2px;border:0!important;border-radius:23px;background:none!important;color:var(--accent2);box-shadow:none;scroll-snap-align:none}
+html body #absActionDock .abs-action .abs-ico{width:21px;height:21px}
+html body #absActionDock .abs-action .abs-ico svg{width:20px;height:20px}
+html body #absActionDock .abs-action .abs-label{font-size:11px;font-weight:700;line-height:1.1}
+html body #absActionDock .abs-action.danger{color:var(--danger)}
+html body #absActionDock .abs-action[data-state="active"]{background:color-mix(in srgb,var(--accent) 22%,transparent)!important}
+html body #absActionDock #absActionHint{display:none}
+
+/* calls: Cancel / All / Delete / Clear all fill the dock evenly, same button look */
+html body #cardCalls>:first-child:not([hidden]) .chip{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:2px 4px!important;height:auto!important;min-height:0!important;border-radius:23px!important;background:none!important;color:var(--accent2);
+  font-size:11px!important;font-weight:700;line-height:1.1;white-space:nowrap;box-shadow:none}
+html body #cardCalls>:first-child:not([hidden]) .chip .i{width:20px;height:20px;margin:0}
+html body #cardCalls>:first-child:not([hidden]) .chip.abs-dng{color:var(--danger)}
+</style>
+<script>
+(function(){
+(function(){
+  /* one-line heading with the bubble icon, and a one-line hint */
+  const set = d => {
+    if (!d || d.__bubUi) return; d.__bubUi = true;
+    const h = d.querySelector(':scope > .hint'); if (h) h.textContent = 'Tap a bubble to add it, or type your own';
+    const t = d.querySelector(':scope > h2');
+    if (t && typeof iconize === 'function'){ t.textContent = '{{bubble}} Bubbles'; iconize(t); }
+  };
+  set(document.getElementById('bubDlg')); set(document.getElementById('mgBubDlg'));
+})();
+})();
+</script>
+<script>
+(function(){
+  /* give every call-history dock button an icon (All and Clear all had none) and mark the red ones */
+  const card = document.getElementById('cardCalls'); const bar = card && card.children[0];
+  if (!bar) return;
+  const fix = () => bar.querySelectorAll('.chip').forEach(c => {
+    const t = c.textContent.trim();
+    if (!c.querySelector('svg') && typeof svgFor === 'function'){
+      const n = /^(All|None)$/.test(t) ? 'check-circle' : /^Clear/.test(t) ? 'eraser' : null;
+      if (n){ try { c.prepend(svgFor(n)); } catch (e) {} }
+    }
+    c.classList.toggle('abs-dng', /^(Delete|Clear)/.test(t));
+  });
+  new MutationObserver(fix).observe(bar, { childList: true }); fix();
+})();
+</script>
 
 
 </body>
