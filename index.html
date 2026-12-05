@@ -15615,6 +15615,478 @@ html body #toast{z-index:200}
   SM.openMerge = open;      /* replaces the "opens in the next update" placeholder from block 1 */
 })();
 </script>
+<!-- ============================================================================
+  ABSOL · SLATE MERGE · BLOCK 3  (history + restore, cover, milestones, privacy, public view, unmerge)
+  PASTE THIS WHOLE BLOCK just below Block 2, before the closing body tag.
+  Needs Block 1, Block 2 and the merge SQL (5 migrations). Nothing existing is edited.
+============================================================================ -->
+<style>
+/* ----- cover ----- */
+.mgCov{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:14px;overflow:hidden;flex:none;container-type:inline-size}
+.mgCov span{font-size:46cqw;line-height:1}
+#mgScreen .mgTop.cov{background:linear-gradient(120deg,color-mix(in srgb,var(--cv1) 30%,var(--surface)),color-mix(in srgb,var(--cv2) 22%,var(--surface)))}
+.mgRow .mgCov{width:46px;height:46px;border-radius:12px}
+/* ----- shared sheet bits ----- */
+.mgxDlg .body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.mgxDlg .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;flex:none}
+.mgxDlg .chips button{background:var(--surface2);color:var(--muted);font-size:12px;font-weight:700;padding:7px 11px;border-radius:99px}
+.mgxDlg .chips button.on{background:var(--accent);color:var(--accent-text)}
+.mgxDlg .sec{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:6px 0 0}
+.mgxDlg label.ck{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.35}
+.mgxDlg label.ck input{width:20px;height:20px;flex:none;accent-color:var(--accent);margin-top:1px}
+.mgxDlg p.n{margin:0;font-size:13px;color:var(--muted);line-height:1.45}
+.mgxDlg input[type=text]{width:100%;box-sizing:border-box}
+.mgH .meta{font-size:12px;color:var(--muted)}
+.mgH .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--surface);color:var(--muted);margin-left:6px}
+.mgH .act{display:flex;gap:6px;flex-wrap:wrap}
+.mgH .act button{padding:7px 11px;font-size:12px;font-weight:700;border-radius:10px}
+.mgH .act button.ghost{border:1px solid var(--border)}
+.mgH.undone{opacity:.6}
+.mgBar2{height:8px;border-radius:99px;background:var(--surface);overflow:hidden}
+.mgBar2 i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.mgMs{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:var(--surface2);border:1px solid var(--border)}
+.mgMs b{font-size:14px}.mgMs small{color:var(--muted);font-size:12px}
+.mgMs .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.mgMs button{padding:6px 12px;font-size:12px;font-weight:800;border-radius:10px}
+.mgTl{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.mgTl i{font-style:normal;flex:none;width:22px;text-align:center}
+.mgTl small{display:block;color:var(--muted);font-size:11px}
+.mgChr{display:flex;flex-wrap:wrap;gap:8px}
+.mgChr .c{position:relative;width:54px;height:54px;border-radius:14px;background:var(--surface2);padding:5px;display:grid;place-items:center}
+.mgChr .c .chs{width:100%;height:100%}
+.mgChr .c small{position:absolute;bottom:-2px;right:3px;font-size:9px;color:var(--muted);background:var(--bg);border-radius:6px;padding:0 3px}
+.mgChr .c button{position:absolute;top:-6px;left:-6px;width:20px;height:20px;padding:0;border-radius:50%;font-size:12px;background:var(--danger);color:#fff}
+.mgSwatches{display:flex;gap:8px;flex-wrap:wrap}
+.mgSwatches button{width:38px;height:38px;border-radius:50%;padding:0;border:2px solid transparent}
+.mgSwatches button.on{border-color:var(--text)}
+.mgGly{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.mgGly button{aspect-ratio:1;font-size:22px;padding:0;border-radius:12px;background:var(--surface2)}
+.mgGly button.on{outline:2px solid var(--accent)}
+.danger{background:var(--danger)!important;color:#fff!important}
+.mgMenu button.dng{color:var(--danger)}
+/* ----- public viewer ----- */
+#mgPubScreen{position:fixed;inset:0;z-index:86;display:none;flex-direction:column;max-width:640px;margin:0 auto;background:var(--bg);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#mgPubScreen.on{display:flex}
+#mgPubScreen .top{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:none;border-bottom:1px solid var(--border)}
+#mgPubScreen .top .ttl{flex:1;min-width:0}
+#mgPubScreen .top .ttl b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mgPubScreen .top .ttl small{color:var(--muted);font-size:12px}
+#mgPubScreen .ib{background:var(--surface2);color:var(--text);width:40px;height:40px;padding:0;border-radius:12px;font-size:18px;display:grid;place-items:center}
+#mgPubScreen .stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
+#mgPubScreen .stage.drag{cursor:grabbing}
+#mgPubScreen .mgBoard{position:absolute;width:auto;min-width:0;aspect-ratio:auto;touch-action:none;transform-origin:50% 50%;will-change:transform}
+#mgPubScreen .veil{position:absolute;top:0;bottom:0;width:50%;display:grid;place-items:center;text-align:center;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--muted);font-size:13px;font-weight:700;z-index:30}
+#mgPubScreen .veil.c{top:30%;bottom:auto;height:40%;width:32%;left:34%;border-radius:22px;z-index:31}
+#mgPubScreen .zc{display:flex;gap:8px;justify-content:center;align-items:center;padding:10px 12px;flex:none;border-top:1px solid var(--border);flex-wrap:wrap}
+#mgPubScreen .zc button{background:var(--surface2);color:var(--text);padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px;min-width:44px}
+#mgPubScreen .hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#222;color:#fff;font-size:13px;padding:7px 14px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .4s;white-space:nowrap;z-index:5}
+#mgPubScreen .hint.on{opacity:.92}
+#mgPubScreen .empty{margin:auto;color:var(--muted);text-align:center;padding:30px}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.SlateMergeView) return;
+  const SM = window.SlateMerge, SS = window.SlateMergeScreen;
+  if (!SM || !SS || typeof sb === 'undefined'){ console.warn('[slate merge] block 3 needs blocks 1 and 2 first'); return; }
+
+  /* ---------- helpers ---------- */
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const ago = iso => { const s = Math.max(1, (Date.now() - new Date(iso)) / 1000); if (s < 60) return 'just now'; const m = s / 60; if (m < 60) return Math.floor(m) + 'm ago'; const h = m / 60; if (h < 24) return Math.floor(h) + 'h ago'; return Math.floor(h / 24) + 'd ago'; };
+  const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  const cur = () => SS.current();
+  const sheet = (id, title, hint) => { const d = mk('dialog', 'abSheet mgxDlg'); d.id = id; d.append(mk('h2', '', title)); if (hint) d.append(mk('p', 'hint', hint)); document.body.appendChild(d); return d; };
+  const closeRow = (d, extra) => { const r = mk('div', 'row'), c = mk('button', 'ghost', 'Close'); c.onclick = () => d.close(); r.append(c, ...(extra || [])); return r; };
+  function confirmDlg(title, text, ok, danger){
+    return new Promise(res => {
+      const d = mk('dialog'); let done = false; const fin = v => { if (done) return; done = true; d.close(); d.remove(); res(v); };
+      const row = mk('div', 'row'), a = mk('button', 'ghost', 'Cancel'), b = mk('button', danger ? 'danger' : '', ok); a.onclick = () => fin(false); b.onclick = () => fin(true); row.append(a, b);
+      const p = mk('p', 'hint', text); p.style.whiteSpace = 'pre-line'; d.append(mk('h2', '', title), p, row); d.addEventListener('cancel', () => fin(false)); document.body.appendChild(d); d.showModal();
+    });
+  }
+  const regionName = (r, V) => r === 'center' ? 'the shared middle' : r === V.me.side ? 'your side' : SS.uname(V.partner.user_id) + '’s side';
+
+  /* ---------- cover ---------- */
+  const COV = [['#7c5cff', '#ff8fd8'], ['#2fa36f', '#a8e6c3'], ['#2f7cf0', '#9fe8ff'], ['#e89a10', '#ffd35a'], ['#ef4a4a', '#ffb3cc'], ['#6b4eff', '#2a2260'], ['#14b8a6', '#a7f3d0'], ['#334155', '#94a3b8']];
+  const GLY = ['🧩', '💞', '🌙', '⭐', '🌈', '🔥', '🌊', '🍀', '🦋', '🎈', '🪐', '☕'];
+  const covOf = d => { const bg = Number.isInteger(d && d.bg) && d.bg >= 0 && d.bg < COV.length ? d.bg : 0; return { bg, glyph: GLY.includes(d && d.glyph) ? d.glyph : '🧩' }; };
+  function coverEl(d, size){
+    const c = covOf(d), e = mk('div', 'mgCov'); e.style.background = 'linear-gradient(135deg,' + COV[c.bg][0] + ',' + COV[c.bg][1] + ')'; if (size) e.style.width = e.style.height = size + 'px';
+    e.append(mk('span', '', c.glyph)); return e;
+  }
+  function applyCover(V){
+    const top = document.querySelector('#mgScreen .mgTop'), it = V.items.get('center|__cover');
+    if (it && !it.deleted){ const c = covOf(it.data); top.classList.add('cov'); top.style.setProperty('--cv1', COV[c.bg][0]); top.style.setProperty('--cv2', COV[c.bg][1]); }
+    else top.classList.remove('cov');
+  }
+  /* covers in the Merged list (block 1 draws avatars; swap in the cover when there is one) */
+  (function(){
+    const dlg = document.getElementById('mgReqDlg'); if (!dlg) return;
+    const list = dlg.querySelector('.mgList'); if (!list) return;
+    new MutationObserver(() => {
+      const tab = dlg.querySelector('.mgTab.on'); if (!tab || !/^Merged/.test(tab.textContent)) return;
+      [...list.querySelectorAll('.mgRow')].forEach((row, i) => { const m = SM.merges[i], av = row.firstElementChild; if (m && m.cover && av && !av.classList.contains('mgCov')){ const c = coverEl(m.cover, 46); row.replaceChild(c, av); } });
+    }).observe(list, { childList: true });
+  })();
+
+  /* ---------- on every open: cover, timeline events, menu items ---------- */
+  SS.onOpen(V => {
+    V._ev = V._ev || new Map();
+    const h = (V2, d) => { (d.events || []).forEach(e => V2._ev.set(e.id, e)); applyCover(V2); };
+    SS.onSync(h); h(V, { events: V.events });
+  });
+
+  /* ---------- hide / show an item on the public view ---------- */
+  SS.addItemAction({
+    when: (it, V) => !it.deleted && (it.region === 'center' || it.region === V.me.side),
+    label: it => it.hidden ? '🙈 Hidden · show' : '👁 Public · hide',
+    run: it => { const nh = !it.hidden; it.hidden = nh; SS.redraw(); SS.send({ region: it.region, id: it.id, op: 'upsert', kind: it.kind, data: it.data, baseRev: () => it.rev, hidden: nh, it, prev: it.data }); say(nh ? 'Hidden from the public view' : 'Visible on the public view'); }
+  });
+
+  /* ---------- history, undo, restore ---------- */
+  const histDlg = sheet('mgHistDlg', 'History & restore', 'Everything that changed, and who did it. Nothing is ever lost.');
+  const hChips = mk('div', 'chips'), hBody = mk('div', 'body');
+  histDlg.append(hChips, hBody, closeRow(histDlg));
+  const H = { filter: 'all', items: [], end: false, loading: false };
+  const FILTERS = [['all', 'Everything'], ['mine', 'My side'], ['theirs', 'Their side'], ['shared', 'Shared middle'], ['deleted', 'Deleted']];
+  function openHistory(){ H.filter = 'all'; H.items = []; H.end = false; paintHist(); if (!histDlg.open) histDlg.showModal(); loadHist(true); }
+  async function loadHist(reset){
+    const V = cur(); if (!V || H.loading || H.filter === 'deleted') return; H.loading = true;
+    if (reset){ H.items = []; H.end = false; }
+    const region = H.filter === 'mine' ? V.me.side : H.filter === 'theirs' ? (V.me.side === 'left' ? 'right' : 'left') : H.filter === 'shared' ? 'center' : null;
+    const { data, error } = await sb.rpc('merge_history', { p_merge: V.id, p_region: region, p_item: null, p_before_seq: H.items.length ? H.items[H.items.length - 1].seq : null, p_limit: 30 });
+    H.loading = false;
+    if (error) return say(SS.errMsg(error));
+    H.items.push(...(data || [])); if (!data || data.length < 30) H.end = true; paintHist();
+  }
+  function miniAny(snap){
+    if (snap && snap.kind === 'cover'){ const w = mk('div', 'mgMini'); const c = coverEl(snap.data); c.style.cssText += ';position:absolute;inset:14%;width:auto;height:auto'; if (snap.deleted) w.classList.add('del'); w.append(c); return w; }
+    return SS.mini(snap);
+  }
+  function describeH(c, V){
+    const who = c.actor === V.me.user_id ? 'You' : (c.actor_username || SS.uname(c.actor)), k = (c.after || c.before || {}).kind;
+    const noun = k === 'cover' ? 'the cover' : k === 'charm' ? 'a charm' : k === 'note' ? 'a note' : 'a bubble';
+    const where = k === 'cover' ? '' : ' on ' + regionName(c.region, V).replace(/^your side$/, 'your side');
+    if (c.op === 'region_restore') return who + ' restored ' + regionName(c.region, V) + ' to an earlier time';
+    if (c.op === 'revert') return who + ' undid a change to ' + noun;
+    if (c.op === 'delete') return who + ' deleted ' + noun + where;
+    if (c.op === 'restore' || (c.before && c.before.deleted && c.after && !c.after.deleted)) return who + ' restored ' + noun + where;
+    if (!c.before) return who + ' added ' + noun + where;
+    const a = c.after.data || {}, b = c.before.data || {};
+    return who + (a.txt !== b.txt || a.c !== b.c || a.bg !== b.bg || a.glyph !== b.glyph ? ' edited ' : ' moved or resized ') + noun + where;
+  }
+  const canRestoreRegion = (r, V) => r === 'center' || r === V.me.side;
+  function paintHist(){
+    const V = cur(); if (!V) return;
+    hChips.replaceChildren(...FILTERS.map(([k, t]) => { const b = mk('button', H.filter === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { H.filter = k; H.items = []; H.end = false; paintHist(); loadHist(true); }; return b; }));
+    if (H.filter === 'deleted') return paintDeleted(V);
+    if (!H.items.length){ hBody.replaceChildren(mk('div', 'mgEmpty', H.loading ? 'Loading…' : 'Nothing here yet')); return; }
+    const nodes = H.items.map(c => {
+      const el = mk('div', 'mgCard mgH' + (c.reverted_by ? ' undone' : '')), p = mk('p', '', describeH(c, V));
+      if (c.status !== 'applied') p.append(mk('span', 'tag', c.status === 'pending' ? 'Waiting' : c.status === 'rejected' ? 'Rejected' : 'Withdrawn')); else if (c.reverted_by) p.append(mk('span', 'tag', 'Undone'));
+      el.append(p, mk('div', 'meta', ago(c.created_at)));
+      if (c.op !== 'region_restore'){ const ba = mk('div', 'ba'), A = mk('div'), B = mk('div'); A.append(miniAny(c.before), mk('small', '', 'Before')); B.append(miniAny(c.after), mk('small', '', 'After')); ba.append(A, mk('div', 'ar', '→'), B); el.append(ba); }
+      const act = mk('div', 'act'), btn = (t, cls, fn) => { const b = mk('button', cls, t); b.type = 'button'; b.onclick = async () => { act.querySelectorAll('button').forEach(x => x.disabled = true); await fn(); act.querySelectorAll('button').forEach(x => x.disabled = false); }; act.append(b); };
+      if (c.status === 'applied' && !c.reverted_by && c.op !== 'revert') btn('Undo this', '', () => undo(c, false));
+      if (c.status === 'applied' && c.op !== 'revert' && canRestoreRegion(c.region, V) && c.applied_seq != null) btn('Restore ' + regionName(c.region, V) + ' to before this', 'ghost', () => restoreRegion(c, V));
+      if (act.childElementCount) el.append(act); return el;
+    });
+    if (!H.end){ const more = mk('button', 'ghost', H.loading ? 'Loading…' : 'Load older'); more.type = 'button'; more.onclick = () => loadHist(false); nodes.push(more); }
+    hBody.replaceChildren(...nodes);
+  }
+  function paintDeleted(V){
+    const del = [...V.items.values()].filter(i => i.deleted).sort((a, b) => b.seq - a.seq);
+    if (!del.length){ hBody.replaceChildren(mk('div', 'mgEmpty', 'No deleted items')); return; }
+    hBody.replaceChildren(...del.map(it => {
+      const el = mk('div', 'mgCard mgH'), pm = SS.perms(it.region);
+      el.append(mk('p', '', (it.kind === 'charm' ? 'A charm' : it.kind === 'note' ? 'A note' : 'A bubble') + ' deleted from ' + regionName(it.region, V)), mini1(it));
+      const act = mk('div', 'act'), b = mk('button', '', 'Restore'); b.type = 'button';
+      if (!pm || !pm.edit){ b.disabled = true; el.append(mk('div', 'meta', 'Only ' + (it.region === V.me.side ? 'you' : SS.uname(V.partner.user_id)) + ' can restore this.')); }
+      b.onclick = () => { it.deleted = false; SS.redraw(); SS.send({ region: it.region, id: it.id, op: 'restore', kind: it.kind, baseRev: () => it.rev, it }); say('Restored'); setTimeout(() => paintHist(), 300); };
+      act.append(b); el.append(act); return el;
+    }));
+  }
+  const mini1 = it => SS.mini({ kind: it.kind, data: it.data, deleted: false });
+  async function undo(c, force){
+    const V = cur(); if (!V) return;
+    const { data, error } = await sb.rpc('merge_revert_change', { p_change: c.id, p_force: !!force, p_op_id: uuid() });
+    if (error) return say(SS.errMsg(error));
+    if (data && data.ok === false){
+      if (data.error === 'conflict'){ if (await confirmDlg('Changed since', 'This item was changed again after that edit. Undo anyway? The newer change stays in the history.', 'Undo anyway', false)) return undo(c, true); return; }
+      return say('That can’t be undone any more');
+    }
+    say('Undone'); await SS.sync(false); loadHist(true);
+  }
+  async function restoreRegion(c, V){
+    const to = Math.max(0, (c.applied_seq != null ? c.applied_seq : c.seq) - 1), when = ago(c.created_at);
+    if (!await confirmDlg('Restore ' + regionName(c.region, V), 'Put ' + regionName(c.region, V) + ' back how it was just before this change (' + when + ')?\nLater changes there are undone, but you can undo this restore from the history.', 'Restore', false)) return;
+    const { data, error } = await sb.rpc('merge_restore_region', { p_merge: V.id, p_region: c.region, p_to_seq: to, p_batch: null });
+    if (error) return say(SS.errMsg(error));
+    say(data && data.restored ? 'Restored ' + data.restored + ' item' + (data.restored > 1 ? 's' : '') : 'Already how it was'); await SS.sync(true); loadHist(true);
+  }
+
+  /* ---------- cover & title ---------- */
+  const covDlg = sheet('mgCovDlg', 'Cover & title', 'You both can change these. Everyone who sees this Slate sees the cover.');
+  const cBody = mk('div', 'body'), cSave = mk('button', '', 'Save');
+  covDlg.append(cBody, closeRow(covDlg, [cSave]));
+  let CV = null;
+  function openCover(){
+    const V = cur(), it = V.items.get('center|__cover'), c = covOf(it && !it.deleted ? it.data : null);
+    CV = { title: V.merge.title || '', bg: c.bg, glyph: c.glyph }; paintCover(); covDlg.showModal();
+  }
+  function paintCover(){
+    const prev = coverEl({ bg: CV.bg, glyph: CV.glyph }, 96); prev.style.alignSelf = 'center';
+    const ti = mk('input'); ti.type = 'text'; ti.maxLength = 60; ti.placeholder = 'Give it a name (optional)'; ti.value = CV.title; ti.oninput = () => { CV.title = ti.value; };
+    const sw = mk('div', 'mgSwatches'); COV.forEach((c, i) => { const b = mk('button', CV.bg === i ? 'on' : ''); b.type = 'button'; b.style.background = 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')'; b.setAttribute('aria-label', 'Colour ' + (i + 1)); b.onclick = () => { CV.bg = i; paintCover(); }; sw.append(b); });
+    const gl = mk('div', 'mgGly'); GLY.forEach(g => { const b = mk('button', CV.glyph === g ? 'on' : '', g); b.type = 'button'; b.onclick = () => { CV.glyph = g; paintCover(); }; gl.append(b); });
+    cBody.replaceChildren(prev, mk('div', 'sec', 'Title'), ti, mk('div', 'sec', 'Colour'), sw, mk('div', 'sec', 'Symbol'), gl);
+  }
+  cSave.onclick = async () => {
+    const V = cur(); if (!V) return; cSave.disabled = true;
+    try {
+      const t = CV.title.trim() || null;
+      if ((V.merge.title || null) !== t){ const { error } = await sb.rpc('merge_set_title', { p_merge: V.id, p_title: t }); if (error) return say(SS.errMsg(error)); }
+      const it = V.items.get('center|__cover'), data = { bg: CV.bg, glyph: CV.glyph };
+      if (!it || it.deleted || JSON.stringify(covOf(it.data)) !== JSON.stringify(data)){
+        const local = it || { region: 'center', id: '__cover', kind: 'cover', data, hidden: false, rev: 0, seq: (V.since || 0) + 1000000, created_by: V.me.user_id, updated_by: V.me.user_id, updated_at: new Date().toISOString(), deleted: false };
+        const prev = local.data; local.data = data; local.deleted = false; SS.setLocal(local); applyCover(V);
+        await SS.send({ region: 'center', id: '__cover', op: 'upsert', kind: 'cover', data, baseRev: () => local.rev, it: local, prev });
+      }
+      say('Saved'); covDlg.close(); SS.sync(false);
+    } finally { cSave.disabled = false; }
+  };
+
+  /* ---------- milestones, shared charms, timeline ---------- */
+  const msDlg = sheet('mgMsDlg', 'Milestones & timeline', 'Things you reach together.');
+  const mBody = mk('div', 'body'); msDlg.append(mBody, closeRow(msDlg));
+  const charmName = k => { const P = window.CharmsPage, s = P && P.slots && P.slots.find(x => x.k === k); if (s) return s.n; const b = [...document.querySelectorAll('#charmTray .cho')].find(x => { const u = x.querySelector('use'); return u && (u.getAttribute('href') || '') === '#ch-' + k; }); return b ? b.title : k; };
+  const unclaimed = V => (V.milestones || []).filter(m => m.earned && m.reward_ref && !m.claimed_at).length;
+  function openMs(){ paintMs(); msDlg.showModal(); SS.sync(false).then(paintMs); }
+  function paintMs(){
+    const V = cur(); if (!V) return; const nodes = [];
+    nodes.push(mk('div', 'sec', 'Milestones'));
+    (V.milestones || []).forEach(m => {
+      const el = mk('div', 'mgMs'), top = mk('div', 'top'), left = mk('div'); left.append(mk('b', '', m.title), mk('small', '', m.achieved_at ? ' · reached ' + ago(m.achieved_at) : ' · ' + m.progress + ' of ' + m.target));
+      top.append(left);
+      if (m.earned && m.reward_ref){ if (m.claimed_at) top.append(mk('small', '', '✓ Badge claimed')); else { const b = mk('button', '', 'Claim badge'); b.type = 'button'; b.onclick = async () => { b.disabled = true; const { error } = await sb.rpc('merge_claim_reward', { p_merge: V.id, p_key: m.key }); if (error){ b.disabled = false; return say(SS.errMsg(error)); } say('Badge claimed 🎉'); await SS.sync(false); paintMs(); }; top.append(b); } }
+      el.append(top, mk('small', '', m.descr));
+      if (!m.achieved_at){ const bar = mk('div', 'mgBar2'), i = mk('i'); i.style.width = Math.round(100 * m.progress / m.target) + '%'; bar.append(i); el.append(bar); }
+      nodes.push(el);
+    });
+    nodes.push(mk('div', 'sec', 'Shared charms'));
+    nodes.push(mk('p', 'n', 'Charms placed in this Slate are shared with both of you. They always stay with whoever shared them.'));
+    const chr = mk('div', 'mgChr');
+    (V.charms || []).forEach(c => {
+      const e = mk('div', 'c'); e.title = charmName(c.key); e.append(SS.charmEl(c.key)); e.append(mk('small', '', c.duo ? 'both' : c.by === V.me.user_id ? 'you' : SS.uname(c.by)));
+      if (c.by === V.me.user_id && !c.duo){ const x = mk('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stop sharing'); x.onclick = async () => { const { data, error } = await sb.rpc('merge_unshare_charm', { p_merge: V.id, p_key: c.key }); if (error) return say(SS.errMsg(error)); if (data && data.error === 'in_use') return say('It’s on the Slate. Delete it from there first'); say('No longer shared'); await SS.sync(false); paintMs(); }; e.append(x); }
+      chr.append(e);
+    });
+    if (!(V.charms || []).length) chr.append(mk('p', 'n', 'None yet. Place a charm on the Slate to share it.'));
+    nodes.push(chr);
+    nodes.push(mk('div', 'sec', 'Timeline'));
+    const ev = [...(V._ev ? V._ev.values() : [])].sort((a, b) => b.seq - a.seq);
+    const TXT = e => { const w = e.actor === V.me.user_id ? 'You' : SS.uname(e.actor), p = e.payload || {}; switch (e.type){
+      case 'merged': return ['🧩', 'Slates merged']; case 'milestone': return ['🏆', 'Milestone: ' + (p.title || 'reached')];
+      case 'charm': return ['✨', 'A charm was shared: ' + charmName(p.charm || '')]; case 'charm_removed': return ['✨', w + ' stopped sharing a charm'];
+      case 'title': return ['✏️', p.title ? w + ' named it “' + p.title + '”' : w + ' removed the name'];
+      case 'permission': return ['🔑', w + ' changed edit permissions (' + (p.grant_mode === 'none' ? 'off' : p.grant_mode === 'approval' ? 'ask first' : 'allowed') + ')'];
+      default: return ['•', e.type]; } };
+    ev.forEach(e => { const [ic, tx] = TXT(e), row = mk('div', 'mgTl'), d = mk('div'); d.append(document.createTextNode(tx), mk('small', '', ago(e.created_at))); row.append(mk('i', '', ic), d); nodes.push(row); });
+    mBody.replaceChildren(...nodes);
+  }
+
+  /* ---------- privacy & public view ---------- */
+  const prDlg = sheet('mgPrDlg', 'Privacy & public view', 'You decide what the world can see. Each of you chooses for yourselves.');
+  const pBody = mk('div', 'body'); prDlg.append(pBody, closeRow(prDlg));
+  function openPriv(){ paintPriv(); prDlg.showModal(); }
+  function paintPriv(){
+    const V = cur(); if (!V) return; const pn = SS.uname(V.partner.user_id);
+    const sw = (label, sub, on, fn) => { const l = mk('label', 'ck'), i = mk('input'); i.type = 'checkbox'; i.checked = !!on; i.onchange = async () => { i.disabled = true; const ok = await fn(i.checked); i.disabled = false; if (!ok) i.checked = !i.checked; }; const d = mk('div'); d.append(mk('div', '', label), mk('p', 'n', sub)); l.append(i, d); return l; };
+    const save = async patch => { const { error } = await sb.rpc('merge_set_settings', { p_merge: V.id, p_patch: patch }); if (error){ say(SS.errMsg(error)); return false; } await SS.sync(true); setTimeout(paintPriv, 50); return true; };
+    const bothC = V.me.public_center && V.partner.public_center;
+    pBody.replaceChildren(
+      sw('Show my side to everyone', 'Anyone signed in to Absol can view your side, except people either of you has blocked. Items ' + pn + ' adds to your side stay hidden until you show them.', V.me.public_section, v => save({ public_section: v })),
+      sw('Show the shared middle', 'The middle is only public when both of you agree. ' + pn + ' has ' + (V.partner.public_center ? 'agreed' : 'not agreed') + '.' + (bothC ? ' It is public now.' : ''), V.me.public_center, v => save({ public_center: v })),
+      mk('p', 'n', 'Hide single items: in Edit mode, tap an item and choose “Hide” under the board. Hidden items are always visible to the two of you.'),
+      (() => { const b = mk('button', '', 'Preview what the public sees'); b.type = 'button'; b.onclick = () => { prDlg.close(); openPublic(V.id); }; return b; })());
+  }
+
+  /* ---------- unmerge, with clear ownership ---------- */
+  const unDlg = sheet('mgUnDlg', 'Unmerge Slates', '');
+  const uBody = mk('div', 'body'), uGo = mk('button', 'danger', 'Unmerge'); unDlg.append(uBody, closeRow(unDlg, [uGo]));
+  let UN = null;
+  function openUnmerge(){
+    const V = cur(), pn = SS.uname(V.partner.user_id); UN = { copies: true, sure: false };
+    const ul = mk('div', 'body'); ul.style.gap = '6px';
+    [['Your side', 'stays yours.'], [pn + '’s side', 'stays theirs. You don’t get a copy.'], ['Shared middle', 'everything goes to whoever added it. Cover, timeline and badges are copied to both of you.'], ['Charms', 'stay with whoever shared them.'], ['History', 'is kept for 90 days so nothing gets lost by accident.']]
+      .forEach(([a, b]) => { const p = mk('p', 'n'); p.append(mk('b', '', a + ' '), document.createTextNode(b)); p.querySelector('b').style.color = 'var(--text)'; ul.append(p); });
+    const c1 = mk('label', 'ck'), i1 = mk('input'); i1.type = 'checkbox'; i1.checked = true; i1.onchange = () => { UN.copies = i1.checked; }; c1.append(i1, mk('span', '', 'Also keep a copy of what ' + pn + ' added to the middle'));
+    const c2 = mk('label', 'ck'), i2 = mk('input'); i2.type = 'checkbox'; i2.onchange = () => { UN.sure = i2.checked; uGo.disabled = !i2.checked; }; c2.append(i2, mk('span', '', 'I understand ' + pn + ' will be told and the merged Slate will close for both of us.'));
+    uGo.disabled = true; uBody.replaceChildren(mk('p', 'n', 'Either of you can unmerge at any time. Here is exactly what happens:'), ul, c1, c2); unDlg.showModal();
+  }
+  uGo.onclick = async () => {
+    const V = cur(); if (!V || !UN.sure) return; uGo.disabled = true;
+    const { data, error } = await sb.rpc('merge_unmerge', { p_merge: V.id, p_keep_copies: UN.copies });
+    if (error){ uGo.disabled = false; return say(SS.errMsg(error)); }
+    const id = V.id; unDlg.close(); SS.close(true); SM.refresh(); say('Unmerged'); importArchive(id);
+  };
+
+  /* bring your things back to your personal Slate (it stores items on this device, so it reloads once) */
+  const impDlg = sheet('mgImpDlg', 'Your things are back', '');
+  const iBody = mk('div', 'body'), iBtn = mk('button', '', 'Refresh my Slate'); iBtn.onclick = () => { try { sessionStorage.setItem('mg-imp-reload', '1'); } catch (e) {} location.reload(); };
+  impDlg.append(iBody, closeRow(impDlg, [iBtn])); impDlg.addEventListener('cancel', e => { /* closing is fine: items are already saved */ });
+  async function importArchive(mergeId){
+    const { data: s, error } = await sb.rpc('merge_claim_archive', { p_merge: mergeId });
+    if (error) return say(/expired/.test(String(error.message)) ? 'That merged Slate expired after 90 days' : SS.errMsg(error));
+    const uid = me.id, pre = 'mg' + String(mergeId).replace(/-/g, '').slice(0, 6), rd = k => { try { return JSON.parse(localStorage.getItem(k + uid) || '[]'); } catch (e) { return []; } };
+    const ch = rd('absol-slate:'), tx = rd('absol-slate-x:'), have = new Set([...ch, ...tx].map(i => i.id));
+    const conv = (d, reg) => { let x, y; if (reg === 'center'){ x = .25 + (d.x - .39) / .22 * .5; y = .3 + (d.y - .35) / .3 * .4; } else { x = (d.x - (reg === 'left' ? 0 : .5)) * 2; y = d.y; } return { x: +clamp(x, .06, .94).toFixed(3), y: +clamp(y, .06, .94).toFixed(3), s: +clamp(d.s * (reg === 'center' ? 2.2 : 2), .1, .6).toFixed(3), r: d.r || 0 }; };
+    let nC = 0, nT = 0, skip = 0; const cnt = { section: 0, center_owned: 0, center_copies: 0 };
+    [['section', s.side], ['center_owned', 'center'], ['center_copies', 'center']].forEach(([k, reg]) => (s[k] || []).forEach(it => {
+      const id = pre + it.id, d = it.data || {}; if (have.has(id)) return;
+      if (it.kind === 'charm'){ if (ch.length >= 40){ skip++; return; } ch.push({ id, c: d.c, ...conv(d, reg) }); nC++; }
+      else { if (tx.length >= 30){ skip++; return; } tx.push({ id, k: it.kind, c: d.c, txt: String(d.txt || '').slice(0, 100), ...conv(d, reg) }); nT++; }
+      have.add(id); cnt[k]++;
+    }));
+    try { localStorage.setItem('absol-slate:' + uid, JSON.stringify(ch)); localStorage.setItem('absol-slate-x:' + uid, JSON.stringify(tx)); } catch (e) { return say('Couldn’t save to this device'); }
+    const pn = (s.partner && s.partner.username) || 'your partner', why = s.reason === 'account_deleted' ? pn + ' deleted their account. Your side and the shared middle were kept for you.' : 'Your merged Slate with ' + pn + ' has ended.';
+    const lines = [why, '', 'Added to your Slate: ' + nC + ' charm' + (nC === 1 ? '' : 's') + ' and ' + nT + ' note' + (nT === 1 ? '' : 's') + ' or bubble' + (nT === 1 ? '' : 's') + '.',
+      '• Your side: ' + cnt.section, '• Shared middle, added by you: ' + cnt.center_owned, '• Shared middle, added by ' + pn + ' (copies): ' + cnt.center_copies];
+    if (skip) lines.push('', skip + ' didn’t fit because your Slate is full. They’re kept for 90 days. Make room and import again from Merged Slates.');
+    lines.push('', 'Your Slate refreshes once so you can see them.');
+    iBody.replaceChildren(...lines.map(t => { const p = mk('p', 'n', t || ' '); return p; })); impDlg.showModal(); SM.refresh();
+  }
+
+  /* anything that ended while you were away (their unmerge, or a deleted account) */
+  let arch = null;
+  async function checkArchives(){
+    try {
+      const { data, error } = await sb.rpc('merge_list_mine'); if (error || !data) return;
+      let seen = []; try { seen = JSON.parse(sessionStorage.getItem('mg-arch-asked') || '[]'); } catch (e) {}
+      const a = (data.archives || []).find(x => !seen.includes(x.merge_id)); if (!a || arch) return;
+      seen.push(a.merge_id); try { sessionStorage.setItem('mg-arch-asked', JSON.stringify(seen)); } catch (e) {}
+      arch = a; const nm = a.partner_username || 'Your partner';
+      if (await confirmDlg('A merged Slate ended', 'Your merged Slate with ' + nm + ' has ended. Bring your things back to your own Slate? They stay available for a while if you choose later.', 'Bring them back', false)) await importArchive(a.merge_id);
+      arch = null;
+    } catch (e) { arch = null; }
+  }
+  let chkT = null; SM.onChange(() => { clearTimeout(chkT); chkT = setTimeout(checkArchives, 600); });
+  try { if (sessionStorage.getItem('mg-imp-reload')){ sessionStorage.removeItem('mg-imp-reload'); setTimeout(() => say('Your Slate is up to date'), 1200); } } catch (e) {}
+
+  /* ---------- public viewer: random starting side, pinch to reveal the whole square ---------- */
+  const pub = mk('div'); pub.id = 'mgPubScreen';
+  const pBack = mk('button', 'ib', '←'), pTt = mk('div', 'ttl'), pT = mk('b'), pS = mk('small'), pInfo = mk('button', 'ib', 'ℹ'); pBack.setAttribute('aria-label', 'Back'); pInfo.setAttribute('aria-label', 'About this Slate');
+  pTt.append(pT, pS); const pTop = mk('div', 'top'); pTop.append(pBack, pTt, pInfo);
+  const stage = mk('div', 'stage'), pBoard = mk('div', 'mgBoard'), pHint = mk('div', 'hint', 'Pinch out to see the whole Slate');
+  const zc = mk('div', 'zc'); pub.append(pTop, stage, zc); stage.append(pBoard, pHint); document.body.appendChild(pub);
+  const PV = { d: null, sc: 1, tx: 0, ty: 0, B: 0, vw: 0, vh: 0, focus: 'left', pts: new Map(), last: 0 };
+  const zbtn = (t, label, fn) => { const b = mk('button', '', t); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.onclick = fn; return b; };
+  function pvLayout(){
+    PV.vw = stage.clientWidth; PV.vh = stage.clientHeight; PV.B = Math.max(160, Math.min(PV.vw, PV.vh));
+    pBoard.style.width = pBoard.style.height = PV.B + 'px'; pBoard.style.left = (PV.vw - PV.B) / 2 + 'px'; pBoard.style.top = (PV.vh - PV.B) / 2 + 'px';
+  }
+  function pvClamp(){
+    const S = PV.B * PV.sc, mx = Math.max(0, (S - PV.vw) / 2), my = Math.max(0, (S - PV.vh) / 2);
+    PV.tx = clamp(PV.tx, -mx, mx); PV.ty = clamp(PV.ty, -my, my);
+  }
+  function pvApply(anim){ pvClamp(); pBoard.style.transition = anim ? 'transform .35s cubic-bezier(.2,.8,.2,1)' : 'none'; pBoard.style.transform = 'translate(' + PV.tx + 'px,' + PV.ty + 'px) scale(' + PV.sc + ')'; }
+  function pvZoomAt(px, py, ns){ ns = clamp(ns, 1, 4); const k = ns / PV.sc; PV.tx = px - (px - PV.tx) * k; PV.ty = py - (py - PV.ty) * k; PV.sc = ns; }
+  function pvFocus(side, anim){
+    const k = Math.min(PV.vw / (PV.B * .5), PV.vh / PV.B), cx = side === 'left' ? .25 : .75;
+    PV.focus = side; PV.sc = clamp(k, 1, 4); PV.tx = -(cx - .5) * PV.B * PV.sc; PV.ty = 0; pvApply(anim);
+  }
+  const pvFull = anim => { PV.sc = 1; PV.tx = 0; PV.ty = 0; pvApply(anim); };
+  const pvAtFull = () => PV.sc < 1.08;
+  const pvBoth = () => PV.d && PV.d.sections.every(s => s.public);
+  function pvButtons(){
+    const nodes = [zbtn('−', 'Zoom out', () => { const c = PV.sc; pvZoomAt(0, 0, c / 1.5); pvApply(true); }), zbtn('⤢ Whole Slate', 'Show the whole Slate', () => pvFull(true)),
+      zbtn('＋', 'Zoom in', () => { pvZoomAt(0, 0, PV.sc * 1.5); pvApply(true); })];
+    if (pvBoth()) nodes.splice(2, 0, zbtn('◐ Other side', 'Switch side', () => pvFocus(PV.focus === 'left' ? 'right' : 'left', true)));
+    zc.replaceChildren(...nodes);
+  }
+  function pvDraw(d){
+    PV.d = d; pT.textContent = d.merge.title || (d.sections[0].username + ' & ' + d.sections[1].username); pS.textContent = d.sections[0].username + ' & ' + d.sections[1].username;
+    pBoard.replaceChildren();
+    const sec = (s, cls) => { const e = mk('div', 'mgSec ' + cls), w = mk('span', 'who', s.username); e.append(w); pBoard.append(e); return e; };
+    sec(d.sections[0], 'left'); sec(d.sections[1], 'right');
+    const lay = () => { const l = mk('div', 'mgLayer'); pBoard.append(l); return l; };
+    const put = (l, items) => (items || []).forEach(it => { const e = SS.bare(it.kind, it.data); const dt = it.data; e.style.left = dt.x * 100 + '%'; e.style.top = dt.y * 100 + '%'; e.style.width = dt.s * 100 + '%'; e.style.transform = 'translate(-50%,-50%) rotate(' + dt.r + 'deg)'; l.append(e); });
+    const LL = lay(), LR = lay(); put(LL, d.sections[0].items); put(LR, d.sections[1].items);
+    const cen = mk('div', 'mgCenter'); cen.append(mk('span', '', 'Shared')); pBoard.append(cen); const LC = lay(); put(LC, d.center.items);
+    d.sections.forEach((s, i) => { if (!s.public){ const v = mk('div', 'veil', '🔒 ' + s.username + '’s side is private'); v.style[i ? 'right' : 'left'] = '0'; pBoard.append(v); } });
+    if (!d.center.public){ const v = mk('div', 'veil c', '🔒'); pBoard.append(v); }
+    const first = d.sections.find(s => s.owner === d.first_owner) || d.sections.find(s => s.public) || d.sections[0];
+    pvLayout(); pvButtons(); pvFocus(first.side, false);
+    pHint.classList.add('on'); clearTimeout(PV.ht); PV.ht = setTimeout(() => pHint.classList.remove('on'), 3200);
+  }
+  async function openPublic(id){
+    const { data, error } = await sb.rpc('merge_public_view', { p_merge: id });
+    if (error || !data){ say(/not_found|merge:/.test(String((error && error.message) || '')) || !data ? 'This merged Slate is private or no longer available' : SS.errMsg(error)); return; }
+    pub.classList.add('on'); requestAnimationFrame(() => pvDraw(data));
+  }
+  pBack.onclick = () => pub.classList.remove('on');
+  pInfo.onclick = () => {
+    const d = PV.d; if (!d) return; const dl = sheet('mgPubInfo', d.merge.title || 'About this Slate', ''); dl.addEventListener('close', () => dl.remove());
+    const b = mk('div', 'body'); b.append(mk('div', 'sec', 'Milestones'));
+    (d.milestones || []).forEach(m => b.append(mk('p', 'n', '🏆 ' + m.title + ' · ' + ago(m.achieved_at)))); if (!(d.milestones || []).length) b.append(mk('p', 'n', 'None yet'));
+    b.append(mk('div', 'sec', 'Timeline'));
+    (d.timeline || []).slice().reverse().forEach(e => { const p = e.payload || {}; b.append(mk('p', 'n', (e.type === 'merged' ? '🧩 Slates merged' : e.type === 'milestone' ? '🏆 ' + (p.title || 'Milestone') : e.type === 'charm' ? '✨ A charm was shared' : e.type) + ' · ' + ago(e.created_at))); });
+    dl.append(b, closeRow(dl)); dl.showModal();
+  };
+  /* gestures: one finger pans, two fingers pinch, wheel zooms, double-tap switches between one side and the whole square */
+  const rel = e => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left - PV.vw / 2, y: e.clientY - r.top - PV.vh / 2 }; };
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId); PV.pts.set(e.pointerId, rel(e)); stage.classList.add('drag');
+    if (PV.pts.size === 1){ const n = Date.now(); if (n - PV.last < 320){ const p = rel(e); if (pvAtFull()) pvFocus(PV.focus, true); else pvFull(true); PV.last = 0; } else PV.last = n; }
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!PV.pts.has(e.pointerId)) return;
+    const old = PV.pts.get(e.pointerId), now = rel(e);
+    if (PV.pts.size === 1){ PV.tx += now.x - old.x; PV.ty += now.y - old.y; PV.pts.set(e.pointerId, now); pvApply(false); return; }
+    const others = [...PV.pts.entries()].filter(([k]) => k !== e.pointerId).map(([, v]) => v), o = others[0];
+    const d0 = Math.hypot(old.x - o.x, old.y - o.y) || 1, d1 = Math.hypot(now.x - o.x, now.y - o.y) || 1;
+    const m0 = { x: (old.x + o.x) / 2, y: (old.y + o.y) / 2 }, m1 = { x: (now.x + o.x) / 2, y: (now.y + o.y) / 2 };
+    PV.tx += m1.x - m0.x; PV.ty += m1.y - m0.y; pvZoomAt(m1.x, m1.y, PV.sc * d1 / d0); PV.pts.set(e.pointerId, now); pvApply(false);
+  });
+  const pvUp = e => { PV.pts.delete(e.pointerId); if (!PV.pts.size) stage.classList.remove('drag'); if (PV.sc < 1.02) pvFull(true); };
+  stage.addEventListener('pointerup', pvUp); stage.addEventListener('pointercancel', pvUp);
+  stage.addEventListener('wheel', e => { e.preventDefault(); const p = rel(e); pvZoomAt(p.x, p.y, PV.sc * Math.exp(-e.deltaY * .0018)); pvApply(false); }, { passive: false });
+  window.addEventListener('resize', () => { if (pub.classList.contains('on') && PV.d){ pvLayout(); pvAtFull() ? pvFull(false) : pvApply(false); } });
+  document.addEventListener('keydown', e => { if (!pub.classList.contains('on')) return; if (e.key === 'Escape') pub.classList.remove('on'); if (e.key === '+' || e.key === '='){ pvZoomAt(0, 0, PV.sc * 1.3); pvApply(true); } if (e.key === '-'){ pvZoomAt(0, 0, PV.sc / 1.3); pvApply(true); } });
+
+  /* someone's public merged Slates (chat menu) */
+  async function openPublicList(peer){
+    const { data, error } = await sb.rpc('merge_public_list', { p_user: peer });
+    if (error) return say(SS.errMsg(error));
+    if (!data || !data.length) return say('No public merged Slates');
+    const d = sheet('mgPubList', 'Merged Slates', 'Public merged Slates'); d.addEventListener('close', () => d.remove());
+    const b = mk('div', 'body');
+    data.forEach(m => { const row = mk('div', 'mgRow'), mid = mk('div', 'mgMid'); row.append(coverEl(m.cover, 46)); mid.append(mk('b', '', m.title || ('With ' + m.partner_username)), mk('small', '', 'With ' + m.partner_username)); const go = mk('button', '', 'View'); go.type = 'button'; go.onclick = () => { d.close(); openPublic(m.id); }; row.append(mid, go); b.append(row); });
+    d.append(b, closeRow(d)); d.showModal();
+  }
+  (function hookMenu(){
+    const menu = document.getElementById('menu'); if (!menu || menu.querySelector('[data-a="mergepub"]')) return;
+    const b = mk('button', '', '🧩 Their merged Slates'); b.dataset.a = 'mergepub';
+    const after = menu.querySelector('[data-a="merge"]') || menu.querySelector('[data-a="search"]'); if (after) after.after(b); else menu.prepend(b);
+    const prev = menu.onclick;
+    menu.onclick = e => { const bt = e.target.closest('button'); if (bt && bt.dataset.a === 'mergepub'){ const w = document.getElementById('menuWrap'); if (w) w.hidden = true; try { if (!curGroup && current) openPublicList(current); } catch (er) {} return; } return prev ? prev.call(menu, e) : undefined; };
+  })();
+
+  /* ---------- menu entries inside a merged Slate ---------- */
+  SS.addMenu({ label: 'History & restore', run: openHistory });
+  SS.addMenu({ label: 'Cover & title', run: openCover });
+  SS.addMenu({ label: 'Milestones & timeline', badge: () => { const V = cur(); return V ? unclaimed(V) : 0; }, run: openMs });
+  SS.addMenu({ label: 'Privacy & public view', sub: () => { const V = cur(); return V && V.me.public_section ? 'Public' : 'Private'; }, run: openPriv });
+  SS.addMenu({ label: 'Preview public view', run: V => openPublic(V.id) });
+  SS.addMenu({ label: 'Unmerge…', run: openUnmerge });
+  /* mark Unmerge as a warning item once the menu is drawn */
+  new MutationObserver(() => { document.querySelectorAll('#mgScreen .mgMenu button').forEach(b => { if (/^Unmerge/.test(b.textContent)) b.classList.add('dng'); }); }).observe(document.querySelector('#mgScreen .mgMenu'), { childList: true });
+
+  window.SlateMergeView = { version: 3, openPublic, openPublicList, importArchive, checkArchives, coverEl, confirm: confirmDlg };
+})();
+</script>
 
 </body>
 </html>
