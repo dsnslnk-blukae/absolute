@@ -14949,6 +14949,672 @@ html body .top .searchpill{flex:1;min-width:0;display:flex;align-items:center;ju
   };
 })();
 </script>
+<!-- ============================================================================
+  ABSOL · SLATE MERGE · BLOCK 2  (the merged Slate: square board, editing, permissions, approvals, sync)
+  PASTE THIS WHOLE BLOCK just below Block 1, before the closing body tag.
+  Needs: Block 1, the merge SQL (5 migrations), and the Charms pages that are already in your file.
+  Nothing existing is edited.
+============================================================================ -->
+<style>
+html body #toast{z-index:200}
+#mgScreen{position:fixed;inset:0;z-index:85;display:none;flex-direction:column;max-width:640px;margin:0 auto;background:var(--surface);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#mgScreen.on{display:flex}
+#mgScreen .mgTop{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);flex:none}
+#mgScreen .mgTop .ttl{flex:1;min-width:0}
+#mgScreen .mgTop .ttl b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mgScreen .mgTop .ttl small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.mgLive{width:8px;height:8px;border-radius:50%;background:#7be0a8;flex:none}
+.mgLive[data-s="saving"]{background:var(--accent);animation:mgPulse 1s infinite}
+.mgLive[data-s="offline"]{background:var(--danger)}
+@keyframes mgPulse{50%{opacity:.35}}
+#mgScreen .iconbtn,#mgScreen .mgIc{background:var(--surface2);color:var(--text);width:40px;height:40px;padding:0;border-radius:12px;font-size:18px;display:grid;place-items:center}
+#mgScreen .mgBanner{display:none;margin:8px 12px 0;padding:9px 12px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);font-size:13px;font-weight:700;color:var(--text);cursor:pointer;align-items:center;gap:8px;flex:none}
+#mgScreen .mgBanner.on{display:flex}
+#mgScreen .mgBanner b{color:var(--accent)}
+.mgBoardWrap{flex:1;min-height:0;display:grid;place-items:center;padding:8px 12px}
+.mgBoard{position:relative;aspect-ratio:1;width:min(100%,calc(100dvh - 270px));min-width:240px;border-radius:24px;overflow:hidden;background:var(--surface2);border:1px solid var(--border);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mgBoard.edit{touch-action:none;border:1.5px dashed var(--accent)}
+.mgSec{position:absolute;top:0;bottom:0;width:50%}
+.mgSec.left{left:0;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 16%,var(--surface2)),var(--surface2))}
+.mgSec.right{right:0;background:linear-gradient(200deg,color-mix(in srgb,var(--accent2) 14%,var(--surface2)),var(--surface2))}
+.mgSec.right{border-left:1px solid color-mix(in srgb,var(--text) 14%,transparent)}
+.mgSec .who{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:86%;font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--bg) 70%,transparent);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mgSec .lock{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--muted);background:color-mix(in srgb,var(--bg) 70%,transparent);padding:3px 9px;border-radius:99px;white-space:nowrap;display:none}
+.mgBoard.edit .mgSec.locked{filter:saturate(.6) brightness(.92)}
+.mgBoard.edit .mgSec.locked .lock{display:block}
+.mgCenter{position:absolute;left:34%;top:30%;width:32%;height:40%;border-radius:22px;border:1.5px dashed color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--bg) 40%,transparent) inset}
+.mgCenter span{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--accent) 85%,var(--text))}
+.mgBoard.edit .mgCenter.locked{opacity:.6}
+.mgLayer{position:absolute;inset:0;pointer-events:none}
+.mgBoard.edit .chm.can,.mgBoard.edit .txm.can{pointer-events:auto}
+.mgBoard .txm.sel .chX,.mgBoard .txm.sel .chH{display:grid}
+.mgBoard .chm.sel .chX,.mgBoard .chm.sel .chH{display:grid}
+.mgBoard .sel{outline:1.5px dashed var(--accent);outline-offset:3px}
+.mgGhost{opacity:.62;outline:1.5px dashed var(--accent);outline-offset:3px;pointer-events:none!important}
+.mgGhost::after{content:"⏳";position:absolute;right:-6px;top:-6px;font-size:13px}
+.mgDelPend{opacity:.45}
+#mgScreen .mgInfo{min-height:20px;padding:0 14px 4px;font-size:12px;color:var(--muted);text-align:center;flex:none}
+#mgScreen .mgBar{display:flex;flex-direction:column;gap:8px;padding:8px 12px 12px;border-top:1px solid var(--border);flex:none}
+#mgScreen .mgRowB{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+#mgScreen .mgRowB button{padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px}
+#mgScreen .mgRowB button.alt{background:var(--surface2);color:var(--text)}
+#mgScreen .mgSeg{display:flex;background:var(--surface2);border-radius:14px;padding:3px;gap:2px}
+#mgScreen .mgSeg button{background:transparent;color:var(--muted);padding:7px 11px;font-size:12px;border-radius:11px}
+#mgScreen .mgSeg button.on{background:var(--accent);color:var(--accent-text)}
+.mgMenu{position:absolute;top:56px;right:10px;min-width:230px;z-index:5;background:var(--surface2);border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.5);overflow:hidden;display:none}
+.mgMenu.on{display:block}
+.mgMenu button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;color:var(--text);border-radius:0;padding:13px 16px}
+.mgMenu button small{color:var(--muted);font-size:11px}
+.mgMenu button i{font-style:normal;background:var(--accent);color:var(--accent-text);border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800}
+.mgSnack{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:#222;color:#fff;padding:9px 14px;border-radius:20px;font-size:14px;z-index:6;white-space:nowrap}
+.mgSnack.on{display:flex}
+.mgSnack button{background:none;color:var(--accent);padding:0 2px;font-weight:800}
+/* mini boards for before/after previews */
+.mgMini{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 14%,var(--surface2)) 50%,color-mix(in srgb,var(--accent2) 12%,var(--surface2)) 50%);border:1px solid var(--border);container-type:inline-size}
+.mgMini.del::after{content:"deleted";position:absolute;inset:auto 0 6px 0;text-align:center;font-size:11px;font-weight:800;color:var(--danger)}
+.mgMini.del .chm,.mgMini.del .txm{opacity:.4}
+.mgMini .mgNone{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px}
+.mgMini .chm,.mgMini .txm{pointer-events:none}
+.mgCard{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--surface2);border:1px solid var(--border)}
+.mgCard p{margin:0;font-size:14px;font-weight:700}
+.mgCard .ba{display:grid;grid-template-columns:1fr 18px 1fr;gap:6px;align-items:center}
+.mgCard .ba small{display:block;text-align:center;color:var(--muted);font-size:11px;margin-top:3px}
+.mgCard .ba .ar{text-align:center;color:var(--muted)}
+.mgCard .act{display:flex;gap:6px;flex-wrap:wrap}
+.mgCard .act button{padding:8px 12px;font-size:13px;font-weight:700;border-radius:10px}
+.mgCard .act button.ghost{border:1px solid var(--border)}
+.mgCard .stale{font-size:12px;color:var(--danger)}
+#mgApprDlg .mgListA,#mgPermDlg .mgForm2{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+#mgPermDlg .mgSeg3{display:flex;background:var(--surface2);border-radius:14px;padding:3px;gap:2px}
+#mgPermDlg .mgSeg3 button{flex:1;background:transparent;color:var(--muted);padding:9px 6px;font-size:13px;font-weight:700;border-radius:11px}
+#mgPermDlg .mgSeg3 button.on{background:var(--accent);color:var(--accent-text)}
+#mgPermDlg label.ck{display:flex;align-items:center;gap:10px;font-size:14px}
+#mgPermDlg label.ck input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+#mgPermDlg .sec{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+#mgPermDlg select{width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.mgPickGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow-y:auto;min-height:0;flex:1;align-content:start}
+.mgPickGrid button{aspect-ratio:1;background:var(--surface2);border-radius:14px;padding:6px;display:grid;place-items:center;position:relative}
+.mgPickGrid button .chs{width:100%;height:100%}
+.mgPickGrid button small{position:absolute;bottom:2px;right:5px;font-size:10px}
+#mgCharmDlg .mgTabs2{display:flex;gap:6px;margin-bottom:8px;flex:none}
+#mgCharmDlg .mgTabs2 button{flex:1;background:var(--surface2);color:var(--muted);font-weight:700;font-size:13px;padding:8px;border-radius:12px}
+#mgCharmDlg .mgTabs2 button.on{background:var(--accent);color:var(--accent-text)}
+#mgTwoDlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+#mgTwoDlg .two small{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:3px}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.SlateMergeScreen) return;
+  const SM = window.SlateMerge;
+  if (!SM || typeof sb === 'undefined'){ console.warn('[slate merge] block 2 needs block 1 first'); return; }
+
+  /* ---------- helpers ---------- */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  const ago = iso => { const s = Math.max(1, (Date.now() - new Date(iso)) / 1000); if (s < 60) return 'just now'; const m = s / 60; if (m < 60) return Math.floor(m) + 'm ago'; const h = m / 60; if (h < 24) return Math.floor(h) + 'h ago'; return Math.floor(h / 24) + 'd ago'; };
+  const ERR = {
+    no_permission: 'You can’t edit that side right now', expired: 'That permission has ended', action_not_allowed: 'That isn’t allowed on this side',
+    blocked: 'Editing is paused while one of you has blocked the other', region_full: 'That side is full', too_large: 'That item is too big',
+    rate_limited: 'Too many deletes at once. Wait a moment', too_many_pending: 'Too many changes are waiting for approval',
+    charm_not_available: 'You don’t have that charm yet', bad_data: 'That item isn’t valid', permission_denied: 'You can’t do that',
+    approval_required: 'This side needs approval for that change', inactive: 'This merged Slate has ended', not_member: 'This merged Slate has ended', not_found: 'That item no longer exists'
+  };
+  const errMsg = e => { const x = /merge:([a-z_]+)/.exec(String((e && e.message) || e || '')); return x ? (ERR[x[1]] || SM.errText(e)) : SM.errText(e); };
+  const isLogical = e => /merge:/.test(String((e && e.message) || ''));
+
+  /* ---------- board geometry: x, y, s are fractions of the whole square (same as your personal Slate) ---------- */
+  const BOUNDS = { left: [.06, .44, .06, .94], right: [.56, .94, .06, .94], center: [.39, .61, .35, .65] };   // where an item's centre may sit
+  const START = { left: [.25, .5], right: [.75, .5], center: [.5, .5] };
+  const NC = [['#ffe27a', '#4a3300'], ['#ffb3cc', '#4a1430'], ['#a8e6c3', '#12402c'], ['#cdbfff', '#2a2260'], ['#b9dcff', '#12385f'], ['#ffc9a0', '#4d2a0f']];
+  const BC = ['y', 'l', 'p', 'm', 's', 'w', 'o', 'a'];
+  const place = (d, dt) => { d.style.left = dt.x * 100 + '%'; d.style.top = dt.y * 100 + '%'; d.style.width = dt.s * 100 + '%'; d.style.transform = 'translate(-50%,-50%) rotate(' + dt.r + 'deg)'; };
+  const normRot = r => ((Math.round(r) + 180) % 360 + 360) % 360 - 180;
+
+  function charmEl(key){
+    const svg = document.createElementNS(SVGNS, 'svg'), P = window.CharmsPage;
+    svg.setAttribute('class', 'chs rim'); svg.setAttribute('viewBox', '0 0 64 64');
+    if (typeof key === 'string' && /^[a-z0-9-]{1,40}$/.test(key)){
+      if (document.getElementById('ch-' + key)){ const u = document.createElementNS(SVGNS, 'use'); u.setAttribute('href', '#ch-' + key); svg.append(u); return svg; }
+      if (P && P.art && Object.prototype.hasOwnProperty.call(P.art, key)){ svg.setAttribute('class', 'chs'); svg.setAttribute('viewBox', '-7 -7 78 78'); svg.innerHTML = P.art[key]; return svg; }
+    }
+    const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', '32'); t.setAttribute('y', '44'); t.setAttribute('font-size', '36'); t.setAttribute('text-anchor', 'middle'); t.textContent = '✨'; svg.append(t); return svg;
+  }
+  function look(kind, d){
+    const w = mk('div', 'tw');
+    if (kind === 'note'){ const c = NC[d.c] || NC[0], n = mk('div', 'note'); n.style.setProperty('--nb', c[0]); n.style.setProperty('--nf', c[1]); n.textContent = String(d.txt || ''); w.append(n); }
+    else { const b = mk('div', 'bub b-' + (BC.includes(d.c) ? d.c : 'y')); b.textContent = String(d.txt || ''); w.append(b); }
+    return w;
+  }
+  function bare(kind, d){
+    if (kind === 'charm'){ const e = mk('div', 'chm'); e.append(charmEl(d.c)); return e; }
+    const e = mk('div', 'txm'); e.append(look(kind, d)); return e;
+  }
+  function mini(snap){
+    const b = mk('div', 'mgMini');
+    if (!snap){ b.append(mk('span', 'mgNone', 'Nothing')); return b; }
+    const e = bare(snap.kind, snap.data); place(e, snap.data); if (snap.deleted) b.classList.add('del'); b.append(e); return b;
+  }
+
+  /* ---------- screen ---------- */
+  const scr = mk('div'); scr.id = 'mgScreen';
+  const back = mk('button', 'iconbtn', '←'); back.setAttribute('aria-label', 'Back');
+  const ttl = mk('div', 'ttl'), tT = mk('b'), tS = mk('small'), dot = mk('i', 'mgLive'), tSt = mk('span'); tS.append(dot, tSt); ttl.append(tT, tS);
+  const menuBtn = mk('button', 'mgIc', '⋯'); menuBtn.setAttribute('aria-label', 'More');
+  const top = mk('div', 'mgTop'); top.append(back, ttl, menuBtn);
+  const banner = mk('div', 'mgBanner');
+  const wrap = mk('div', 'mgBoardWrap'), board = mk('div', 'mgBoard');
+  const secL = mk('div', 'mgSec left'), secR = mk('div', 'mgSec right'), cen = mk('div', 'mgCenter');
+  const whoL = mk('span', 'who'), whoR = mk('span', 'who'), lockL = mk('span', 'lock'), lockR = mk('span', 'lock');
+  secL.append(whoL, lockL); secR.append(whoR, lockR); cen.append(mk('span', '', 'Shared'));
+  const LAY = { left: mk('div', 'mgLayer'), right: mk('div', 'mgLayer'), center: mk('div', 'mgLayer'), ghost: mk('div', 'mgLayer') };
+  board.append(secL, secR, LAY.left, LAY.right, cen, LAY.center, LAY.ghost); wrap.append(board);
+  const info = mk('div', 'mgInfo'), bar = mk('div', 'mgBar'), menu = mk('div', 'mgMenu'), snackEl = mk('div', 'mgSnack');
+  scr.append(top, banner, wrap, info, bar, menu, snackEl); document.body.appendChild(scr);
+
+  /* ---------- state of the open merged Slate ---------- */
+  let V = null;
+  const key = (r, i) => r + '|' + i;
+  const keyOf = it => key(it.region, it.id);
+  const uname = id => id === V.me.user_id ? 'You' : (V.partner && id === V.partner.user_id ? ((typeof profiles !== 'undefined' && profiles[id]) ? dname(id) : (V.partner.username || 'Partner')) : 'A former member');
+  const partnerName = () => uname(V.partner.user_id);
+  const myRegion = () => V.me.side, otherRegion = () => V.me.side === 'left' ? 'right' : 'left';
+
+  /* what may I do in a region right now? (the server checks again on every write) */
+  function perms(region){
+    if (!V) return null;
+    if (V.partner.blocked && region !== myRegion()) return null;
+    if (region === 'center' || region === myRegion()) return { mode: 'direct', add: true, edit: true, del: true };
+    const p = V.partner; let g = p.grant_mode;
+    if (g !== 'none' && p.grant_until && new Date(p.grant_until) <= Date.now()) g = 'none';
+    return g === 'none' ? null : { mode: g, add: !!p.grant_add, edit: !!p.grant_edit, del: !!p.grant_delete };
+  }
+  const pendingForMe = () => [...V.pending.values()].filter(c => c.status === 'pending' && c.region === myRegion() && c.actor !== V.me.user_id);
+  const pendingFromMe = () => [...V.pending.values()].filter(c => c.status === 'pending' && c.actor === V.me.user_id);
+
+  function setStatus(s){
+    if (!V) return; V.status = s; dot.dataset.s = s;
+    tSt.textContent = s === 'saving' ? 'Saving…' : s === 'offline' ? (V.outbox.length ? 'Offline · changes not saved' : 'Offline') : 'Live · merged ' + ago(V.merge.created_at);
+    chrome();
+  }
+
+  /* ---------- draw ---------- */
+  function redraw(){
+    if (!V) return;
+    if (V.drag){ V.need = true; return; }
+    Object.values(LAY).forEach(l => l.replaceChildren());
+    const list = [...V.items.values()].filter(i => !i.deleted).sort((a, b) => a.seq - b.seq);
+    const delPend = new Set([...V.pending.values()].filter(c => c.status === 'pending' && c.op === 'delete').map(c => key(c.region, c.item_id)));
+    list.forEach((it, n) => { const e = build(it); e.style.zIndex = n + 1; if (delPend.has(keyOf(it))) e.classList.add('mgDelPend'); LAY[it.region].append(e); });
+    [...V.pending.values()].filter(c => c.status === 'pending' && c.after && !c.after.deleted).forEach(c => {
+      const g = bare(c.after.kind, c.after.data); g.classList.add('mgGhost'); place(g, c.after.data); LAY.ghost.append(g);
+    });
+    if (V.sel && !V.items.get(V.sel)) V.sel = null;
+    chrome();
+  }
+  function build(it){
+    const d = bare(it.kind, it.data), k = keyOf(it), pm = perms(it.region);
+    d.dataset.key = k; place(d, it.data);
+    if (V.sel === k) d.classList.add('sel');
+    if (V.edit && pm && pm.edit){
+      d.classList.add('can');
+      if (pm.del){ const x = mk('button', 'chX', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Delete'); x.addEventListener('pointerdown', e => e.stopPropagation()); x.addEventListener('click', e => { e.stopPropagation(); removeItem(it); }); d.append(x); }
+      const h = mk('span', 'chH'); d.append(h); attach(d, h, it);
+    }
+    return d;
+  }
+  function select(k){
+    V.sel = k;
+    board.querySelectorAll('[data-key]').forEach(d => { const on = d.dataset.key === k; d.classList.toggle('sel', on); d.style.zIndex = on ? 1000 : d.style.zIndex; });
+    chrome();
+  }
+  function attach(d, h, it){
+    let last = { id: null, t: 0 };
+    d.addEventListener('pointerdown', e => {
+      if (!V.edit || e.target.closest('.chX,.chH')) return;
+      e.preventDefault(); select(keyOf(it)); V.drag = true;
+      const r = board.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, o = { ...it.data }, w = { ...o }, [x0, x1, y0, y1] = BOUNDS[it.region]; let moved = false;
+      d.setPointerCapture(e.pointerId);
+      const mv = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) moved = true; w.x = clamp(o.x + (ev.clientX - sx) / r.width, x0, x1); w.y = clamp(o.y + (ev.clientY - sy) / r.height, y0, y1); place(d, w); };
+      const up = () => {
+        d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up);
+        V.drag = false; V.need = false;
+        if (moved) commitData(it, { ...it.data, x: +w.x.toFixed(4), y: +w.y.toFixed(4) }, true);
+        else { const n = Date.now(); if (last.id === it.id && n - last.t < 350){ last = { id: null, t: 0 }; if (it.kind !== 'charm') editText(it); } else last = { id: it.id, t: n }; redraw(); }
+      };
+      d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId); V.drag = true;
+      const r = board.getBoundingClientRect(), cx = r.left + it.data.x * r.width, cy = r.top + it.data.y * r.height;
+      const a0 = Math.atan2(e.clientY - cy, e.clientX - cx), d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, s0 = it.data.s, r0 = it.data.r, w = { ...it.data };
+      const mv = ev => { const dx = ev.clientX - cx, dy = ev.clientY - cy; w.s = clamp(s0 * Math.hypot(dx, dy) / d0, .06, .6); w.r = normRot(r0 + (Math.atan2(dy, dx) - a0) * 180 / Math.PI); place(d, w); };
+      const up = () => {
+        h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        V.drag = false; V.need = false; commitData(it, { ...it.data, s: +w.s.toFixed(4), r: w.r }, true);
+      };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+  }
+
+  /* ---------- writing: queue per item, retry-safe, conflict-aware ---------- */
+  function enqueue(k, fn){
+    V.busy.set(k, (V.busy.get(k) || 0) + 1);
+    const prev = V.q.get(k) || Promise.resolve();
+    const p = prev.then(fn, fn).catch(e => console.warn('[slate merge] op failed', e)).finally(() => {
+      const n = (V.busy.get(k) || 1) - 1; if (n) V.busy.set(k, n); else V.busy.delete(k);
+      if (!V.busy.size){ if (!V.outbox.length) setStatus('live'); scheduleSync(); }
+    });
+    V.q.set(k, p); return p;
+  }
+  const snapOf = it => it ? { kind: it.kind, data: it.data, hidden: it.hidden, deleted: !!it.deleted } : null;
+  const valOf = x => typeof x === 'function' ? x() : x;
+
+  async function send(o){
+    if (!V) return;
+    setStatus('saving');
+    const args = { p_merge: V.id, p_region: o.region, p_item: o.id, p_op: o.op, p_kind: o.kind || null, p_data: o.data || null,
+                   p_base_rev: valOf(o.baseRev), p_hidden: null, p_op_id: o.opId || (o.opId = uuid()), p_batch: null };
+    let res = null;
+    for (let a = 0; a < 3; a++){
+      const r = await sb.rpc('merge_apply_change', args);
+      if (!r.error){ res = r.data; break; }
+      if (isLogical(r.error)) return fail(r.error, o);
+      if (a === 2){ V.outbox.push({ o, args }); setStatus('offline'); return; }
+      await sleep(500 * (a + 1) * (a + 1));
+    }
+    return handle(res, o);
+  }
+  function fail(e, o){
+    const it = V && V.items.get(key(o.region, o.id));
+    if (it){ if (o.op === 'upsert' && o.baseRev === 0 && it.rev === 0) V.items.delete(key(o.region, o.id)); else if (o.prev) it.data = o.prev; if (o.op === 'delete') it.deleted = false; }
+    say(errMsg(e)); redraw();
+    if (/merge:(inactive|not_member)/.test(String(e.message))) return gone();
+    scheduleSync();
+  }
+  function handle(res, o){
+    const k = key(o.region, o.id), it = V.items.get(k);
+    if (!res) return;
+    if (res.ok){
+      if (res.status === 'pending'){
+        const before = o.it ? snapOf(o.it) : null;
+        const after = o.op === 'delete' ? { ...before, deleted: true } : { kind: o.kind || (it && it.kind), data: o.data || (it && it.data), hidden: false, deleted: false };
+        V.pending.set(res.change_id, { id: res.change_id, region: o.region, item_id: o.id, op: o.op, status: 'pending', actor: V.me.user_id, base_rev: valOf(o.baseRev), before, after });
+        if (o.op === 'upsert' && it && it.rev === 0) V.items.delete(k);
+        say(partnerName() + ' will see this and can approve it'); redraw();
+      } else if (it && res.rev){ it.rev = res.rev; if (res.seq) it.seq = Math.max(it.seq, res.seq); }
+      return;
+    }
+    if (res.error === 'conflict') return conflict(res, o);
+  }
+  function commitData(it, data, geometry){
+    const pm = perms(it.region); if (!pm || !pm.edit){ say('You can’t edit here'); return redraw(); }
+    if (JSON.stringify(data) === JSON.stringify(it.data)) return redraw();
+    const prev = it.data;
+    if (pm.mode === 'direct'){ it.data = data; it.updated_by = V.me.user_id; it.updated_at = new Date().toISOString(); }
+    redraw();
+    enqueue(keyOf(it), () => send({ region: it.region, id: it.id, op: 'upsert', kind: it.kind, data, baseRev: () => it.rev, geometry, prev, it }));
+  }
+  function removeItem(it){
+    const pm = perms(it.region); if (!pm || !pm.del) return say('You can’t delete here');
+    if (pm.mode === 'direct'){
+      it.deleted = true; V.sel = null; redraw();
+      snack('Deleted', 'Undo', () => { it.deleted = false; redraw(); enqueue(keyOf(it), () => send({ region: it.region, id: it.id, op: 'restore', kind: it.kind, baseRev: () => it.rev, it })); });
+    }
+    enqueue(keyOf(it), () => send({ region: it.region, id: it.id, op: 'delete', kind: it.kind, baseRev: () => it.rev, it }));
+  }
+  function createItem(kind, extra){
+    const region = targetRegion(), pm = perms(region);
+    if (!pm || !pm.add) return say('You can’t add to that side');
+    const [bx, by] = START[region], [x0, x1, y0, y1] = BOUNDS[region], j = () => (Math.random() - .5) * .08;
+    const f = region === 'center' ? .78 : 1, s = (kind === 'charm' ? .2 : kind === 'note' ? .3 : .32) * f;
+    const data = { ...extra, x: +clamp(bx + j(), x0, x1).toFixed(4), y: +clamp(by + j(), y0, y1).toFixed(4), s: +s.toFixed(4), r: Math.round((Math.random() - .5) * 10) };
+    if (kind !== 'charm') data.k = kind;
+    const id = nid(), it = { region, id, kind, data, hidden: region !== 'center' && region !== myRegion(), rev: 0, seq: (V.since || 0) + 1000000, created_by: V.me.user_id, updated_by: V.me.user_id, updated_at: new Date().toISOString(), deleted: false };
+    if (pm.mode === 'direct'){ V.items.set(keyOf(it), it); V.sel = keyOf(it); redraw(); }
+    enqueue(keyOf(it), () => send({ region, id, op: 'upsert', kind, data, baseRev: 0, it }));
+    if (pm.mode !== 'direct') say('Sent to ' + partnerName() + ' for approval');
+  }
+
+  /* conflicts: two people changed the same item. Position-only changes are merged quietly. */
+  async function conflict(res, o){
+    const k = key(o.region, o.id), it = V.items.get(k), cur = res.current;
+    if (!cur){ if (it && it.rev === 0) V.items.delete(k); redraw(); return scheduleSync(); }
+    const adopt = () => { if (it){ it.data = cur.data; it.rev = cur.rev; it.deleted = !!cur.deleted; it.hidden = !!cur.hidden; } else V.items.set(k, { region: o.region, id: o.id, kind: cur.kind, data: cur.data, hidden: !!cur.hidden, rev: cur.rev, seq: V.since, deleted: !!cur.deleted }); redraw(); scheduleSync(); };
+    if (o.op === 'delete'){ adopt(); return say('It was changed first, so it wasn’t deleted'); }
+    if (o.op === 'restore'){ adopt(); return; }
+    if (o.geometry && !o.retried && !cur.deleted){
+      const m = { ...cur.data, x: o.data.x, y: o.data.y, s: o.data.s, r: o.data.r };
+      if (it){ it.data = m; it.rev = cur.rev; redraw(); }
+      return send({ ...o, data: m, baseRev: cur.rev, retried: true, opId: null });
+    }
+    if (o.retried){ adopt(); return say('Someone else changed it at the same moment'); }
+    const theirs = mini(cur), mine = mini({ kind: cur.kind, data: o.data, deleted: false });
+    const pick = await askTwo(cur.deleted ? 'It was deleted' : 'You both edited this',
+      cur.deleted ? partnerName() + ' deleted this while you were editing it.' : partnerName() + ' changed this while you were editing it. Which version do you want?',
+      theirs, mine, cur.deleted ? 'Leave deleted' : 'Keep theirs', cur.deleted ? 'Restore mine' : 'Keep mine');
+    if (pick !== 'b'){ adopt(); return; }
+    if (it){ it.data = o.data; it.rev = cur.rev; it.deleted = false; redraw(); }
+    return send({ ...o, baseRev: cur.rev, retried: true, opId: null });
+  }
+  function askTwo(title, text, aNode, bNode, aLabel, bLabel){
+    return new Promise(res => {
+      const d = mk('dialog'); d.id = 'mgTwoDlg'; let done = false;
+      const fin = v => { if (done) return; done = true; d.close(); d.remove(); res(v); };
+      const row = mk('div', 'row'), a = mk('button', 'ghost', aLabel), b = mk('button', '', bLabel);
+      a.onclick = () => fin('a'); b.onclick = () => fin('b'); row.append(a, b);
+      const A = mk('div'), B = mk('div'); A.append(aNode, mk('small', '', 'Theirs')); B.append(bNode, mk('small', '', 'Yours'));
+      const two = mk('div', 'two'); two.append(A, B);
+      d.append(mk('h2', '', title), mk('p', 'hint', text), two, row);
+      d.addEventListener('cancel', () => fin(null)); document.body.appendChild(d); d.showModal();
+    });
+  }
+
+  async function flush(){
+    if (!V || !V.outbox.length) return;
+    setStatus('saving'); const list = V.outbox.splice(0);
+    for (const x of list){
+      const r = await sb.rpc('merge_apply_change', x.args);
+      if (r.error){ if (isLogical(r.error)) fail(r.error, x.o); else { V.outbox.push(x); } continue; }
+      handle(r.data, x.o);
+    }
+    setStatus(V.outbox.length ? 'offline' : 'live'); scheduleSync();
+  }
+
+  /* ---------- sync: realtime nudges, a poll, and a full resync when in doubt ---------- */
+  let syncT = null, syncing = false, again = false;
+  function scheduleSync(){ clearTimeout(syncT); syncT = setTimeout(() => sync(false), 140); }
+  async function sync(full){
+    if (!V) return;
+    if (syncing){ again = again || full; return; }
+    syncing = true; const id = V.id;
+    try {
+      const { data, error } = await sb.rpc('merge_sync', { p_merge: id, p_since: full ? 0 : V.since });
+      if (!V || V.id !== id) return;
+      if (error){ if (/merge:(not_member|inactive|not_found)/.test(String(error.message))) return gone(); if (!V.outbox.length) setStatus('offline'); return; }
+      applySync(data, full);
+    } catch (e) { if (V && !V.outbox.length) setStatus('offline'); }
+    finally { syncing = false; if (again){ again = false; sync(true); } }
+  }
+  function applySync(d, full){
+    if (full){ V.items.clear(); V.pending.clear(); }
+    V.merge = d.merge; V.me = d.me; V.partner = d.partner; V.charms = d.charms || []; V.milestones = d.milestones || []; V.events = d.events || [];
+    (d.items || []).forEach(i => { const k = key(i.region, i.id); if (V.busy.has(k)) return;
+      V.items.set(k, { region: i.region, id: i.id, kind: i.kind, data: i.data, hidden: i.hidden, rev: i.rev, seq: i.seq, created_by: i.created_by, updated_by: i.updated_by, updated_at: i.updated_at, deleted: i.deleted }); });
+    (d.changes || []).forEach(c => { if (c.status === 'pending') V.pending.set(c.id, c); else V.pending.delete(c.id); });
+    V.since = d.merge.seq;
+    tT.textContent = d.merge.title || ('You + ' + partnerName());
+    whoL.textContent = V.me.side === 'left' ? 'You' : partnerName(); whoR.textContent = V.me.side === 'right' ? 'You' : partnerName();
+    if (!V.busy.size && !V.outbox.length) setStatus(V.status === 'saving' ? 'live' : (V.status === 'offline' ? 'live' : V.status)); else chrome();
+    redraw(); V.listeners.forEach(f => { try { f(V, d); } catch (e) {} });
+    if (d.changes_more) scheduleFull();
+    clearTimeout(V.seenT); V.seenT = setTimeout(() => { if (V) sb.rpc('merge_mark_seen', { p_merge: V.id }).then(() => {}, () => {}); }, 1500);
+  }
+  const scheduleFull = () => { clearTimeout(syncT); syncT = setTimeout(() => sync(true), 200); };
+
+  /* ---------- toolbar, banner, info line ---------- */
+  function targetRegion(){ return V.addTo === 'center' ? 'center' : V.addTo === 'partner' ? otherRegion() : myRegion(); }
+  function chrome(){
+    if (!V) return;
+    const mine = perms(myRegion()), pr = perms(otherRegion()), ce = perms('center');
+    secL.classList.toggle('locked', !perms('left') || perms('left').mode !== 'direct'); secR.classList.toggle('locked', !perms('right') || perms('right').mode !== 'direct');
+    [[lockL, 'left'], [lockR, 'right']].forEach(([el, r]) => { const p = perms(r); el.textContent = !p ? '🔒 view only' : p.mode === 'approval' ? '✋ needs approval' : ''; });
+    cen.classList.toggle('locked', !ce);
+    board.classList.toggle('edit', !!V.edit);
+    // banner
+    const n = pendingForMe().length, p = V.partner;
+    let b = null;
+    if (n) b = ['✋ ' + n + ' change' + (n > 1 ? 's' : '') + ' waiting for your OK · ', 'Review', openApprovals];
+    else if (p.blocked) b = ['Editing is paused while one of you has blocked the other', '', null];
+    else if (p.grant_until && p.grant_mode !== 'none' && new Date(p.grant_until) > Date.now() && new Date(p.grant_until) - Date.now() < 3600e3) b = [partnerName() + '’s permission ends in ' + Math.max(1, Math.round((new Date(p.grant_until) - Date.now()) / 60000)) + ' min', '', null];
+    else if (V.outbox.length) b = ['Some changes aren’t saved yet · ', 'Retry', flush];
+    banner.classList.toggle('on', !!b); banner.replaceChildren();
+    if (b){ banner.append(document.createTextNode(b[0])); if (b[1]) banner.append(mk('b', '', b[1])); banner.onclick = b[2] || null; banner.style.cursor = b[2] ? 'pointer' : 'default'; }
+    // toolbar
+    bar.replaceChildren();
+    const row = mk('div', 'mgRowB'), canAny = !!(mine || pr || ce);
+    if (!canAny){ info.textContent = 'You can’t edit right now'; bar.append(row); return; }
+    const eb = mk('button', V.edit ? '' : 'alt', V.edit ? 'Done' : '✏️ Edit'); eb.type = 'button';
+    eb.onclick = () => { V.edit = !V.edit; if (!V.edit) V.sel = null; redraw(); }; row.append(eb);
+    if (V.edit){
+      const seg = mk('div', 'mgSeg'), opts = [['mine', 'My side', mine], ['center', 'Shared', ce], ['partner', partnerName() + '’s' + (pr && pr.mode === 'approval' ? ' · asks' : ''), pr]].filter(o => o[2] && o[2].add);
+      if (!opts.some(o => o[0] === V.addTo)) V.addTo = opts.length ? opts[0][0] : 'mine';
+      opts.forEach(([k, t]) => { const x = mk('button', V.addTo === k ? 'on' : '', t); x.type = 'button'; x.onclick = () => { V.addTo = k; chrome(); }; seg.append(x); });
+      if (opts.length > 1) bar.append(seg);
+      const add = [['📝 Note', addNote], ['💬 Bubble', addBubble], ['✨ Charm', addCharm]];
+      add.forEach(([t, fn]) => { const x = mk('button', 'alt', t); x.type = 'button'; x.disabled = !opts.length; x.onclick = fn; row.append(x); });
+    }
+    bar.append(row);
+    // info line
+    const it = V.sel && V.items.get(V.sel);
+    if (it){ const k = it.kind === 'charm' ? 'Charm' : it.kind === 'note' ? 'Note' : 'Bubble'; info.textContent = k + ' · added by ' + uname(it.created_by) + (it.updated_by && it.updated_by !== it.created_by ? ' · edited by ' + uname(it.updated_by) : '') + ' · ' + ago(it.updated_at); }
+    else info.textContent = V.edit ? (V.sel === null ? 'Tap an item to move or resize it. Double-tap text to edit.' : '') : '';
+    menuBadges();
+  }
+
+  /* ---------- add dialogs ---------- */
+  const sheet = (id, t, h) => { const d = mk('dialog', 'abSheet'); d.id = id; d.append(mk('h2', '', t), mk('p', 'hint', h)); document.body.appendChild(d); return d; };
+  const noteDlg = sheet('mgNoteDlg', 'Note', 'Write something to pin up.');
+  const nTa = mk('textarea'); nTa.rows = 5; nTa.maxLength = 100; nTa.placeholder = 'Write a note…';
+  const nCnt = mk('div', 'hint'); nCnt.style.cssText = 'text-align:right;margin:4px 0 0'; nCnt.textContent = '0/100';
+  const nSw = mk('div', 'nsw'); let nCol = 0, nEdit = null, nKind = 'note';
+  const paintSw = () => [...nSw.children].forEach((b, i) => b.classList.toggle('on', i === nCol));
+  function fillSwatches(kind){
+    nSw.replaceChildren(...(kind === 'note' ? NC.map(x => x[0]) : BC.map(c => bubColor(c))).map((bg, i) => { const b = mk('button', 'nsb'); b.type = 'button'; b.style.background = bg; b.setAttribute('aria-label', 'Colour ' + (i + 1)); b.onclick = () => { nCol = kind === 'note' ? i : BC[i]; paintSw2(); }; return b; }));
+  }
+  const paintSw2 = () => [...nSw.children].forEach((b, i) => b.classList.toggle('on', (nKind === 'note' ? i : BC[i]) === nCol));
+  const probe = {};
+  function bubColor(c){ if (probe[c]) return probe[c]; const p = mk('div', 'bub b-' + c); p.style.cssText = 'position:absolute;visibility:hidden'; board.append(p); const v = getComputedStyle(p).getPropertyValue('--bb').trim() || getComputedStyle(p).backgroundColor; p.remove(); return probe[c] = v; }
+  nTa.addEventListener('input', () => { nCnt.textContent = nTa.value.length + '/100'; });
+  const nRow = mk('div', 'row'), nCancel = mk('button', 'ghost', 'Cancel'), nSave = mk('button', '', 'Save'); nRow.style.marginTop = '10px'; nRow.append(nCancel, nSave);
+  noteDlg.append(nTa, nCnt, nSw, nRow); nCancel.onclick = () => noteDlg.close();
+  function openText(kind, it){
+    nKind = kind; nEdit = it || null; nCol = it ? it.data.c : (kind === 'note' ? 0 : 'y');
+    noteDlg.querySelector('h2').textContent = kind === 'note' ? 'Note' : 'Bubble'; nTa.maxLength = kind === 'note' ? 100 : 60;
+    nTa.rows = kind === 'note' ? 5 : 2; nTa.value = it ? String(it.data.txt || '') : ''; nCnt.textContent = nTa.value.length + '/' + nTa.maxLength;
+    fillSwatches(kind); paintSw2(); noteDlg.showModal(); nTa.focus();
+  }
+  nSave.onclick = () => {
+    const t = nTa.value.trim(); if (!t) return;
+    if (nEdit){ const it = nEdit; if (V.items.get(keyOf(it))) commitData(it, { ...it.data, txt: t, c: nCol }); }
+    else createItem(nKind, { txt: t, c: nCol });
+    noteDlg.close();
+  };
+  const addNote = () => openText('note'), addBubble = () => openText('bubble'), editText = it => openText(it.kind, it);
+
+  const charmDlg = sheet('mgCharmDlg', 'Charms', 'Charms you place become shared in this Slate. They stay yours if you unmerge.');
+  const cTabs = mk('div', 'mgTabs2'), cGrid = mk('div', 'mgPickGrid'), cRow = mk('div', 'row'), cClose = mk('button', 'ghost', 'Close');
+  cClose.onclick = () => charmDlg.close(); cRow.append(cClose); charmDlg.append(cTabs, cGrid, cRow);
+  let cTab = 'mine', owned = null;
+  async function addCharm(){
+    cTab = 'mine'; charmDlg.showModal(); paintCharms();
+    try { const r = await sb.rpc('my_charms'); if (!r.error && Array.isArray(r.data)){ owned = new Set(r.data); paintCharms(); } } catch (e) {}
+  }
+  function charmName(k){ const P = window.CharmsPage; const s = P && P.slots && P.slots.find(x => x.k === k); if (s) return s.n; const b = [...document.querySelectorAll('#charmTray .cho')].find(x => { const u = x.querySelector('use'); return u && (u.getAttribute('href') || '') === '#ch-' + k; }); return b ? b.title : k; }
+  function paintCharms(){
+    cTabs.replaceChildren(...[['mine', 'Mine'], ['shared', 'Shared here']].map(([k, t]) => { const b = mk('button', cTab === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { cTab = k; paintCharms(); }; return b; }));
+    const P = window.CharmsPage, base = [...document.querySelectorAll('symbol[id^="ch-"]')].map(s => s.id.slice(3));
+    const own = owned || (P && P.owned) || new Set();
+    let keys = cTab === 'mine' ? [...base, ...(P && P.slots ? P.slots.filter(s => own.has(s.k)).map(s => s.k) : [])] : (V.charms || []).map(c => c.key);
+    keys = [...new Set(keys)].filter(k => /^[a-z0-9-]{1,40}$/.test(k));
+    if (!keys.length){ cGrid.replaceChildren(mk('div', 'mgEmpty', cTab === 'mine' ? 'No charms yet' : 'No shared charms yet')); return; }
+    cGrid.replaceChildren(...keys.map(k => {
+      const b = mk('button'); b.type = 'button'; b.title = charmName(k); b.setAttribute('aria-label', charmName(k)); b.append(charmEl(k));
+      const c = (V.charms || []).find(x => x.key === k); if (c && cTab === 'shared') b.append(mk('small', '', c.by === V.me.user_id ? 'you' : '🤝'));
+      b.onclick = () => { charmDlg.close(); createItem('charm', { c: k }); }; return b;
+    }));
+  }
+
+  /* ---------- approvals (before / after previews) ---------- */
+  const apprDlg = sheet('mgApprDlg', 'Changes to review', 'Nothing changes on your side until you approve it.');
+  const aList = mk('div', 'mgListA'), aRow = mk('div', 'row'), aClose = mk('button', 'ghost', 'Close');
+  aClose.onclick = () => apprDlg.close(); aRow.append(aClose); apprDlg.append(aList, aRow);
+  const noun = k => k === 'charm' ? 'a charm' : k === 'note' ? 'a note' : 'a bubble';
+  function describe(c){
+    const who = uname(c.actor), k = (c.after || c.before || {}).kind;
+    if (c.op === 'delete') return who + ' wants to delete ' + noun(k);
+    if (!c.before) return who + ' wants to add ' + noun(k);
+    if (c.before.deleted && !c.after.deleted) return who + ' wants to restore ' + noun(k);
+    const a = c.after.data, b = c.before.data;
+    return a.txt !== b.txt || a.c !== b.c ? who + ' wants to edit ' + noun(k) : who + ' wants to move or resize ' + noun(k);
+  }
+  function openApprovals(){ paintAppr(); if (!apprDlg.open) apprDlg.showModal(); }
+  function paintAppr(){
+    if (!V) return;
+    const inc = pendingForMe(), mine = pendingFromMe(), nodes = [];
+    const card = (c, mineCard) => {
+      const el = mk('div', 'mgCard'); el.append(mk('p', '', mineCard ? 'You asked to ' + describe(c).replace(/^.*? wants to /, '') : describe(c)));
+      const ba = mk('div', 'ba'), A = mk('div'), B = mk('div'); A.append(mini(c.before), mk('small', '', 'Before')); B.append(mini(c.after), mk('small', '', 'After'));
+      ba.append(A, mk('div', 'ar', '→'), B); el.append(ba);
+      const act = mk('div', 'act'), stale = mk('div', 'stale');
+      const btn = (t, cls, fn) => { const b = mk('button', cls, t); b.type = 'button'; b.onclick = async () => { act.querySelectorAll('button').forEach(x => x.disabled = true); await fn(b); act.querySelectorAll('button').forEach(x => x.disabled = false); }; act.append(b); };
+      if (!mineCard){
+        btn('Approve', '', async b => { const r = await decide(c.id, 'approve', b.dataset.force === '1'); if (r && r.error === 'stale'){ stale.textContent = 'This item changed after the request. Approve anyway?'; b.textContent = 'Approve anyway'; b.dataset.force = '1'; } });
+        btn('Reject', 'ghost', () => decide(c.id, 'reject', false));
+      } else btn('Withdraw', 'ghost', () => decide(c.id, 'withdraw', false));
+      el.append(stale, act); return el;
+    };
+    if (inc.length){ nodes.push(mk('p', 'hint', 'Waiting for you')); inc.forEach(c => nodes.push(card(c, false))); }
+    if (mine.length){ nodes.push(mk('p', 'hint', 'Waiting for ' + partnerName())); mine.forEach(c => nodes.push(card(c, true))); }
+    if (!nodes.length) nodes.push(mk('div', 'mgEmpty', 'Nothing to review'));
+    aList.replaceChildren(...nodes);
+  }
+  async function decide(id, action, force){
+    const { data, error } = await sb.rpc('merge_decide_change', { p_change: id, p_action: action, p_force: !!force, p_reason: null });
+    if (error){ say(errMsg(error)); await sync(true); paintAppr(); return null; }
+    if (data && data.ok === false && data.error !== 'stale'){ say('That request was already handled'); await sync(true); paintAppr(); return data; }
+    if (data && data.error === 'stale') return data;
+    say(action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Withdrawn');
+    V.pending.delete(id); await sync(false); paintAppr(); if (!pendingForMe().length && !pendingFromMe().length && apprDlg.open) apprDlg.close(); return data;
+  }
+
+  /* ---------- sharing & permissions ---------- */
+  const permDlg = sheet('mgPermDlg', 'Sharing & permissions', '');
+  const pBody = mk('div', 'mgForm2'), pRow = mk('div', 'row'), pCancel = mk('button', 'ghost', 'Cancel'), pSave = mk('button', '', 'Save');
+  pRow.append(pCancel, pSave); permDlg.append(pBody, pRow); pCancel.onclick = () => permDlg.close();
+  let P0 = null;
+  const DURS = [['', 'Until I turn it off'], ['3600', 'For 1 hour'], ['86400', 'For 24 hours'], ['604800', 'For 7 days']];
+  function openPerms(){
+    const m = V.me; P0 = { mode: m.grant_mode, add: m.grant_add, edit: m.grant_edit, del: m.grant_delete, dur: '' };
+    const active = m.grant_mode !== 'none' && m.grant_until && new Date(m.grant_until) > Date.now();
+    permDlg.querySelector('.hint').textContent = 'Choose what ' + partnerName() + ' can do on your side. The shared middle is always editable by both of you.';
+    pBody.replaceChildren();
+    const seg = mk('div', 'mgSeg3'); const modes = [['none', 'Off'], ['approval', 'Ask me first'], ['direct', 'Allow']];
+    const sub = mk('div'), paintSub = () => {
+      sub.replaceChildren(); if (P0.mode === 'none') return;
+      sub.append(mk('div', 'sec', 'They can'));
+      [['add', 'Add things'], ['edit', 'Edit and move things'], ['del', 'Delete things']].forEach(([k, t]) => { const l = mk('label', 'ck'), i = mk('input'); i.type = 'checkbox'; i.checked = !!P0[k]; i.onchange = () => { P0[k] = i.checked; }; l.append(i, mk('span', '', t)); sub.append(l); });
+      sub.append(mk('div', 'sec', 'For how long'));
+      const sel = mk('select'); DURS.forEach(([v, t]) => { const o = mk('option', '', t); o.value = v; sel.append(o); }); sel.value = P0.dur; sel.onchange = () => { P0.dur = sel.value; }; sub.append(sel);
+      if (active) sub.append(mk('p', 'hint', 'Currently ends ' + new Date(m.grant_until).toLocaleString()));
+      sub.append(mk('p', 'hint', P0.mode === 'approval' ? 'Their changes show up as previews. Nothing happens until you approve.' : 'Their changes apply straight away. You can undo anything from the history.'));
+    };
+    const paintSeg = () => { seg.replaceChildren(...modes.map(([k, t]) => { const b = mk('button', P0.mode === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { P0.mode = k; paintSeg(); paintSub(); }; return b; })); };
+    paintSeg(); paintSub(); pBody.append(mk('div', 'sec', partnerName() + ' on my side'), seg, sub);
+    if (V.partner.grant_mode !== 'none') pBody.append(mk('p', 'hint', partnerName() + ' lets you edit their side' + (V.partner.grant_mode === 'approval' ? ' (they approve each change).' : '.')));
+    permDlg.showModal();
+  }
+  pSave.onclick = async () => {
+    pSave.disabled = true;
+    const patch = { grant_mode: P0.mode, grant_add: P0.add, grant_edit: P0.edit, grant_delete: P0.del, grant_until: P0.mode !== 'none' && P0.dur ? new Date(Date.now() + (+P0.dur) * 1000).toISOString() : null };
+    const { error } = await sb.rpc('merge_set_settings', { p_merge: V.id, p_patch: patch });
+    pSave.disabled = false;
+    if (error) return say(errMsg(error));
+    say(P0.mode === 'none' ? 'Your side is view-only for ' + partnerName() : 'Permissions saved'); permDlg.close(); await sync(true);
+  };
+
+  /* ---------- menu (other blocks can add items) ---------- */
+  const MENU = [
+    { label: 'Sharing & permissions', sub: () => V.me.grant_mode === 'none' ? 'Off' : (V.me.grant_mode === 'approval' ? 'Ask first' : 'Allowed'), run: openPerms },
+    { label: 'Changes to review', badge: () => pendingForMe().length + pendingFromMe().length, run: openApprovals }
+  ];
+  function menuBadges(){ if (menu.classList.contains('on')) paintMenu(); }
+  function paintMenu(){
+    menu.replaceChildren(...MENU.filter(m => !m.when || m.when(V)).map(m => {
+      const b = mk('button'); b.type = 'button'; b.append(mk('span', '', m.label));
+      const n = m.badge ? m.badge() : 0; if (n) b.append(mk('i', '', String(n))); else if (m.sub) b.append(mk('small', '', m.sub()));
+      b.onclick = () => { menu.classList.remove('on'); m.run(V); }; return b;
+    }));
+  }
+  menuBtn.onclick = e => { e.stopPropagation(); if (!menu.classList.contains('on')){ paintMenu(); menu.classList.add('on'); } else menu.classList.remove('on'); };
+  scr.addEventListener('click', e => { if (!e.target.closest('.mgMenu,.mgIc')) menu.classList.remove('on'); });
+
+  /* ---------- snackbar ---------- */
+  let snT = null;
+  function snack(text, label, fn){
+    snackEl.replaceChildren(mk('span', '', text)); const b = mk('button', '', label); b.type = 'button';
+    b.onclick = () => { snackEl.classList.remove('on'); clearTimeout(snT); fn(); }; snackEl.append(b); snackEl.classList.add('on');
+    clearTimeout(snT); snT = setTimeout(() => snackEl.classList.remove('on'), 7000);
+  }
+
+  /* ---------- open / close ---------- */
+  async function open(id){
+    if (!id) return;
+    if (V) close(true);
+    V = { id, since: 0, status: 'saving', edit: false, sel: null, addTo: 'mine', drag: false, need: false, items: new Map(), pending: new Map(), busy: new Map(), q: new Map(), outbox: [], charms: [], milestones: [], events: [],
+          merge: { created_at: new Date().toISOString() }, me: { user_id: null, side: 'left' }, partner: { user_id: null, grant_mode: 'none' }, listeners: new Set(), chan: null, poll: null, tick: null, seenT: null };
+    tT.textContent = 'Merged Slate'; tSt.textContent = 'Loading…'; dot.dataset.s = 'saving';
+    scr.classList.add('on'); board.classList.remove('edit'); Object.values(LAY).forEach(l => l.replaceChildren()); banner.classList.remove('on'); bar.replaceChildren(); info.textContent = '';
+    await sync(true);
+    if (!V || V.id !== id) return;
+    try {
+      V.chan = sb.channel('merge-' + id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merge_items', filter: 'merge_id=eq.' + id }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merge_changes', filter: 'merge_id=eq.' + id }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merge_events', filter: 'merge_id=eq.' + id }, scheduleSync)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'slate_merges', filter: 'id=eq.' + id }, scheduleSync)
+        .subscribe(s => { if (!V) return; if (s === 'SUBSCRIBED'){ if (!V.outbox.length) setStatus('live'); sync(false); } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT'){ setStatus('offline'); } });
+    } catch (e) { console.warn('[slate merge] realtime off, polling only', e); }
+    V.poll = setInterval(() => { if (!document.hidden) { if (V.outbox.length) flush(); else sync(false); } }, 20000);
+    V.tick = setInterval(() => { if (V && !V.drag) chrome(); }, 30000);   // lets a timed permission end on screen
+  }
+  function close(silent){
+    if (!V) return;
+    clearInterval(V.poll); clearInterval(V.tick); clearTimeout(V.seenT); clearTimeout(syncT);
+    if (V.chan){ try { sb.removeChannel(V.chan); } catch (e) {} }
+    const id = V.id; V = null; scr.classList.remove('on'); menu.classList.remove('on'); snackEl.classList.remove('on');
+    [noteDlg, charmDlg, apprDlg, permDlg].forEach(d => { if (d.open) d.close(); });
+    if (!silent){ sb.rpc('merge_mark_seen', { p_merge: id }).then(() => {}, () => {}); SM.refresh(); }
+  }
+  function gone(){ say('This merged Slate has ended'); close(); }
+  back.onclick = () => close();
+  document.addEventListener('visibilitychange', () => { if (V && !document.hidden){ if (V.outbox.length) flush(); else sync(false); } });
+  window.addEventListener('online', () => { if (V){ if (V.outbox.length) flush(); else sync(true); } });
+  window.addEventListener('offline', () => { if (V) setStatus('offline'); });
+  setInterval(() => { try { if (V && !me) close(true); } catch (e) {} }, 2000);   // signed out
+
+  /* ---------- Social > Merged Slates ---------- */
+  function hookSocial(){
+    const dlg = document.getElementById('slCatDlg'); if (!dlg) return false;
+    const grid = dlg.querySelector('.og'), h2 = dlg.querySelector('h2'); if (!grid || !h2) return false;
+    const add = () => {
+      if (h2.textContent !== 'Social' || grid.querySelector('.mgSlOpt')) return;
+      const n = SM.merges.length, b = mk('button', 'opt live mgSlOpt'); b.type = 'button';
+      b.append(mk('b', '', '🧩'), document.createTextNode('Merged Slates'), mk('small', '', n ? n + (n > 1 ? ' Slates' : ' Slate') : 'None yet'));
+      b.onclick = () => { dlg.close(); if (SM.merges.length === 1) open(SM.merges[0].id); else SM.openRequests('merged'); };
+      grid.appendChild(b);
+    };
+    new MutationObserver(add).observe(grid, { childList: true }); add(); return true;
+  }
+  let tries = 0; const hk = setInterval(() => { if (hookSocial() || ++tries > 40) clearInterval(hk); }, 250);
+
+  /* ---------- public surface (block 3 plugs into this) ---------- */
+  window.SlateMergeScreen = {
+    version: 2, open, close, redraw: () => redraw(), current: () => V,
+    addMenu: item => { MENU.push(item); },
+    onSync: fn => { if (V) V.listeners.add(fn); },
+    sync, perms, mini, bare, look, charmEl, errMsg, snack, uname,
+    send: (o) => V && enqueue(key(o.region, o.id), () => send(o))
+  };
+  SM.openMerge = open;      /* replaces the "opens in the next update" placeholder from block 1 */
+})();
+</script>
 
 </body>
 </html>
