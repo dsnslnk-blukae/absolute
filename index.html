@@ -14531,7 +14531,7 @@ html body .top .topr{flex:1;min-width:0}
 html body .top .searchpill{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
   </style>
 </script>
-<!-- ============================================================================
+  <!-- ============================================================================
   ABSOL · SLATE MERGE · ALL-IN-ONE (replaces Blocks 1, 2 and 3)
   1) Delete the three old Slate Merge blocks (Block 1, Block 2, Block 3) completely.
   2) Paste this whole file at the very bottom of index.html, just before </body>,
@@ -15052,6 +15052,14 @@ html body #toast{z-index:200}
 </style>
 <style>
 #mgScreen .mgInfo .mgIA{margin-left:8px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+/* merged-Slate dialogs: pinned to the top so the keyboard never covers them */
+html body dialog#mgNoteDlg.abSheet,html body dialog#mgBubDlg.abSheet{height:auto!important;max-height:min(80vh,600px)!important;max-height:min(80dvh,600px)!important;margin:calc(env(safe-area-inset-top,0px) + 12px) auto auto!important}
+html body dialog#mgBubDlg.abSheet{height:min(78vh,600px)!important;height:min(78dvh,600px)!important}
+#mgNoteDlg .nsw{flex-wrap:wrap;gap:10px}
+#mgNoteDlg .nsb{flex:none}
+#mgNoteDlg textarea{transition:background .15s,color .15s,border-color .15s}
+#mgNoteDlg textarea::placeholder{color:var(--ph,inherit);opacity:.55}
+#mgBubDlg .bgrid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-content:start}
 </style>
 <script>
 (function(){
@@ -15419,39 +15427,91 @@ html body #toast{z-index:200}
 
   /* ---------- add dialogs ---------- */
   const sheet = (id, t, h) => { const d = mk('dialog', 'abSheet'); d.id = id; d.append(mk('h2', '', t), mk('p', 'hint', h)); document.body.appendChild(d); return d; };
-  const noteDlg = sheet('mgNoteDlg', 'Note', 'Write something to pin up.');
-  const nTa = mk('textarea'); nTa.rows = 5; nTa.maxLength = 100; nTa.placeholder = 'Write a note…';
+  const noteDlg = sheet('mgNoteDlg', 'Note', 'Write something to pin on your Slate. Double-tap a note later to edit it.');
+  const nTa = mk('textarea'); nTa.rows = 7; nTa.maxLength = 100; nTa.placeholder = 'Write a note…';
   const nCnt = mk('div', 'hint'); nCnt.style.cssText = 'text-align:right;margin:4px 0 0'; nCnt.textContent = '0/100';
   const nSw = mk('div', 'nsw'); let nCol = 0, nEdit = null, nKind = 'note';
   const paintSw = () => [...nSw.children].forEach((b, i) => b.classList.toggle('on', i === nCol));
   function fillSwatches(kind){
     nSw.replaceChildren(...(kind === 'note' ? NC.map(x => x[0]) : BC.map(c => bubColor(c))).map((bg, i) => { const b = mk('button', 'nsb'); b.type = 'button'; b.style.background = bg; b.setAttribute('aria-label', 'Colour ' + (i + 1)); b.onclick = () => { nCol = kind === 'note' ? i : BC[i]; paintSw2(); }; return b; }));
   }
-  const paintSw2 = () => [...nSw.children].forEach((b, i) => b.classList.toggle('on', (nKind === 'note' ? i : BC[i]) === nCol));
+  const paintSw2 = () => { [...nSw.children].forEach((b, i) => b.classList.toggle('on', (nKind === 'note' ? i : BC[i]) === nCol)); paintPrev(); };
   const probe = {};
   function bubColor(c){ if (probe[c]) return probe[c]; const p = mk('div', 'bub b-' + c); p.style.cssText = 'position:absolute;visibility:hidden'; board.append(p); const v = getComputedStyle(p).getPropertyValue('--bb').trim() || getComputedStyle(p).backgroundColor; p.remove(); return probe[c] = v; }
-  nTa.addEventListener('input', () => { nCnt.textContent = nTa.value.length + '/100'; });
+  nTa.addEventListener('input', () => { nCnt.textContent = nTa.value.length + '/' + nTa.maxLength; });
+  const probeFg = {};
+  function bubFg(c){ if (probeFg[c]) return probeFg[c]; const p = mk('div', 'bub b-' + c); p.style.cssText = 'position:absolute;visibility:hidden'; board.append(p); const v = getComputedStyle(p).color; p.remove(); return probeFg[c] = v; }
+  /* the writing box shows the chosen colour while you type */
+  function paintPrev(){
+    let bg, fg;
+    if (nKind === 'note'){ const c = NC[nCol] || NC[0]; bg = c[0]; fg = c[1]; } else { bg = bubColor(nCol); fg = bubFg(nCol); }
+    nTa.style.background = bg; nTa.style.color = fg; nTa.style.borderColor = bg; nTa.style.setProperty('--ph', fg);
+  }
   const nRow = mk('div', 'row'), nCancel = mk('button', 'ghost', 'Cancel'), nSave = mk('button', '', 'Save'); nRow.style.marginTop = '10px'; nRow.append(nCancel, nSave);
   noteDlg.append(nTa, nCnt, nSw, nRow); nCancel.onclick = () => noteDlg.close();
   function openText(kind, it){
-    nKind = kind; nEdit = it || null; nCol = it ? it.data.c : (kind === 'note' ? 0 : 'y');
-    noteDlg.querySelector('h2').textContent = kind === 'note' ? 'Note' : 'Bubble'; nTa.maxLength = kind === 'note' ? 100 : 60;
-    nTa.rows = kind === 'note' ? 5 : 2; nTa.value = it ? String(it.data.txt || '') : ''; nCnt.textContent = nTa.value.length + '/' + nTa.maxLength;
+    nKind = kind; nEdit = it || null; nCol = it ? it.data.c : (kind === 'note' ? Math.floor(Math.random() * NC.length) : 'y');
+    noteDlg.querySelector('h2').textContent = kind === 'note' ? (it ? 'Edit note' : 'Note') : 'Edit bubble'; nTa.maxLength = kind === 'note' ? 100 : 60;
+    nTa.rows = kind === 'note' ? 7 : 3; noteDlg.querySelector('.hint').textContent = kind === 'note' ? 'Write something to pin on your Slate. Double-tap a note later to edit it.' : 'Change the words or the colour.'; nSave.textContent = it ? 'Save' : 'Add note'; nTa.value = it ? String(it.data.txt || '') : ''; nCnt.textContent = nTa.value.length + '/' + nTa.maxLength;
     fillSwatches(kind); paintSw2(); noteDlg.showModal(); nTa.focus();
   }
   nSave.onclick = () => {
-    const t = nTa.value.trim(); if (!t) return;
+    const t = nTa.value.trim(); if (!t) return say('Write something first');
     if (nEdit){ const it = nEdit; if (V.items.get(keyOf(it))) commitData(it, { ...it.data, txt: t, c: nCol }); }
     else createItem(nKind, { txt: t, c: nCol });
     noteDlg.close();
   };
-  const addNote = () => openText('note'), addBubble = () => openText('bubble'), editText = it => openText(it.kind, it);
+  const BUBP = {
+    Wishes: [['Good morning ☀️', 'y'], ['Good night 🌙', 'l'], ['Happy birthday! 🎉', 'p'], ['Congratulations!', 'm'], ['Get well soon 💛', 'y'], ['Have a great day!', 's'], ['Take care ✨', 'w'], ['Happy weekend!', 'o'], ['Safe travels ✈️', 's'], ['Miss you 💜', 'l']],
+    Motivate: [['You’ve got this!', 'a'], ['Keep going', 'm'], ['Believe in yourself', 'p'], ['One step at a time', 's'], ['Dream big ✨', 'l'], ['Make today count', 'y'], ['Stay curious', 'o'], ['Progress, not perfection', 'w'], ['Proud of you 💛', 'p'], ['Never give up', 'a']],
+    Fun: [['Plot twist 😎', 'a'], ['Vibes only ✨', 'l'], ['Main character energy', 'y'], ['Snack time? 🍿', 'o'], ['Certified legend 👑', 'y'], ['Say less', 's'], ['No thoughts, just vibes', 'p'], ['Coffee first ☕', 'w'], ['Be right back 🚀', 'm'], ['Mood: unstoppable', 'a']]
+  };
+  const bubDlg = sheet('mgBubDlg', 'Bubbles', 'Tap a bubble to add it, or write your own words.');
+  const bOwn = mk('input'); bOwn.placeholder = 'Write your own words'; bOwn.maxLength = 60; bOwn.autocomplete = 'off';
+  const bOwnAdd = () => { const t = bOwn.value.trim(); if (!t) return; createItem('bubble', { txt: t, c: BC[Math.floor(Math.random() * BC.length)] }); bOwn.value = ''; bubDlg.close(); };
+  bOwn.addEventListener('keydown', e => { if (e.key === 'Enter') bOwnAdd(); });
+  const bLine = mk('div', 'nc-line'), bAdd = mk('button', 'chip', 'Add'); bAdd.type = 'button'; bAdd.onclick = bOwnAdd; bLine.style.cssText = 'flex:none;margin:0 0 4px'; bLine.append(bOwn, bAdd);
+  const bTabs = mk('div', 'cht'), bGrid = mk('div', 'bgrid'); let bcat = 'All';
+  function drawBub(){
+    bTabs.replaceChildren(...['All', ...Object.keys(BUBP)].map(k => { const b = mk('button', 'chip' + (bcat === k ? ' on' : ''), k); b.type = 'button'; b.onclick = () => { bcat = k; drawBub(); }; return b; }));
+    bGrid.replaceChildren(...Object.entries(BUBP).filter(([k]) => bcat === 'All' || k === bcat).flatMap(([, v]) => v).map(([t, s]) => {
+      const b = mk('button', 'bubp'); b.type = 'button'; const w = mk('div', 'cq'), bub = mk('div', 'bub b-' + s); bub.textContent = t; w.append(bub); b.append(w);
+      b.onclick = () => { createItem('bubble', { txt: t, c: s }); bubDlg.close(); }; return b;
+    }));
+    bGrid.scrollTop = 0;
+  }
+  const bRow = mk('div', 'row'), bClose = mk('button', 'ghost', 'Close'); bClose.onclick = () => bubDlg.close(); bRow.append(bClose);
+  bubDlg.append(bLine, bTabs, bGrid, bRow);
+  const addNote = () => openText('note'), addBubble = () => { bcat = 'All'; bOwn.value = ''; drawBub(); bubDlg.showModal(); }, editText = it => openText(it.kind, it);
 
   const charmDlg = sheet('mgCharmDlg', 'Charms', 'Charms you place become shared in this Slate. They stay yours if you unmerge.');
   const cTabs = mk('div', 'mgTabs2'), cGrid = mk('div', 'mgPickGrid'), cRow = mk('div', 'row'), cClose = mk('button', 'ghost', 'Close');
   cClose.onclick = () => charmDlg.close(); cRow.append(cClose); charmDlg.append(cTabs, cGrid, cRow);
   let cTab = 'mine', owned = null;
+  /* the merged Slate opens the same Charms picker as the main Slate (rarity tabs, categories, Collection) */
+  let mgCharmMode = false, mgCharmHint = null;
+  function addCharmKey(k){ if (!V || !/^[a-z0-9-]{1,40}$/.test(String(k))) return false; createItem('charm', { c: String(k) }); return true; }
+  function wireMain(md){
+    if (md.__mgWired) return; md.__mgWired = true;
+    /* older tiles add to the personal Slate through a private function, so catch them first */
+    md.addEventListener('click', e => {
+      if (!mgCharmMode) return;
+      const b = e.target.closest('.cho'); if (!b || b.classList.contains('v4t')) return;
+      const u = b.querySelector('use'), k = u && (u.getAttribute('href') || '').replace(/^#ch-/, '');
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (k && addCharmKey(k)) md.close();
+    }, true);
+    md.addEventListener('close', () => { mgCharmMode = false; const h = md.querySelector(':scope > .hint'); if (h && mgCharmHint !== null){ h.textContent = mgCharmHint; mgCharmHint = null; } });
+    const CS = window.CharmsSlate;
+    if (CS && !CS.__mg){ const o = CS.add; CS.add = function(k){ if (mgCharmMode){ addCharmKey(k); return; } return o.apply(this, arguments); }; CS.__mg = true; }
+  }
   async function addCharm(){
+    const md = document.getElementById('charmDlg');
+    if (md && window.CharmsSlate && typeof md.showModal === 'function'){
+      wireMain(md); mgCharmMode = true;
+      const h = md.querySelector(':scope > .hint'); if (h){ mgCharmHint = h.textContent; h.textContent = 'Charms you place become shared in this Slate. They stay yours if you unmerge.'; }
+      md.showModal(); return;
+    }
     cTab = 'mine'; charmDlg.showModal(); paintCharms();
     try { const r = await sb.rpc('my_charms'); if (!r.error && Array.isArray(r.data)){ owned = new Set(r.data); paintCharms(); } } catch (e) {}
   }
@@ -15601,7 +15661,7 @@ html body #toast{z-index:200}
     clearInterval(V.poll); clearInterval(V.tick); clearTimeout(V.seenT); clearTimeout(syncT);
     if (V.chan){ try { sb.removeChannel(V.chan); } catch (e) {} }
     const id = V.id; V = null; scr.classList.remove('on'); menu.classList.remove('on'); snackEl.classList.remove('on');
-    [noteDlg, charmDlg, apprDlg, permDlg].forEach(d => { if (d.open) d.close(); });
+    [noteDlg, bubDlg, charmDlg, apprDlg, permDlg].forEach(d => { if (d.open) d.close(); });
     if (!silent){ sb.rpc('merge_mark_seen', { p_merge: id }).then(() => {}, () => {}); SM.refresh(); }
   }
   function gone(){ say('This merged Slate has ended'); close(); }
@@ -16112,31 +16172,7 @@ html body #toast{z-index:200}
   window.SlateMergeView = { version: 3, openPublic, openPublicList, importArchive, checkArchives, coverEl, confirm: confirmDlg };
 })();
 </script>
- <!-- ===== ABSOL PATCH · Undo / History: refresh the board after Undo + show the real error =====
-     Paste at the very bottom of index.html, just before </body>, BELOW the Slate Merge block. -->
-<script>
-(function(){
-  const SS = window.SlateMergeScreen;
-  if (!SS || SS.__undoFix) return; SS.__undoFix = true;
-  const syncO = SS.sync, errO = SS.errMsg;
-  /* Undo/Restore call SS.sync once. If a sync was already running it was skipped, so the board kept the old picture.
-     Run one more quiet sync shortly after. */
-  SS.sync = async function(full){
-    const r = await syncO(full);
-    await new Promise(res => setTimeout(res, 700));
-    try { await syncO(false); } catch (e) {}
-    return r;
-  };
-  /* Show the real reason instead of only "Something went wrong". */
-  SS.errMsg = function(e){
-    const t = errO(e);
-    if (t !== 'Something went wrong') return t;
-    console.warn('[slate merge] error', e);
-    const m = String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 90);
-    return m ? t + ' · ' + m : t;
-  };
-})();
-</script>
+
 
 </body>
 </html>
