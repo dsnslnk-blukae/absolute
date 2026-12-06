@@ -16956,6 +16956,13 @@ if(!init()){var t=setInterval(function(){if(init())clearInterval(t)},300)}
   <style id="ad6-style">
 #absTabs button.on::before{display:none!important}
   </style>
+  <style id="ad7-style">
+#absTabs .ad-grid{grid-auto-flow:column;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr);gap:2px 8px}
+#absTabs .ad-grid button{flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;padding:0 10px;border-radius:var(--o-md);font-size:13px;text-align:left;color:var(--text)}
+#absTabs .ad-grid button>span:first-child{display:flex;flex:none}
+#absTabs .ad-grid button>span:last-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#absTabs .ad-grid button .i{color:var(--accent)}
+  </style>
   
 </body>
 </html>
