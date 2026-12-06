@@ -16987,6 +16987,20 @@ document.addEventListener('click',function(e){
  if(pass)return;if(tab(e.target)){e.stopPropagation();e.preventDefault()}},true);
 })();
 </script>
+  <script>
+(function(){
+var sw=false,tm=0;
+function isOpen(){var g=document.querySelector('#absTabs .ad-grid');return !!g&&g.style.visibility==='visible'}
+function outside(t){var n=document.getElementById('absTabs');return !(n&&n.contains(t))}
+function arm(){sw=true;clearTimeout(tm);tm=setTimeout(function(){sw=false},1200)}
+function swallow(e){if(sw&&outside(e.target)){e.stopPropagation();if(e.cancelable)e.preventDefault()}}
+var o={capture:true,passive:false};
+['pointerdown','touchstart','mousedown'].forEach(function(n){
+ document.addEventListener(n,function(e){if(isOpen()&&outside(e.target))arm();swallow(e)},o)});
+['pointerup','touchend','mouseup'].forEach(function(n){document.addEventListener(n,swallow,o)});
+document.addEventListener('click',function(e){swallow(e);if(sw)setTimeout(function(){sw=false},0)},true);
+})();
+  </script>
   
 </body>
 </html>
