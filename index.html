@@ -16964,5 +16964,29 @@ if(!init()){var t=setInterval(function(){if(init())clearInterval(t)},300)}
   <style id="ad6-style">
 #absTabs button.on::before{display:none!important}
   </style>
+  <style id="ad8-style">
+#absTabs{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+</style>
+<script>
+(function(){
+var HOLD=250,timer=0,btn=null,x0=0,y0=0,pass=false;
+function tab(t){var b=t&&t.closest&&t.closest('#absTabs > button');return b&&b.classList.contains('on')&&b.getAttribute('aria-label')!=='Profile'?b:null}
+function clear(){clearTimeout(timer);timer=0;if(btn){btn.style.transform='';btn=null}}
+document.addEventListener('pointerdown',function(e){
+ clear();var b=tab(e.target);if(!b)return;
+ btn=b;x0=e.clientX;y0=e.clientY;btn.style.transform='scale(.94)';
+ timer=setTimeout(function(){
+  var bb=btn;timer=0;if(!bb)return;bb.style.transform='';btn=null;
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}
+  pass=true;bb.click();pass=false},HOLD)},true);
+document.addEventListener('pointermove',function(e){
+ if(btn&&(Math.abs(e.clientX-x0)>8||Math.abs(e.clientY-y0)>8))clear()},true);
+document.addEventListener('pointerup',clear,true);
+document.addEventListener('pointercancel',clear,true);
+document.addEventListener('click',function(e){
+ if(pass)return;if(tab(e.target)){e.stopPropagation();e.preventDefault()}},true);
+})();
+</script>
+  
 </body>
 </html>
