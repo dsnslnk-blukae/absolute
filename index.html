@@ -16944,6 +16944,18 @@ function init(n){
 init(0);
 })();
 </script>
-
+<script>
+setTimeout(function(){
+var out=['patch1 ran: '+(window.AbsolDockSettings?'yes':'NO'),
+ 'panel built: '+(document.querySelector('.ad-panel')?'yes':'NO'),''];
+[].slice.call(document.querySelectorAll('button,a,li,[role=tab],div')).forEach(function(e){
+ var r=e.getBoundingClientRect(),t=(e.textContent||'').trim();
+ if(r.top>innerHeight*.8&&r.height>0&&r.width<200&&t.length<16&&out.length<16)
+  out.push(e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.className&&e.className.baseVal===undefined?'.'+String(e.className).replace(/ /g,'.'):'')+' | '+t+' | '+(e.getAttribute('data-tab')||e.getAttribute('data-page')||''))});
+var d=document.createElement('pre');
+d.style.cssText='position:fixed;left:8px;right:8px;top:60px;z-index:99999;background:#fff;color:#000;padding:10px;font-size:11px;white-space:pre-wrap;border-radius:12px;max-height:60vh;overflow:auto';
+d.textContent=out.join('\n');d.onclick=function(){d.remove()};document.body.appendChild(d)},1500);
+</script>
+  
 </body>
 </html>
