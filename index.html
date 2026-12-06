@@ -17061,31 +17061,25 @@ document.addEventListener('click',function(e){
  if(block){block=false;e.stopPropagation();e.preventDefault()}},true);
 })();
   </script>
-  <script>
+<script>
 (function(){
-var b=document.createElement('button');b.textContent='Chat info';
+var b=document.createElement('button');b.textContent='Code info';
 b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:14px;border:0;background:#222;color:#fff;font-size:13px';
 b.onclick=function(){
- function strip(h){return h.replace(/<svg[\s\S]*?<\/svg>/g,'<svg/>').replace(/\s+/g,' ')}
- function tag(e){return e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\s+/).join('.'):'')}
- var out=[],all=document.querySelectorAll('body *'),list=null,i,c,r,r2;
- for(i=0;i<all.length&&!list;i++){c=all[i].children;if(c.length<2||all[i].id==='absTabs')continue;
-  r=c[0].getBoundingClientRect();r2=c[1].getBoundingClientRect();
-  if(r.width>innerWidth*.7&&r.height>60&&r.height<170&&r.top>90&&r.top<innerHeight*.6&&Math.abs(r2.top-r.bottom)<24)list=all[i]}
- if(list){var p=[],e=list,n=0;while(e&&n<4){p.push(tag(e));e=e.parentElement;n++}
-  out.push('LIST PATH: '+p.join(' < '),'ROWS: '+list.children.length,'FIRST ROW:',strip(list.children[0].outerHTML).slice(0,1800),'')}
- else out.push('Chat list not found. Open the Chats screen first.','');
  var f=document.createElement('iframe');f.style.display='none';document.body.appendChild(f);
- var base=f.contentWindow,g=[];
- Object.getOwnPropertyNames(window).forEach(function(k){
-  if(k in base)return;var v;try{v=window[k]}catch(x){return}
-  var t=typeof v;
-  if(t==='function')g.push(k+'()');
-  else if(Array.isArray(v))g.push(k+'['+v.length+']');
-  else if(v&&t==='object')g.push(k+'{'+Object.keys(v).slice(0,6).join(',')+'}');
-  else if(t!=='undefined')g.push(k+':'+t)});
+ var base=f.contentWindow,fn=[];
+ Object.getOwnPropertyNames(window).forEach(function(k){if(k in base)return;try{if(typeof window[k]==='function')fn.push(k)}catch(x){}});
  f.remove();
- out.push('GLOBALS:',g.join(' ').slice(0,3500));
+ var out=[],want=['renderList','rowEl','recentChats','preview','gRowEl','loadGroups','newGroupFlow','renderMedia','openDetails'];
+ want.forEach(function(n){if(window[n])out.push('=== '+n+' ===',String(window[n]).slice(0,2200),'')});
+ out.push('=== KEYWORD HITS ===');
+ var re=/unread|last_read|read_at|seen|favou?rite|archiv|pinned/ig,hits=0;
+ fn.forEach(function(n){var s,m,c=0;try{s=String(window[n])}catch(x){return}
+  re.lastIndex=0;
+  while((m=re.exec(s))&&c<2&&hits<40){out.push(n+': ...'+s.slice(Math.max(0,m.index-50),m.index+70).replace(/\s+/g,' ')+'...');c++;hits++}});
+ out.push('','=== STORAGE KEY NAMES (names only) ===');
+ try{out.push('local: '+Object.keys(localStorage).join(', '))}catch(e){}
+ try{out.push('session: '+Object.keys(sessionStorage).join(', '))}catch(e){}
  var w=document.createElement('div');
  w.style.cssText='position:fixed;left:3vw;right:3vw;top:50px;z-index:99999;background:#fff;padding:8px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3)';
  var ta=document.createElement('textarea');ta.value=out.join('\n');
@@ -17098,7 +17092,8 @@ b.onclick=function(){
  w.appendChild(ta);w.appendChild(cp);w.appendChild(cl);document.body.appendChild(w)};
 document.body.appendChild(b);
 })();
-  </script>
+</script>
+  
   
 </body>
 </html>
