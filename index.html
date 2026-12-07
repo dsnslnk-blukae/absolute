@@ -17446,6 +17446,74 @@ if (me) { try { renderList(); } catch (e) {} }
 console.log('[Absol] Archive ready.');
 })();
 </script>
+<!-- ===== ABSOL · Archive as a card (patch) =====
+     Nothing else is touched: opening a chat from Archive still brings you back to Archive. -->
+<style id="abs-archive-card-style">
+/* 1. the card: lives inside #cardChats, same shape as every home card */
+html body #cardChats > dialog#absArchive{
+  position:absolute!important;inset:0!important;z-index:8;
+  width:auto!important;height:auto!important;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;
+  border-radius:inherit!important;background:var(--surface);color:var(--text);
+  overflow:hidden;box-shadow:none;transform:none}
+html body #cardChats > dialog#absArchive[open]{display:flex;flex-direction:column;animation:aaCardIn .2s ease-out}
+@keyframes aaCardIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* 2. header = same pill as the Group / Favorite bar, X on the right */
+html body #absArchive .aa-top{
+  flex:none;display:flex;align-items:center;gap:6px;
+  margin:8px 12px 4px;padding:6px 6px 6px 14px;border:0;
+  border-radius:var(--o-md,18px);background:var(--surface2);color:var(--text)}
+html body #absArchive .aa-top h1{margin:0;font-size:13px!important;font-weight:700;line-height:28px;letter-spacing:0;color:inherit}
+html body #absArchive .aa-top .aa-n{margin:0;font-size:13px;font-weight:700;color:var(--muted)}
+html body #absArchive .aa-top .aa-n:not(:empty)::before{content:"\00b7\00a0"}
+html body #absArchive #aaBack{
+  order:3;margin-left:auto;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;
+  background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center}
+html body #absArchive #aaBack svg.i{width:14px;height:14px;stroke-width:2.4}
+
+/* list keeps clear of the floating tab bar */
+html body #absArchive .aa-list{padding-bottom:calc(var(--abs-bh) + 100px + env(safe-area-inset-bottom,0px))}
+
+/* 3. selection dock sits flat at the bottom of the card; the tab bar steps aside while it shows */
+html body #absArchive .aa-dock{
+  left:0;right:0;bottom:0;border-radius:0;border:0;border-top:1px solid var(--border);
+  background:var(--surface);box-shadow:none;
+  padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+body:has(#absArchive #aaDock:not([hidden])) #absTabs{display:none!important}
+</style>
+<script>
+(function(){
+if(window.__absArchiveCard) return; window.__absArchiveCard = true;
+var X = '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+/* move the Archive dialog into the Chats card and turn its back arrow into the X */
+function fit(){
+  var d = document.getElementById('absArchive'), c = document.getElementById('cardChats');
+  if(!d || !c) return;
+  if(d.parentNode !== c) c.appendChild(d);
+  var b = d.querySelector('#aaBack');
+  if(b && !b.dataset.x){
+    b.dataset.x = '1';
+    b.setAttribute('aria-label', 'Close Archive');
+    b.innerHTML = X;
+  }
+}
+fit();
+/* the Archive patch creates the dialog the first time it is opened, so watch for it */
+new MutationObserver(fit).observe(document.body, { childList: true });
+
+/* leaving the Chats tab closes the Archive card */
+document.addEventListener('click', function(e){
+  if(!(e.target.closest && e.target.closest('#absTabs > button'))) return;
+  setTimeout(function(){
+    var d = document.getElementById('absArchive'); if(!d || !d.open) return;
+    var on = document.querySelector('#absTabs > button.on');
+    if(on && !/chat/i.test(on.getAttribute('aria-label') || '')) d.close();
+  }, 60);
+}, true);
+})();
+</script>
 
   
   
