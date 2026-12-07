@@ -17061,13 +17061,6 @@ document.addEventListener('click',function(e){
  if(block){block=false;e.stopPropagation();e.preventDefault()}},true);
 })();
   </script>
-<style id="ad10-style">
-.ad-fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 12px 4px;padding:6px 6px 6px 14px;border-radius:var(--o-md);background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
-.ad-fbar button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center}
-.ad-fbar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.convo[data-cid]{transition:opacity .2s}
-.convo.ad-dim{opacity:.38;filter:grayscale(1)}
-</style>
 <script>
 (function(){
 var F=null;
@@ -17106,13 +17099,13 @@ function apply(){
   for(i=0;i<its.length;i++)if(!used[i]&&its[i].name===n){k=i;break}
   if(k<0){d.classList.remove('ad-dim');return}
   used[k]=1;d.dataset.cid=its[k].it.id;d.dataset.ck=its[k].it.kind;host=host||d.parentElement;
-  var on=F==='fav'?isFav(d):isUnread(d,man,wm,last);
+  var on=F==='fav'?isFav(d):F==='group'?d.dataset.ck==='g':isUnread(d,man,wm,last);
   d.classList.toggle('ad-dim',!on);if(on)shown++});
  if(!host)return;
  if(!bar){bar=document.createElement('div');bar.className='ad-fbar'}
  if(bar.parentElement!==host)host.insertBefore(bar,host.firstChild);
  bar.innerHTML='<span></span><button type="button" aria-label="Clear filter"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
- bar.firstChild.textContent=F==='fav'?(shown?'Favorites':'No favorites yet'):(shown?'Unread · '+shown:'No unread chats');
+ bar.firstChild.textContent=F==='fav'?(shown?'Favorites':'No favorites yet'):F==='group'?(shown?'Groups · '+shown:'No groups yet'):(shown?'Unread · '+shown:'No unread chats');
  bar.lastChild.onclick=function(){F=null;apply()}}
 var oR=window.renderList;
 if(typeof oR==='function'&&!oR.__ad){var w=function(){var r=oR.apply(this,arguments);try{apply()}catch(e){}return r};w.__ad=1;window.renderList=w}
@@ -17122,7 +17115,7 @@ document.addEventListener('absol:dock-action',function(e){
  var d=e.detail||{};if(d.panel!=='chats')return;
  if(d.id==='favorite'){F=F==='fav'?null:'fav';apply();kill()}
  else if(d.id==='unread'){F=F==='unread'?null:'unread';apply();kill()}
- else if(d.id==='group'){kill();try{newGroupFlow()}catch(x){toast('Could not start a group')}}});
+ else if(d.id==='group'){F=F==='group'?null:'group';apply();kill()}});
 })();
 </script>
   
