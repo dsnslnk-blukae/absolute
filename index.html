@@ -17125,7 +17125,32 @@ document.addEventListener('absol:dock-action',function(e){
 .convo[data-cid]{transition:opacity .2s}
 .convo.ad-dim{opacity:.38;filter:grayscale(1)}
   </style>
-
+<script>
+(function(){
+var b=document.createElement('button');b.textContent='Menu info';
+b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:14px;border:0;background:#222;color:#fff;font-size:13px';
+b.onclick=function(){
+ function strip(h){return h.replace(/<svg[\s\S]*?<\/svg>/g,'<svg/>').replace(/\s+/g,' ')}
+ var out=[];
+ ['openCS','closeCS','menuMode','groupMenu','chatChrome'].forEach(function(n){if(window[n])out.push('=== '+n+' ===',String(window[n]).slice(0,1800),'')});
+ out.push('=== MENU ELEMENTS ===');
+ var seen=0;
+ document.querySelectorAll('[id],dialog').forEach(function(e){
+  if(seen<14&&(e.tagName==='DIALOG'||/menu|sheet|cs|ctx|pop/i.test(e.id))){seen++;
+   out.push('<'+e.tagName.toLowerCase()+(e.id?' id="'+e.id+'"':'')+'>',strip(e.outerHTML).slice(0,800),'')}});
+ var w=document.createElement('div');
+ w.style.cssText='position:fixed;left:3vw;right:3vw;top:50px;z-index:99999;background:#fff;padding:8px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3)';
+ var ta=document.createElement('textarea');ta.value=out.join('\n');
+ ta.style.cssText='width:100%;height:55vh;font-size:11px;box-sizing:border-box';
+ var cp=document.createElement('button'),cl=document.createElement('button');
+ cp.textContent='Copy';cl.textContent='Close';
+ cp.style.cssText=cl.style.cssText='margin:6px 6px 0 0;padding:8px 16px;border-radius:12px;border:0;background:#2f7de1;color:#fff';
+ cp.onclick=function(){ta.select();try{document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value)};
+ cl.onclick=function(){w.remove()};
+ w.appendChild(ta);w.appendChild(cp);w.appendChild(cl);document.body.appendChild(w)};
+document.body.appendChild(b);
+})();
+  </script>
   
 </body>
 </html>
