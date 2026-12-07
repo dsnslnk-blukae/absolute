@@ -18640,7 +18640,159 @@ window.addEventListener('pagehide', function(){ flush(); });
 console.log('[Absol] Notes ready.');
 })();
 </script>           
-  
+  <!-- ===== Notes refinement patch: paste at the very end of your HTML (just before </body> is best) ===== -->
+<style id="abs-notes-patch1">
+/* ---------- 1. Proper grid: fixed-size cards, two columns, nothing stretches ---------- */
+html body #absNotes .nt-list{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  align-content:start;
+  align-items:start;
+  columns:auto!important;
+  padding:4px 14px calc(120px + env(safe-area-inset-bottom,0px));
+}
+html body #absNotes .nt-list.rows{grid-template-columns:minmax(0,1fr)}
+
+/* section headings (Pinned / Others) span the full row */
+html body #absNotes .nt-sec{
+  grid-column:1/-1;
+  margin:14px 4px 0;
+  font-size:11px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);
+}
+html body #absNotes .nt-sec:first-child{margin-top:4px}
+html body #absNotes .nt-empty{grid-column:1/-1}
+
+/* card base */
+html body #absNotes .nt-card{
+  margin:0!important;
+  display:flex;flex-direction:column;
+  padding:14px 14px 12px;
+  border-radius:20px;
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+  transition:transform .12s ease,opacity .12s ease;
+}
+html body #absNotes .nt-card:active{transform:scale(.98);opacity:1}
+
+/* tabs (grid) view: one fixed default size, like Samsung Notes */
+html body #absNotes .nt-list.tabs .nt-card{height:184px}
+html body #absNotes .nt-list.tabs .nt-t{flex:none;-webkit-line-clamp:2}
+html body #absNotes .nt-list.tabs .nt-p{flex:1 1 auto;min-height:0;margin-top:6px;-webkit-line-clamp:6;line-clamp:6}
+html body #absNotes .nt-list.tabs .nt-t + .nt-p{-webkit-line-clamp:4;line-clamp:4}
+html body #absNotes .nt-list.tabs .nt-ck{flex:1 1 auto;min-height:0;overflow:hidden}
+html body #absNotes .nt-list.tabs .nt-m{
+  margin-top:auto;padding-top:8px;flex:none;
+  flex-wrap:nowrap;overflow:hidden;white-space:nowrap;
+}
+html body #absNotes .nt-list.tabs .nt-lbl{min-width:0;max-width:78px;overflow:hidden;text-overflow:ellipsis}
+
+/* rows (list) view: full width, compact, consistent height */
+html body #absNotes .nt-list.rows .nt-card{min-height:92px}
+html body #absNotes .nt-list.rows .nt-m{margin-top:auto;padding-top:8px}
+
+/* a blank note still gets a calm placeholder instead of a huge empty box */
+html body #absNotes .nt-card .nt-p:only-of-type{color:var(--muted);opacity:.8}
+
+/* label chips row a little tidier */
+html body #absNotes .nt-chips{padding:0 14px 10px;gap:8px}
+html body #absNotes .nt-chip{padding:8px 16px;border-radius:18px}
+
+/* ---------- 2. Menu rows: trailing tick for the selected sort ---------- */
+.nt-sh button .nt-ck2{margin-left:auto;display:flex;color:var(--accent)}
+.nt-sh button .nt-ck2 svg.i{width:20px;height:20px;stroke-width:2.6}
+
+/* hidden helper used so the Back gesture leaves Archive/Trash first */
+dialog.ntsub{display:none!important}
+</style>
+
+<script id="abs-notes-patch1-js">
+(function(){
+if (window.__absNotesPatch1) return; window.__absNotesPatch1 = true;
+var G = function(id){ return document.getElementById(id); };
+function svg(p){ return '<svg class="i" viewBox="0 0 24 24">' + p + '</svg>'; }
+
+/* ---------- 3. Icons for every menu option ---------- */
+var ICON = {
+  edited : '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17v3z"/><path d="M13.5 8.5l3 3"/>',
+  created: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M12 13v4M10 15h4"/>',
+  title  : '<path d="M3.5 17l3.5-10 3.5 10M4.8 13.5h4.4M14 7h6l-6 10h6"/>',
+  pin    : '<path d="M9 4h6l-.8 5.2L17.5 13h-11l3.3-3.8z"/><path d="M12 13v7.5"/>',
+  unpin  : '<path d="M9 4h6l-.8 5.2L17.5 13h-11l3.3-3.8z"/><path d="M12 13v7.5M4 4l16 16"/>',
+  trashx : '<path d="M4 7h16M6 7l1 14h10l1-14M9 7V4h6v3M10 11l4 5M14 11l-4 5"/>',
+  restore: '<path d="M4 5v5h5"/><path d="M4.6 10A8 8 0 1112 20"/>',
+  unarch : '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M12 17v-6M9.5 13.5L12 11l2.5 2.5"/>',
+  check  : '<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+};
+var MAP = [
+  [/^Sort by date edited$/i,  ICON.edited],
+  [/^Sort by date created$/i, ICON.created],
+  [/^Sort by title$/i,        ICON.title],
+  [/^Pin$/i,                  ICON.pin],
+  [/^Unpin$/i,                ICON.unpin],
+  [/^Empty trash$/i,          ICON.trashx],
+  [/^Delete forever$/i,       ICON.trashx],
+  [/^Restore$/i,              ICON.restore],
+  [/^Move to notes$/i,        ICON.unarch]
+];
+function fixSheet(sh){
+  [].forEach.call(sh.querySelectorAll('button'), function(b){
+    if (b.dataset.ntFix) return;
+    var s = b.querySelector('span'); if (!s) return;
+    var raw = s.textContent, sel = /^\u2713\s*/.test(raw), t = raw.replace(/^\u2713\s*/, '');
+    for (var i = 0; i < MAP.length; i++){
+      if (!MAP[i][0].test(t)) continue;
+      b.dataset.ntFix = '1';
+      if (sel) s.textContent = t;
+      var old = b.querySelector('svg.i');
+      if (old) old.outerHTML = svg(MAP[i][1]); else b.insertAdjacentHTML('afterbegin', svg(MAP[i][1]));
+      if (sel) b.insertAdjacentHTML('beforeend', '<span class="nt-ck2">' + svg(ICON.check) + '</span>');
+      break;
+    }
+  });
+}
+new MutationObserver(function(list){
+  list.forEach(function(m){
+    [].forEach.call(m.addedNodes, function(n){
+      if (n.nodeType === 1 && n.classList && n.classList.contains('nt-sh')) fixSheet(n);
+    });
+  });
+}).observe(document.body, { childList:true });
+
+/* ---------- 4. Back gesture: Archive / Trash -> Notes (not home) ----------
+   The app's global back manager closes the top open <dialog> on a back gesture.
+   While Archive or Trash is showing, we keep one hidden extra dialog open so
+   that the gesture closes THAT first, which then returns to the Notes list. */
+var sub = null;
+function ensureSub(){
+  if (sub) return sub;
+  sub = document.createElement('dialog'); sub.id = 'absNotesSub'; sub.className = 'ntsub';
+  sub.addEventListener('close', function(){
+    var h = G('ntH'), host = G('absNotes');
+    if (h && host && host.open && /^(Archive|Trash)$/.test(h.textContent.trim())){
+      var b = G('ntBack'); if (b) b.click();      /* same as tapping the in-app back button */
+    }
+  });
+  return sub;
+}
+function syncSub(){
+  var h = G('ntH'), host = G('absNotes'); if (!h || !host) return;
+  var inSub = /^(Archive|Trash)$/.test(h.textContent.trim());
+  var s = ensureSub();
+  if (inSub && host.open && !s.open){ host.after(s); s.show(); }       /* sits right after Notes, before the editor */
+  else if ((!inSub || !host.open) && s.open){ s.close(); }
+}
+var wt = setInterval(function(){
+  var h = G('ntH'), host = G('absNotes'); if (!h || !host) return;
+  clearInterval(wt);
+  new MutationObserver(syncSub).observe(h, { childList:true, characterData:true, subtree:true });
+  new MutationObserver(syncSub).observe(host, { attributes:true, attributeFilter:['open'] });
+  syncSub();
+}, 300);
+
+console.log('[Absol] Notes patch 1 ready.');
+})();
+</script>
+
   
 </body>
 </html>
