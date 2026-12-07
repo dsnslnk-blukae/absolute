@@ -17118,7 +17118,21 @@ document.addEventListener('absol:dock-action',function(e){
  else if(d.id==='group'){kill();try{newGroupFlow()}catch(x){toast('Could not start a group')}}});
 })();
 </script>
-  
+  <script>
+(function(){
+document.addEventListener('absol:dock-action',function(e){
+ setTimeout(function(){
+  var rows=document.querySelectorAll('.convo'),tagged=document.querySelectorAll('.convo[data-cid]'),dim=document.querySelectorAll('.convo.ad-dim');
+  var t=['option tapped: '+(e.detail&&e.detail.id),
+   'patch loaded: '+(window.rowEl&&window.rowEl.__ad?'yes':'NO'),
+   'list hooked: '+(window.renderList&&window.renderList.__ad?'yes':'NO'),
+   'rows: '+rows.length+'  tagged: '+tagged.length+'  grayed: '+dim.length,
+   'filter bar: '+(document.querySelector('.ad-fbar')?'yes':'no')];
+  var d=document.createElement('pre');d.textContent=t.join('\n');
+  d.style.cssText='position:fixed;left:12px;top:60px;z-index:99999;background:#fff;color:#000;padding:10px;border-radius:12px;font-size:12px';
+  d.onclick=function(){d.remove()};document.body.appendChild(d);setTimeout(function(){d.remove()},6000)},150)});
+})();
+  </script>
   
 </body>
 </html>
