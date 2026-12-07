@@ -17514,25 +17514,41 @@ document.addEventListener('click', function(e){
 }, true);
 })();
 </script>
-<!-- ===== ABSOL · All files page (patch) =====
-     Paste at the very bottom of index.html, just before </body>, BELOW the Archive patches.
-     What it does:
-     1. The "All files" button in the Chats panel (swipe up on the tab bar) opens a new full page.
-     2. Category chips: All · Photos · Videos · Links · Documents (each one shows only that kind).
-     3. Time chips: All time · Last 7 days · Last 30 days · Last 3 months · Last 6 months.
-     4. Items are grouped under one small month + year note (for example "Dec 2026"), nothing bigger.
-        Photos and videos show as a grid; documents and links show as simple rows.
-     5. Everything comes from your chats and groups. View-once photos, voice messages, contacts and
-        Slate shares are left out. Tap a photo or video to view it (Save / Open chat inside),
-        tap a document to download it, tap a link to open it.
-     Notes is not touched; we do that next. -->
+   <!-- ===== ABSOL · All files page v2 (search + "Include all files" in the main search) =====
+     REPLACES the earlier "All files page" patch: DELETE that whole block (its <style id="abs-files-style"> and its <script>)
+     first, then paste this at the very bottom of index.html, just before </body>.
+
+     All files page
+     1. New search bar at the top. Type a chat name, a file name, a link, or a date and the list narrows as you type.
+        Dates work in many forms: "dec", "december 2026", "5 dec", "dec 5", "2026", "2026-12-05", "05/12/2026".
+        You can combine them: "ali dec 2026". On this page the search only looks at files, so there is no toggle.
+     2. Chips for All / Photos / Videos / Links / Documents and for the time range still work together with the search.
+     3. Files from locked chats are no longer listed.
+
+     Main search (the Search pill on the home screen)
+     4. When what you type matches a person's or a group's name, a switch "Include all files" appears under the search bar.
+        It is always OFF when you open Search. Turn it on and a Files section appears at the top of the results:
+        for a person, everything they shared with you (in your chat and in groups); for a group, everything shared in that group.
+        Words after the name narrow it further ("ali dec" shows Ali's files from December).
+     5. The Media tab in the main search now works too: it searches all files by chat name, file name or date.
+     6. "Open in All files" at the end of those lists opens the All files page with the same search filled in. -->
 <style id="abs-files-style">
+/* ----- page ----- */
 html body dialog#absFiles{position:fixed;inset:0;z-index:65;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0!important;background:var(--bg);color:var(--text);overflow:hidden;box-shadow:none;transform:none}
 html body dialog#absFiles[open]{display:flex;flex-direction:column}
 #absFiles .af-top{padding-top:calc(14px + env(safe-area-inset-top,0px));flex:none}
 #absFiles .af-n{margin-left:auto;color:var(--muted);font-size:13px;font-weight:700}
 #absFiles svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #absFiles .iconbtn svg.i{width:22px;height:22px}
+
+/* search bar */
+#absFiles .af-search{flex:none;position:relative;display:flex;align-items:center;margin:2px 14px 10px;height:44px;border-radius:22px;background:var(--surface2)}
+#absFiles .af-search>svg{position:absolute;left:14px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+#absFiles .af-search input{flex:1;min-width:0;height:44px;margin:0;padding:0 44px 0 42px;border:0!important;border-radius:22px!important;background:transparent!important;color:var(--text);font-size:14px;box-shadow:none!important;outline:0;-webkit-appearance:none;appearance:none}
+#absFiles .af-search input::-webkit-search-cancel-button{display:none}
+#absFiles .af-search button{position:absolute;right:8px;top:8px;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--surface)!important;color:var(--text);display:flex;align-items:center;justify-content:center}
+#absFiles .af-search button[hidden]{display:none}
+#absFiles .af-search button svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 
 /* chips */
 #absFiles .af-chips{flex:none;display:flex;gap:8px;padding:2px 14px 8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -17544,23 +17560,28 @@ html body dialog#absFiles[open]{display:flex;flex-direction:column}
 
 /* list */
 #absFiles .af-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px calc(28px + env(safe-area-inset-bottom,0px))}
-#absFiles .af-mon{margin:14px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.3px;color:var(--muted)}
-#absFiles .af-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}
-@media(min-width:560px){#absFiles .af-grid{grid-template-columns:repeat(5,1fr)}}
-#absFiles .af-t{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--surface2);cursor:pointer;-webkit-tap-highlight-color:transparent}
-#absFiles .af-t img{width:100%;height:100%;object-fit:cover;display:block}
-#absFiles .af-t .af-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted)}
-#absFiles .af-t .af-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text)}
-#absFiles .af-t .af-play span{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff}
-#absFiles .af-t .af-play svg{fill:currentColor;stroke:none;width:18px;height:18px;margin-left:2px}
-#absFiles .af-t .af-sz{position:absolute;right:6px;bottom:5px;padding:1px 6px;border-radius:8px;background:rgba(0,0,0,.5);color:#fff;font-size:10px;font-weight:700}
-#absFiles .af-row{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:6px;border-radius:var(--o-md,18px);background:var(--surface);cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:none;color:inherit}
-#absFiles .af-row:active{background:var(--surface2)}
-#absFiles .af-ic{flex:none;width:40px;height:40px;border-radius:14px;background:var(--surface2);color:var(--accent);display:flex;align-items:center;justify-content:center}
-#absFiles .af-tx{flex:1;min-width:0}
-#absFiles .af-tx b{display:block;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#absFiles .af-tx span{display:block;margin-top:2px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #absFiles .empty{padding:48px 24px;text-align:center;color:var(--muted)}
+
+/* items (shared by the page and the main search) */
+.af-mon{margin:14px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.3px;color:var(--muted)}
+.af-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px}
+@media(min-width:560px){.af-grid{grid-template-columns:repeat(5,1fr)}}
+.af-t{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--surface2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.af-t img{width:100%;height:100%;object-fit:cover;display:block}
+.af-t .af-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.af-t .af-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.af-t .af-play span{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff}
+.af-t .af-play svg{fill:currentColor;stroke:none;width:18px;height:18px;margin-left:2px}
+.af-t .af-sz{position:absolute;right:6px;bottom:5px;padding:1px 6px;border-radius:8px;background:rgba(0,0,0,.5);color:#fff;font-size:10px;font-weight:700}
+.af-row{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-bottom:6px;border-radius:var(--o-md,18px);background:var(--surface);cursor:pointer;-webkit-tap-highlight-color:transparent;text-decoration:none;color:inherit}
+.af-row:active{background:var(--surface2)}
+.af-ic{flex:none;width:40px;height:40px;border-radius:14px;background:var(--surface2);color:var(--accent);display:flex;align-items:center;justify-content:center}
+.af-ic svg,.af-ph svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.af-tx{flex:1;min-width:0}
+.af-tx b{display:block;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.af-tx span{display:block;margin-top:2px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.af-wrap{padding:0 12px 6px}
+.af-more{margin:2px 12px 10px;padding:12px;border-radius:var(--o-md,18px);background:var(--surface2);color:var(--accent);text-align:center;font-size:13px;font-weight:700;cursor:pointer}
 
 /* viewer */
 html body dialog#afView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0!important;background:rgba(0,0,0,.94);color:#fff;box-shadow:none}
@@ -17570,20 +17591,35 @@ html body dialog#afView[open]{display:flex;flex-direction:column}
 #afView .afv-b{flex:none;display:flex;gap:8px;padding:8px 12px calc(14px + env(safe-area-inset-bottom,0px))}
 #afView .afv-b button{flex:1;height:46px;border:0;border-radius:20px;background:rgba(255,255,255,.14);color:#fff;font-size:14px;font-weight:700}
 #afView .afv-b button.pri{background:var(--accent);color:var(--accent-text)}
+
+/* ----- main search: "Include all files" switch ----- */
+#afSOpt{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 14px 8px;padding:8px 8px 8px 14px;border-radius:var(--o-md,18px);background:var(--surface2);color:var(--text)}
+#afSOpt[hidden]{display:none!important}
+#afSOpt .afs-t{min-width:0}
+#afSOpt .afs-t b{display:block;font-size:13px;font-weight:700}
+#afSOpt .afs-t span{display:block;margin-top:1px;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#afSw{flex:none;position:relative;width:48px;height:28px;padding:0;border:0;border-radius:14px;background:var(--surface)!important;box-shadow:inset 0 0 0 1px var(--border);transition:background .2s}
+#afSw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+#afSw[aria-checked="true"]{background:var(--accent)!important;box-shadow:none}
+#afSw[aria-checked="true"] i{transform:translateX(20px);background:var(--accent-text)}
 </style>
 <script>
 (function(){
 if(window.__absFiles) return; window.__absFiles = true;
 var BUCKET = 'chat-media';
 var G = function(id){ return document.getElementById(id); };
-var S = { cat: 'all', days: 0 };
-var dlg = null, vw = null, items = [], blobs = {}, io = null, q = [], busy = 0;
+var S = { cat: 'all', days: 0, q: '' };
+var dlg = null, vw = null, items = [], blobs = {}, q = [], busy = 0, pageIO = null, cache = { k: '', t: 0, v: [] };
 
 var CATS = [['all','All'],['photo','Photos'],['video','Videos'],['link','Links'],['doc','Documents']];
 var RANGES = [[0,'All time'],[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 3 months'],[180,'Last 6 months']];
 var NONE = { photo: 'No photos', video: 'No videos', link: 'No links', doc: 'No documents', all: 'No files' };
+var MON_L = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+var MON_S = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 
 var ARROW = '<svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>';
+var I_SRCH = '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>';
+var I_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 var I_IMG = '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>';
 var I_DOC = '<svg class="i" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg>';
 var I_LNK = '<svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>';
@@ -17591,6 +17627,7 @@ var I_PLAY = '<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
 
 function h(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function fmtSize(n){ return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB'; }
+function stab_(){ try { return typeof stab !== 'undefined' ? stab : 'all'; } catch (e) { return 'all'; } }
 
 /* ---------- read an attachment out of a message (same format the chat uses) ---------- */
 function attOf(m){
@@ -17616,24 +17653,24 @@ function collect(){
   var out = [], P2 = window.P2;
   function add(m, kind, cid, cname){
     if (m.pending || (P2 && P2.isGone && P2.isGone(m))) return;
-    var when = +new Date(m.created_at), who = m.sender_id === me.id ? 'You' : (typeof dname === 'function' ? dname(m.sender_id) : '');
+    var when = +new Date(m.created_at), who = m.sender_id === me.id ? 'You' : dname(m.sender_id);
     var a = attOf(m);
     if (a){
       if (a.o || a.fun || a.v || a.ty === 'contact') return;
       var cat = a.ty === 'image' ? 'photo' : a.ty === 'video' ? 'video' : (a.ty === 'doc' || a.ty === 'audio') ? 'doc' : null;
       if (!cat) return;
-      out.push({ cat: cat, a: a, t: when, kind: kind, cid: cid, cname: cname, who: who, id: m.id });
+      out.push({ cat: cat, a: a, t: when, kind: kind, cid: cid, cname: cname, who: who, sid: m.sender_id, id: m.id });
       return;
     }
     var txt = m._t;
     if (typeof txt !== 'string' || !txt.trim() || txt.charAt(0) === '\u2064' || txt.indexOf(P2 ? P2.PFX : '\u2063\u2063') === 0) return;
     (txt.match(/https?:\/\/[^\s<>"']+/gi) || []).forEach(function(u){
       var href; try { href = new URL(u).href; } catch (e) { return; }
-      out.push({ cat: 'link', u: u, href: href, t: when, kind: kind, cid: cid, cname: cname, who: who, id: m.id });
+      out.push({ cat: 'link', u: u, href: href, t: when, kind: kind, cid: cid, cname: cname, who: who, sid: m.sender_id, id: m.id });
     });
   }
   msgs.forEach(function(m){
-    try { if (!visible(m)) return; var id = otherId(m); add(m, 'dm', id, dname(id)); } catch (e) {}
+    try { if (!visible(m)) return; var id = otherId(m); if (st(id).locked) return; add(m, 'dm', id, dname(id)); } catch (e) {}
   });
   gmsgs.forEach(function(m){
     try {
@@ -17644,6 +17681,40 @@ function collect(){
   });
   out.sort(function(a, b){ return b.t - a.t; });
   return out;
+}
+function allFiles(force){
+  var k = msgs.length + ':' + gmsgs.length;
+  if (force || cache.k !== k || Date.now() - cache.t > 4000){ cache = { k: k, t: Date.now(), v: collect() }; }
+  return cache.v;
+}
+
+/* ---------- search by chat name / file name / date ---------- */
+function wordsOf(s){
+  return String(s || '').toLowerCase().split(/[\s,]+/).filter(Boolean).map(function(w){
+    var o = w.match(/^(\d{1,2})(st|nd|rd|th)$/); return o ? o[1] : w;
+  });
+}
+function dateHay(t){
+  var d = new Date(t), y = d.getFullYear(), mo = d.getMonth(), dd = d.getDate(), p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return [MON_L[mo], MON_S[mo], MON_S[mo] + ' ' + y, MON_L[mo] + ' ' + y, dd + ' ' + MON_S[mo], MON_S[mo] + ' ' + dd, dd + ' ' + MON_L[mo], MON_L[mo] + ' ' + dd,
+    y + '-' + p(mo + 1) + '-' + p(dd), p(dd) + '/' + p(mo + 1) + '/' + y, p(mo + 1) + '/' + p(dd) + '/' + y, p(dd) + '-' + p(mo + 1) + '-' + y,
+    p(dd) + '/' + p(mo + 1), p(mo + 1) + '/' + p(dd)].join(' ');
+}
+function fileMatch(x, words){
+  if (!words || !words.length) return true;
+  var d = new Date(x.t), y = d.getFullYear(), mo = d.getMonth() + 1, dd = d.getDate();
+  var text = ((x.cname || '') + ' ' + (x.who || '') + ' ' + (x.a ? (x.a.n || '') : (x.u || ''))).toLowerCase();
+  var hay = text + ' ' + (x.dh || (x.dh = dateHay(x.t)));
+  return words.every(function(w){
+    if (/^\d+$/.test(w)){
+      var n = +w;
+      if (w.length === 4) return n === y;
+      if (w.length <= 2) return n === dd || n === mo;
+      return hay.indexOf(w) >= 0;
+    }
+    if (hay.indexOf(w) >= 0) return true;
+    try { var tk = tokensOf(w); return !!(tk.length && matches(text, tk)); } catch (e) { return false; }
+  });
 }
 
 /* ---------- encrypted download (queued so a big gallery does not freeze the phone) ---------- */
@@ -17666,9 +17737,12 @@ function pump(){
     })(q.shift());
   }
 }
-function lazyThumb(tile, a){
-  tile._a = a;
-  if (io) io.observe(tile);
+function mkIO(root){
+  if (!('IntersectionObserver' in window)) return null;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if (e.isIntersecting){ io.unobserve(e.target); loadTile(e.target); } });
+  }, { root: root || null, rootMargin: '300px' });
+  return io;
 }
 function loadTile(tile){
   var a = tile._a; if (!a || tile._loading) return; tile._loading = true;
@@ -17679,73 +17753,12 @@ function loadTile(tile){
   pump();
 }
 
-/* ---------- page ---------- */
-function build(){
-  if (dlg) return dlg;
-  dlg = document.createElement('dialog'); dlg.id = 'absFiles';
-  dlg.innerHTML =
-    '<div class="top af-top"><button type="button" class="iconbtn" id="afBack" aria-label="Back">' + ARROW + '</button><h1 class="brand" style="font-size:20px">All files</h1><span class="af-n" id="afN"></span></div>' +
-    '<div class="af-chips" id="afCats"></div>' +
-    '<div class="af-chips t" id="afRange"></div>' +
-    '<div class="af-list" id="afList"></div>';
-  document.body.appendChild(dlg);
-  G('afBack').onclick = function(){ dlg.close(); };
-  dlg.addEventListener('close', function(){ if (io) io.disconnect(); q.length = 0; });
-  chips(G('afCats'), CATS, 'cat'); chips(G('afRange'), RANGES, 'days');
-
-  vw = document.createElement('dialog'); vw.id = 'afView';
-  document.body.appendChild(vw);
-  vw.addEventListener('close', function(){ vw.replaceChildren(); });
-  return dlg;
-}
-function chips(box, list, key){
-  list.forEach(function(c){
-    var b = h('button', 'af-chip', c[1]); b.type = 'button'; b.dataset.v = c[0];
-    b.onclick = function(){ S[key] = key === 'days' ? +c[0] : c[0]; paintChips(); render(); G('afList').scrollTop = 0; };
-    box.appendChild(b);
-  });
-}
-function paintChips(){
-  [].forEach.call(G('afCats').children, function(b){ b.classList.toggle('on', b.dataset.v === S.cat); });
-  [].forEach.call(G('afRange').children, function(b){ b.classList.toggle('on', +b.dataset.v === S.days); });
-}
-function render(){
-  var box = G('afList'); box.textContent = '';
-  if (io) io.disconnect(); q.length = 0;
-  io = ('IntersectionObserver' in window) ? new IntersectionObserver(function(es){
-    es.forEach(function(e){ if (e.isIntersecting){ io.unobserve(e.target); loadTile(e.target); } });
-  }, { root: box, rootMargin: '300px' }) : null;
-
-  var cut = S.days ? Date.now() - S.days * 86400000 : 0;
-  var list = items.filter(function(x){ return (S.cat === 'all' || x.cat === S.cat) && x.t >= cut; });
-  G('afN').textContent = list.length ? list.length + (list.length === 1 ? ' item' : ' items') : '';
-  if (!list.length){
-    box.appendChild(h('div', 'empty', NONE[S.cat] + (S.days ? ' in this time range.' : ' shared yet.')));
-    return;
-  }
-  var cur = '', grid = null, month = null;
-  list.forEach(function(x){
-    var d = new Date(x.t), key = d.getFullYear() + '-' + d.getMonth();
-    if (key !== cur){
-      cur = key; grid = null;
-      box.appendChild(h('div', 'af-mon', d.toLocaleDateString([], { month: 'short', year: 'numeric' })));
-    }
-    if (x.cat === 'photo' || x.cat === 'video'){
-      if (!grid){ grid = h('div', 'af-grid'); box.appendChild(grid); }
-      grid.appendChild(tile(x));
-    } else {
-      grid = null;
-      box.appendChild(x.cat === 'link' ? linkRow(x) : docRow(x));
-    }
-  });
-}
-function tile(x){
-  var t = h('div', 'af-t'); t.dataset.k = x.id;
+/* ---------- item widgets (used by the page and by the main search) ---------- */
+function tile(x, io){
+  var t = h('div', 'af-t'), ph = h('div', 'af-ph'); ph.innerHTML = I_IMG; t.appendChild(ph);
   if (x.cat === 'photo'){
-    var ph = h('div', 'af-ph'); ph.innerHTML = I_IMG; t.appendChild(ph);
-    lazyThumb(t, x.a); if (!io) loadTile(t);
+    t._a = x.a; if (io) io.observe(t); else loadTile(t);
   } else {
-    var ph2 = h('div', 'af-ph'); ph2.innerHTML = I_IMG; t.appendChild(ph2);
     var p = h('div', 'af-play'); p.innerHTML = '<span>' + I_PLAY + '</span>'; t.appendChild(p);
     t.appendChild(h('div', 'af-sz', fmtSize(x.a.s)));
   }
@@ -17774,13 +17787,34 @@ function linkRow(x){
   r.append(ic, tx);
   return r;
 }
+/* photos/videos as a grid, documents/links as rows; months = small "Dec 2026" notes */
+function fill(box, list, io, months){
+  var cur = '', grid = null;
+  list.forEach(function(x){
+    if (months){
+      var d = new Date(x.t), key = d.getFullYear() + '-' + d.getMonth();
+      if (key !== cur){ cur = key; grid = null; box.appendChild(h('div', 'af-mon', d.toLocaleDateString([], { month: 'short', year: 'numeric' }))); }
+    }
+    if (x.cat === 'photo' || x.cat === 'video'){
+      if (!grid){ grid = h('div', 'af-grid'); box.appendChild(grid); }
+      grid.appendChild(tile(x, io));
+    } else { grid = null; box.appendChild(x.cat === 'link' ? linkRow(x) : docRow(x)); }
+  });
+}
 function save(u, name){
   var a = document.createElement('a'); a.href = u; a.download = name || 'file';
   document.body.appendChild(a); a.click(); a.remove();
 }
+function ensureView(){
+  if (vw) return vw;
+  vw = document.createElement('dialog'); vw.id = 'afView';
+  document.body.appendChild(vw);
+  vw.addEventListener('close', function(){ vw.replaceChildren(); });
+  return vw;
+}
 async function openView(x){
   try {
-    var u = await getBlob(x.a);
+    var u = await getBlob(x.a); ensureView();
     var m = h('div', 'afv-m'), media = x.cat === 'video'
       ? Object.assign(document.createElement('video'), { src: u, controls: true, autoplay: true, playsInline: true })
       : Object.assign(document.createElement('img'), { src: u, alt: '' });
@@ -17789,30 +17823,168 @@ async function openView(x){
     [c, s, o].forEach(function(n){ n.type = 'button'; });
     c.onclick = function(){ vw.close(); };
     s.onclick = function(){ save(u, x.a.n); };
-    o.onclick = function(){ vw.close(); dlg.close(); if (x.kind === 'dm') openChat(x.cid); else openGroup(x.cid); };
+    o.onclick = function(){ vw.close(); if (dlg && dlg.open) dlg.close(); if (x.kind === 'dm') openChat(x.cid); else openGroup(x.cid); };
     b.append(c, s, o);
     vw.replaceChildren(m, b); vw.showModal();
   } catch (e) { toast('Could not open: ' + friendly(e)); }
 }
-function openFiles(){
+
+/* ================= All files page ================= */
+function build(){
+  if (dlg) return dlg;
+  dlg = document.createElement('dialog'); dlg.id = 'absFiles';
+  dlg.innerHTML =
+    '<div class="top af-top"><button type="button" class="iconbtn" id="afBack" aria-label="Back">' + ARROW + '</button><h1 class="brand" style="font-size:20px">All files</h1><span class="af-n" id="afN"></span></div>' +
+    '<div class="af-search">' + I_SRCH + '<input id="afQ" type="search" placeholder="Search chat name, file name or date" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button type="button" id="afQx" aria-label="Clear search" hidden>' + I_X + '</button></div>' +
+    '<div class="af-chips" id="afCats"></div>' +
+    '<div class="af-chips t" id="afRange"></div>' +
+    '<div class="af-list" id="afList"></div>';
+  document.body.appendChild(dlg);
+  G('afBack').onclick = function(){ dlg.close(); };
+  dlg.addEventListener('close', function(){ if (pageIO) pageIO.disconnect(); q.length = 0; });
+  chips(G('afCats'), CATS, 'cat'); chips(G('afRange'), RANGES, 'days');
+  var inp = G('afQ'), tm = 0;
+  inp.addEventListener('input', function(){
+    G('afQx').hidden = !inp.value;
+    clearTimeout(tm); tm = setTimeout(function(){ S.q = inp.value.trim(); render(); G('afList').scrollTop = 0; }, 120);
+  });
+  inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') inp.blur(); });
+  G('afQx').onclick = function(){ inp.value = ''; G('afQx').hidden = true; S.q = ''; render(); inp.focus(); };
+  return dlg;
+}
+function chips(box, list, key){
+  list.forEach(function(c){
+    var b = h('button', 'af-chip', c[1]); b.type = 'button'; b.dataset.v = c[0];
+    b.onclick = function(){ S[key] = key === 'days' ? +c[0] : c[0]; paintChips(); render(); G('afList').scrollTop = 0; };
+    box.appendChild(b);
+  });
+}
+function paintChips(){
+  [].forEach.call(G('afCats').children, function(b){ b.classList.toggle('on', b.dataset.v === S.cat); });
+  [].forEach.call(G('afRange').children, function(b){ b.classList.toggle('on', +b.dataset.v === S.days); });
+}
+function render(){
+  var box = G('afList'); box.textContent = '';
+  if (pageIO) pageIO.disconnect(); q.length = 0;
+  pageIO = mkIO(box);
+  var cut = S.days ? Date.now() - S.days * 86400000 : 0, words = wordsOf(S.q);
+  var list = items.filter(function(x){ return (S.cat === 'all' || x.cat === S.cat) && x.t >= cut && fileMatch(x, words); });
+  G('afN').textContent = list.length ? list.length + (list.length === 1 ? ' item' : ' items') : '';
+  if (!list.length){
+    box.appendChild(h('div', 'empty', S.q ? 'No files match “' + S.q + '”.' : NONE[S.cat] + (S.days ? ' in this time range.' : ' shared yet.')));
+    return;
+  }
+  fill(box, list, pageIO, true);
+}
+function openFiles(query){
   if (!me) return;
   build();
-  items = collect();
+  S.q = (typeof query === 'string' ? query : '').trim();
+  G('afQ').value = S.q; G('afQx').hidden = !S.q;
+  items = allFiles(true);
   paintChips(); render();
   if (!dlg.open) dlg.show();
 }
 
-/* ---------- panel: "All files" button opens the page ---------- */
+/* panel: "All files" button opens the page */
 function kill(){ requestAnimationFrame(function(){ [].forEach.call(document.querySelectorAll('.ad-toast'), function(n){ n.remove(); }); }); }
 document.addEventListener('absol:dock-action', function(e){
   var d = e.detail || {};
   if (d.panel === 'chats' && d.id === 'files'){ openFiles(); kill(); }
 });
 window.AbsFiles = { open: openFiles };
-console.log('[Absol] All files ready.');
+
+/* ================= main search: "Include all files" + working Media tab ================= */
+var on = false, sTimer = 0;
+function entities(qs){
+  var toks = tokensOf(qs); if (!toks.length) return [];
+  var best = 0, rows = [];
+  recentChats().forEach(function(it){
+    if (it.kind === 'u' && st(it.id).locked) return;
+    var nm = it.kind === 'u' ? dname(it.id) + ' ' + ((profiles[it.id] || {}).username || '') : ((groups[it.id] || {}).name || '');
+    var hit = toks.filter(function(t){ return matches(nm, [t]); });
+    if (!hit.length) return;
+    best = Math.max(best, hit.length);
+    rows.push({ it: it, hit: hit });
+  });
+  return rows.filter(function(r){ return r.hit.length === best; }).slice(0, 5).map(function(r){
+    return { kind: r.it.kind === 'u' ? 'dm' : 'group', id: r.it.id,
+      name: r.it.kind === 'u' ? dname(r.it.id) : ((groups[r.it.id] || {}).name || 'Group'),
+      rest: toks.filter(function(t){ return r.hit.indexOf(t) < 0; }) };
+  });
+}
+function filesFor(e, all){
+  return all.filter(function(x){
+    var mine = e.kind === 'dm' ? x.sid === e.id : (x.kind === 'group' && x.cid === e.id);
+    return mine && fileMatch(x, e.rest);
+  });
+}
+function wireSearch(){
+  var sec = G('search'), box = G('searchResults'), inp = G('searchInput');
+  if (!sec || !box || !inp) return false;
+  var row = document.createElement('div'); row.id = 'afSOpt'; row.hidden = true;
+  row.innerHTML = '<div class="afs-t"><b>Include all files</b><span id="afSName"></span></div><button type="button" id="afSw" role="switch" aria-checked="false" aria-label="Include all files"><i></i></button>';
+  var tabs = G('stabs'); if (tabs && tabs.parentNode === sec) sec.insertBefore(row, tabs); else sec.appendChild(row);
+  var sw = G('afSw');
+  sw.onclick = function(){ on = !on; sw.setAttribute('aria-checked', on ? 'true' : 'false'); sync(true); box.scrollTop = 0; };
+
+  function setOn(v){ on = v; sw.setAttribute('aria-checked', v ? 'true' : 'false'); }
+  function sync(force){
+    if (sec.hidden){ return; }
+    var qs = inp.value.trim(), tab = stab_(), ents = [], mode = 'none';
+    try { ents = tab === 'media' ? [] : entities(qs); } catch (e) { ents = []; }
+    row.hidden = !ents.length;
+    if (ents.length) G('afSName').textContent = 'from ' + ents.slice(0, 2).map(function(e){ return e.name; }).join(', ') + (ents.length > 2 ? ' +' + (ents.length - 2) : '');
+    if (tab === 'media') mode = 'media'; else if (on && ents.length) mode = 'ents';
+    var sig = mode + '|' + qs + '|' + ents.map(function(e){ return e.kind + e.id; }).join(',') + '|' + tab;
+    var cur = box.querySelector('#afSBlock');
+    if (cur && cur.dataset.sig === sig && !force) return;
+    if (cur){ if (cur._io) cur._io.disconnect(); cur.remove(); }
+    if (mode === 'none') return;
+    var all = allFiles(force === true), blk = h('div'); blk.id = 'afSBlock'; blk.dataset.sig = sig;
+    var io = mkIO(box); blk._io = io; q.length = 0;
+    if (mode === 'media'){
+      [].forEach.call(box.querySelectorAll('.empty'), function(n){ if (/file sharing arrives/i.test(n.textContent)) n.remove(); });
+      var words = wordsOf(qs), list = all.filter(function(x){ return fileMatch(x, words); }), lim = qs ? 200 : 60;
+      blk.appendChild(h('div', 'sec', (qs ? 'Files · ' : 'Recent files · ') + list.length));
+      if (!list.length) blk.appendChild(h('div', 'empty', qs ? 'No files match “' + qs + '”.' : 'No files shared yet.'));
+      else { var w = h('div', 'af-wrap'); fill(w, list.slice(0, lim), io, false); blk.appendChild(w); }
+      if (list.length) blk.appendChild(more(qs, list.length > lim ? 'Show all ' + list.length + ' in All files' : 'Open in All files'));
+      box.appendChild(blk);
+    } else {
+      var seen = {}, total = 0;
+      ents.forEach(function(e){
+        var list = filesFor(e, all).filter(function(x){ var k = x.kind + ':' + x.id + ':' + (x.u || ''); if (seen[k]) return false; seen[k] = 1; return true; });
+        if (!list.length) return;
+        total += list.length;
+        blk.appendChild(h('div', 'sec', 'Files from ' + e.name + ' · ' + list.length));
+        var w = h('div', 'af-wrap'); fill(w, list.slice(0, 120), io, false); blk.appendChild(w);
+        if (list.length > 120) blk.appendChild(more(e.name, 'Show all ' + list.length + ' in All files'));
+      });
+      if (!total) blk.appendChild(h('div', 'empty', 'No files shared yet.'));
+      else blk.appendChild(more(qs, 'Open in All files'));
+      box.insertBefore(blk, box.firstChild);
+    }
+  }
+  function more(query, label){
+    var b = h('div', 'af-more', label); b.onclick = function(){ openFiles(query); }; return b;
+  }
+  function later(force){ clearTimeout(sTimer); sTimer = setTimeout(function(){ sync(force); }, 60); }
+
+  inp.addEventListener('input', function(){ later(); });
+  if (tabs) tabs.addEventListener('click', function(){ later(); });
+  /* the app re-draws the results on every key / tab; put our block back after each re-draw */
+  new MutationObserver(function(){ later(); }).observe(box, { childList: true });
+  /* always OFF when Search opens, and again when it closes */
+  new MutationObserver(function(){ setOn(false); row.hidden = true; if (!sec.hidden) later(true); }).observe(sec, { attributes: true, attributeFilter: ['hidden'] });
+  return true;
+}
+var wt = setInterval(function(){ if (wireSearch()) clearInterval(wt); }, 300);
+
+console.log('[Absol] All files v2 ready.');
 })();
 </script>
-
+            
   
   
 </body>
