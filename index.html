@@ -18792,6 +18792,254 @@ var wt = setInterval(function(){
 console.log('[Absol] Notes patch 1 ready.');
 })();
 </script>
+  <!-- ===== Notes patch 2A: what can be saved into a note. Paste at the very end of your HTML (after Notes patch 1, before </body>) ===== -->
+<style id="abs-notes-2a-style">
+.nm-strip{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
+.nm-it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--surface);color:var(--text);font-size:14px;font-weight:700;border:0;width:100%;text-align:left}
+.nm-it .nm-i{flex:none;width:44px;height:44px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:20px}
+.nm-it .nm-i img,.nm-it .nm-i video{width:100%;height:100%;object-fit:cover}
+.nm-it .nm-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm-it .nm-t small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.nm-it audio{flex:1;min-width:0;height:36px}
+.nm-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
+html body #absNotes .nt-card .nm-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.nm-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:env(safe-area-inset-top,0) 12px env(safe-area-inset-bottom,0)}
+.nm-ov img,.nm-ov video{max-width:100%;max-height:78vh;border-radius:8px}
+.nm-ov .nm-bar{position:absolute;top:env(safe-area-inset-top,0);left:0;right:0;display:flex;justify-content:space-between;padding:12px}
+.nm-ov button{border:0;border-radius:18px;padding:10px 16px;font-weight:800;background:rgba(255,255,255,.16);color:#fff}
+</style>
+<script id="abs-notes-2a-js">
+(function(){
+if (window.__absNotes2a) return; window.__absNotes2a = true;
+var BK = 'chat-media';
+var M = {};            /* note id -> media list (own decrypted cache) */
+var lastId = null, loadT = 0, loaded = false;
+
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function uid(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){ var r = Math.random()*16|0; return (c === 'x' ? r : (r&3|8)).toString(16); });
+}
+function line(s){ return '<div>' + (esc(s) || '<br>') + '</div>'; }
+function size(n){ n = +n || 0; return n > 1048576 ? (n/1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n/1024) + ' KB' : n + ' B'; }
+function when(t){ try{ return new Date(t).toLocaleString([], { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); }catch(e){ return ''; } }
+
+/* ---------- same key the Notes screen uses ---------- */
+var _K = null, _KU = null;
+function key(){
+  if (!me || !me.sk) return null;
+  if (_KU !== me.id){
+    var pre = nacl.util.decodeUTF8('absol-notes-v1'), b = new Uint8Array(pre.length + me.sk.length);
+    b.set(pre); b.set(me.sk, pre.length); _K = nacl.hash(b).slice(0, 32); _KU = me.id;
+  }
+  return _K;
+}
+function enc(p){
+  var n = nacl.randomBytes(nacl.secretbox.nonceLength);
+  return { ciphertext: b64(nacl.secretbox(nacl.util.decodeUTF8(JSON.stringify(p)), n, key())), nonce: b64(n) };
+}
+function dec(r){
+  try{ var o = nacl.secretbox.open(unb64(r.ciphertext), unb64(r.nonce), key()); return o ? JSON.parse(nacl.util.encodeUTF8(o)) : null; }
+  catch(e){ return null; }
+}
+
+/* ---------- copy a file into Notes (own folder, so it outlives the chat) ---------- */
+async function copyMedia(m){
+  var path = me.id + '/notes/' + uid(), bucket = m.bucket || BK;
+  if (m.a){
+    var a = m.a;
+    if (a.o) throw new Error('View-once media cannot be saved');
+    var d = await sb.storage.from(bucket).download(a.p || a.i);
+    if (d.error || !d.data) throw (d.error || new Error('Could not read the file'));
+    var up = await sb.storage.from(BK).upload(path, d.data, { contentType: 'application/octet-stream' });
+    if (up.error) throw up.error;
+    /* same per-file key as in the chat: it now lives inside the encrypted note */
+    return { ty: a.ty || 'file', p: path, k: a.k, m: a.m || 'application/octet-stream', n: a.n || 'file', s: a.s || 0 };
+  }
+  var blob = m.blob; if (!blob) throw new Error('Nothing to save');
+  var buf = new Uint8Array(await blob.arrayBuffer()), k = nacl.randomBytes(32), nonce = nacl.randomBytes(24);
+  var box = nacl.secretbox(buf, nonce, k);
+  var u2 = await sb.storage.from(BK).upload(path, new Blob([nonce, box]), { contentType: 'application/octet-stream' });
+  if (u2.error) throw u2.error;
+  var mime = m.mime || blob.type || 'application/octet-stream';
+  return { ty: m.ty || (/^image/.test(mime) ? 'image' : /^video/.test(mime) ? 'video' : /^audio/.test(mime) ? 'voice' : 'file'),
+    p: path, k: b64(k), m: mime, n: m.name || 'file', s: buf.length };
+}
+
+/* ---------- builders: turn things into note text ---------- */
+var build = {
+  snippet: function(msgs){           /* [{who, at, text}] : one message or a selection */
+    var h = '', day = '';
+    (msgs || []).forEach(function(x){
+      var d = x.at ? new Date(x.at).toDateString() : '';
+      var stamp = x.at ? (d !== day ? when(x.at) : new Date(x.at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })) : '';
+      day = d || day;
+      h += '<div><b>' + esc(x.who || '') + '</b>' + (stamp ? ' \u00b7 ' + esc(stamp) : '') + '</div>' + String(x.text || '').split('\n').map(line).join('') + '<div><br></div>';
+    });
+    return h;
+  },
+  link: function(url, title){ return (title ? '<div><b>' + esc(title) + '</b></div>' : '') + line(url); },
+  contact: function(c){
+    c = c || {}; return '<div><b>' + esc(c.name || c.username || 'Contact') + '</b></div>' +
+      (c.username ? line('@' + String(c.username).replace(/^@/, '')) : '') + (c.phone ? line(c.phone) : '') + (c.about ? line(c.about) : '');
+  },
+  call: function(e){
+    e = e || {}; var st = { completed:'Completed', missed:'Missed', declined:'Declined', noanswer:'No answer', busy:'Busy', failed:'Failed' }[e.status] || '';
+    var dur = e.dur ? Math.floor(e.dur/60) + ':' + String(e.dur%60).padStart(2, '0') : '';
+    return '<div><b>' + (e.video ? 'Video call' : 'Voice call') + ' with ' + esc(e.name || '') + '</b></div>' +
+      line([e.dir === 'out' ? 'Outgoing' : 'Incoming', st, dur].filter(Boolean).join(' \u00b7 ')) + (e.t ? line(when(e.t)) : '');
+  },
+  search: function(r){
+    r = r || {}; return (r.q ? '<div><i>Search: ' + esc(r.q) + '</i></div>' : '') + build.snippet([r]);
+  }
+};
+
+/* ---------- save: the one function every "Save to notes" button calls ----------
+   AbsNotes.save({ title, html | text, media:[{a:attachment} | {blob,name,mime,ty}], src:{chat:'Ana'}, labels:[] })  */
+async function save(o){
+  o = o || {};
+  if (!me || !key()){ toast('Sign in to save notes'); return null; }
+  var done = [];
+  try{
+    for (var i = 0; i < (o.media || []).length; i++) done.push(await copyMedia(o.media[i]));
+  }catch(e){
+    if (done.length) sb.storage.from(BK).remove(done.map(function(x){ return x.p; })).then(function(){}, function(){});
+    console.warn('[notes] media', e);
+    var msg = (e && e.message) || '';
+    toast(/view-once/i.test(msg) ? msg : /exceed|too large|maximum|payload|413/i.test(msg) ? 'File is over your storage upload limit' : 'Could not save to notes');
+    return null;
+  }
+  var html = o.html || (o.text ? String(o.text).split('\n').map(line).join('') : '');
+  if (!html && done.length) html = done.map(function(x){ return line((x.ty === 'image' ? 'Photo' : x.ty === 'video' ? 'Video' : x.ty === 'voice' ? 'Voice message' : 'File') + ': ' + x.n); }).join('');
+  if (!html){ toast('Nothing to save'); return null; }
+  if (o.src && o.src.chat) html += '<div><br></div><div><i>From ' + esc(o.src.chat) + '</i></div>';
+  var now = new Date().toISOString(), id = uid();
+  var p = { v:1, title: o.title || '', kind:'text', html: html, items:[], labels: (o.labels || []).slice() };
+  if (done.length) p.media = done;
+  if (o.src) p.src = { chat: o.src.chat || '', at: now };
+  var e = enc(p);
+  var r = await sb.from('notes').upsert({ id: id, user_id: me.id, ciphertext: e.ciphertext, nonce: e.nonce, color: null,
+    pinned:false, archived:false, trashed:false, trashed_at:null, created_at: now, updated_at: now });
+  if (r.error){
+    if (done.length) sb.storage.from(BK).remove(done.map(function(x){ return x.p; })).then(function(){}, function(){});
+    console.warn('[notes]', r.error);
+    toast(/relation|schema cache|does not exist/i.test(r.error.message || '') ? 'Notes table is not set up yet' : 'Could not save to notes');
+    return null;
+  }
+  if (done.length) M[id] = done;
+  toast('Saved to Notes');
+  return id;
+}
+
+/* ---------- own cache of which notes carry files; also removes files no note uses ---------- */
+async function loadMedia(){
+  if (!me || !key()) return;
+  var r = await sb.from('notes').select('id,ciphertext,nonce');
+  if (r.error) return;
+  var next = {}, used = {}, ok = true;
+  (r.data || []).forEach(function(row){
+    var p = dec(row); if (!p){ ok = false; return; }
+    if (p.media && p.media.length){ next[row.id] = p.media; p.media.forEach(function(x){ used[x.p.split('/').pop()] = 1; }); }
+  });
+  M = next; loaded = true; decorate();
+  if (ok) sweep(used);
+}
+async function sweep(used){
+  try{
+    var l = await sb.storage.from(BK).list(me.id + '/notes', { limit: 1000 });
+    if (l.error || !l.data) return;
+    var gone = l.data.filter(function(f){ return f.id && !used[f.name] && f.created_at && Date.now() - new Date(f.created_at) > 600000; })
+      .map(function(f){ return me.id + '/notes/' + f.name; });
+    if (gone.length) sb.storage.from(BK).remove(gone).then(function(){}, function(){});
+  }catch(e){}
+}
+function soon(){ clearTimeout(loadT); loadT = setTimeout(loadMedia, 400); }
+
+/* ---------- show files on cards and in the editor ---------- */
+var blobs = {};
+function getBlob(x){
+  return blobs[x.p] || (blobs[x.p] = (async function(){
+    var d = await sb.storage.from(BK).download(x.p); if (d.error || !d.data) throw (d.error || new Error('download'));
+    var buf = new Uint8Array(await d.data.arrayBuffer());
+    var pt = nacl.secretbox.open(buf.subarray(24), buf.subarray(0, 24), unb64(x.k)); if (!pt) throw new Error('decrypt');
+    return URL.createObjectURL(new Blob([pt], { type: x.m || 'application/octet-stream' }));
+  })().catch(function(e){ delete blobs[x.p]; throw e; }));
+}
+function saveFile(u, name){ var a = document.createElement('a'); a.href = u; a.download = name || 'file'; document.body.appendChild(a); a.click(); a.remove(); }
+function glyph(x){ return x.ty === 'image' ? '\ud83d\uddbc\ufe0f' : x.ty === 'video' ? '\ud83c\udfac' : x.ty === 'voice' ? '\ud83c\udf99\ufe0f' : '\ud83d\udcc4'; }
+
+function decorate(){
+  [].forEach.call(document.querySelectorAll('#absNotes .nt-card'), function(c){
+    var list = M[c.dataset.id], old = c.querySelector('.nm-row');
+    if (!list || !list.length){ if (old) old.remove(); return; }
+    var sig = list.map(function(x){ return x.p; }).join();
+    if (old && old.dataset.s === sig) return; if (old) old.remove();
+    var cnt = {}; list.forEach(function(x){ var g = x.ty === 'image' ? 'image' : x.ty === 'video' ? 'video' : x.ty === 'voice' ? 'voice' : 'file'; cnt[g] = (cnt[g] || 0) + 1; });
+    var row = document.createElement('div'); row.className = 'nm-row'; row.dataset.s = sig;
+    Object.keys(cnt).forEach(function(g){ var s = document.createElement('span'); s.className = 'nm-chip'; s.textContent = glyph({ ty:g }) + ' ' + cnt[g]; row.appendChild(s); });
+    var m = c.querySelector('.nt-m'); if (m) c.insertBefore(row, m); else c.appendChild(row);
+  });
+}
+function viewer(x){
+  var ov = document.createElement('div'); ov.className = 'nm-ov';
+  var bar = document.createElement('div'); bar.className = 'nm-bar';
+  var cl = document.createElement('button'); cl.type = 'button'; cl.textContent = 'Close'; cl.onclick = function(){ ov.remove(); };
+  var sv = document.createElement('button'); sv.type = 'button'; sv.textContent = 'Save to device';
+  bar.appendChild(cl); bar.appendChild(sv); ov.appendChild(bar); document.body.appendChild(ov);
+  getBlob(x).then(function(u){
+    var el = x.ty === 'video' ? document.createElement('video') : document.createElement('img');
+    el.src = u; if (x.ty === 'video'){ el.controls = true; el.autoplay = true; el.playsInline = true; }
+    ov.appendChild(el); sv.onclick = function(){ saveFile(u, x.n); };
+  }).catch(function(){ ov.remove(); toast('Could not open the file'); });
+}
+function paintStrip(){
+  var ed = document.getElementById('absNoteEd'), f = document.getElementById('neF');
+  if (!ed || !f) return;
+  var old = ed.querySelector('.nm-strip'); if (old) old.remove();
+  var list = ed.open && lastId && M[lastId]; if (!list || !list.length) return;
+  var box = document.createElement('div'); box.className = 'nm-strip'; box.dataset.id = lastId;
+  list.forEach(function(x){
+    var it = document.createElement('div'); it.className = 'nm-it';
+    var ico = document.createElement('span'); ico.className = 'nm-i'; ico.textContent = glyph(x);
+    var t = document.createElement('span'); t.className = 'nm-t'; t.textContent = x.n || 'File'; var sm = document.createElement('small'); sm.textContent = size(x.s); t.appendChild(sm);
+    if (x.ty === 'voice'){
+      it.appendChild(ico); var au = document.createElement('audio'); au.controls = true; it.appendChild(au);
+      getBlob(x).then(function(u){ au.src = u; }).catch(function(){ it.removeChild(au); it.appendChild(t); });
+    } else {
+      it.appendChild(ico); it.appendChild(t);
+      if (x.ty === 'image' || x.ty === 'video'){
+        getBlob(x).then(function(u){ var th = document.createElement(x.ty === 'video' ? 'video' : 'img'); th.src = u; if (x.ty === 'video') th.muted = true; ico.textContent = ''; ico.appendChild(th); }).catch(function(){});
+        it.style.cursor = 'pointer'; it.onclick = function(){ viewer(x); };
+      } else {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'nm-it'; b.style.width = 'auto'; b.style.padding = '8px 12px'; b.textContent = 'Save';
+        b.onclick = function(){ getBlob(x).then(function(u){ saveFile(u, x.n); }).catch(function(){ toast('Could not open the file'); }); };
+        it.appendChild(b);
+      }
+    }
+    box.appendChild(it);
+  });
+  f.parentNode.insertBefore(box, f);
+}
+
+/* ---------- wiring (watches the Notes screens, touches nothing inside them) ---------- */
+document.addEventListener('click', function(e){
+  var c = e.target.closest && e.target.closest('#absNotes .nt-card'); if (c){ lastId = c.dataset.id; setTimeout(paintStrip, 80); }
+}, true);
+var seen = { list:null, ed:null };
+function hook(){
+  var dl = document.getElementById('absNotes'), ed = document.getElementById('absNoteEd'), list = document.getElementById('ntList');
+  if (dl && !seen.dlg){ seen.dlg = 1; new MutationObserver(function(){ if (dl.open) soon(); }).observe(dl, { attributes:true, attributeFilter:['open'] }); }
+  if (list && seen.list !== list){ seen.list = list; new MutationObserver(decorate).observe(list, { childList:true }); decorate(); }
+  if (ed && seen.ed !== ed){ seen.ed = ed; new MutationObserver(function(){ if (!ed.open) lastId = null; paintStrip(); }).observe(ed, { attributes:true, attributeFilter:['open'] }); }
+}
+new MutationObserver(hook).observe(document.body, { childList:true });
+hook();
+document.addEventListener('visibilitychange', function(){ if (!document.hidden){ var d = document.getElementById('absNotes'); if (d && d.open) soon(); } });
+
+window.AbsNotes = Object.assign(window.AbsNotes || {}, { save: save, build: build });
+console.log('[Absol] Notes patch 2A ready.');
+})();
+</script>
 
   
 </body>
