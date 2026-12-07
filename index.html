@@ -17062,12 +17062,11 @@ document.addEventListener('click',function(e){
 })();
   </script>
 <style id="ad10-style">
-.ad-fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 12px 4px;padding:8px 8px 8px 14px;border-radius:var(--o-md);background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
-.ad-fbar button{border:0;border-radius:var(--o-sm);padding:6px 12px;background:var(--accent);color:var(--accent-text);font:inherit;font-size:12px;font-weight:700}
-</style>
-<style id="ad10-style">
-.ad-fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 12px 4px;padding:8px 8px 8px 14px;border-radius:var(--o-md);background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
-.ad-fbar button{border:0;border-radius:var(--o-sm);padding:6px 12px;background:var(--accent);color:var(--accent-text);font:inherit;font-size:12px;font-weight:700}
+.ad-fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 12px 4px;padding:6px 6px 6px 14px;border-radius:var(--o-md);background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
+.ad-fbar button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center}
+.ad-fbar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.convo[data-cid]{transition:opacity .2s}
+.convo.ad-dim{opacity:.38;filter:grayscale(1)}
 </style>
 <script>
 (function(){
@@ -17075,19 +17074,39 @@ var F=null;
 function tag(fn,kind){var w=function(id){var d=fn.apply(this,arguments);try{if(d&&d.dataset){d.dataset.cid=id;d.dataset.ck=kind}}catch(e){}return d};w.__ad=1;return w}
 if(typeof window.rowEl==='function'&&!window.rowEl.__ad)window.rowEl=tag(window.rowEl,'u');
 if(typeof window.gRowEl==='function'&&!window.gRowEl.__ad)window.gRowEl=tag(window.gRowEl,'g');
+function getJSON(k){try{
+ var uid=(typeof me!=='undefined'&&me&&me.id)||'',key='absol-ui:'+uid+':'+k;
+ if(localStorage.getItem(key)===null)key=Object.keys(localStorage).filter(function(x){return x.slice(-k.length-1)===':'+k&&x.indexOf('absol-ui:')===0})[0];
+ return key?JSON.parse(localStorage.getItem(key)):null}catch(e){return null}}
+function ms(v){if(v&&typeof v==='object')v=v.t||v.ts||v.at||v.time||v.read||0;
+ if(typeof v==='number')return v<1e11?v*1000:v;var n=Date.parse(v);return isNaN(n)?0:n}
+function manualSet(){var j=getJSON('manual-unread'),s={};
+ if(Array.isArray(j))j.forEach(function(x){s[(x&&x.id)||x]=1});
+ else if(j&&typeof j==='object')Object.keys(j).forEach(function(k){if(j[k])s[k]=1});return s}
 function isFav(d){var id=d.dataset.cid;
  try{if(d.dataset.ck==='g'){var s=(typeof gset!=='undefined'&&gset[id])||{};return !!s.favorite}
   return !!st(id).favorite}catch(e){return false}}
+function isUnread(d,man,wm,last){var id=d.dataset.cid;
+ if(man[id])return true;
+ if(d.querySelector('[class*="unread"]'))return true;
+ var it=last[d.dataset.ck+id];
+ if(it&&it.m&&typeof me!=='undefined'&&it.m.sender_id!==me.id){var w=wm?ms(wm[id]):0;return w>0&&ms(it.m.created_at)>w}
+ return false}
 function apply(){
- var rows=[].filter.call(document.querySelectorAll('.convo[data-cid]'),function(d){return !d.closest('dialog')}),shown=0,host=null;
- rows.forEach(function(d){host=host||d.parentElement;var hide=F==='fav'&&!isFav(d);d.style.display=hide?'none':'';if(!hide)shown++});
+ var rows=[].filter.call(document.querySelectorAll('.convo[data-cid]'),function(d){return !d.closest('dialog')}),
+  shown=0,host=null,man=null,wm=null,last={};
+ if(F==='unread'){man=manualSet();wm=getJSON('read-watermarks');
+  try{recentChats().forEach(function(it){last[it.kind+it.id]=it})}catch(e){}}
+ rows.forEach(function(d){host=host||d.parentElement;
+  var on=F==='fav'?isFav(d):F==='unread'?isUnread(d,man,wm,last):true;
+  d.classList.toggle('ad-dim',!on);if(on)shown++});
  var bar=document.querySelector('.ad-fbar');
- if(F!=='fav'){if(bar)bar.remove();return}
+ if(!F){if(bar)bar.remove();return}
  if(!host)return;
  if(!bar){bar=document.createElement('div');bar.className='ad-fbar'}
  if(bar.parentElement!==host)host.insertBefore(bar,host.firstChild);
- bar.innerHTML='<span></span><button type="button">Show all</button>';
- bar.firstChild.textContent=shown?'Favorites':'No favorites yet';
+ bar.innerHTML='<span></span><button type="button" aria-label="Clear filter"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+ bar.firstChild.textContent=F==='fav'?(shown?'Favorites':'No favorites yet'):(shown?'Unread · '+shown:'No unread chats');
  bar.lastChild.onclick=function(){F=null;apply()}}
 var oR=window.renderList;
 if(typeof oR==='function'&&!oR.__ad){var w=function(){var r=oR.apply(this,arguments);try{apply()}catch(e){}return r};w.__ad=1;window.renderList=w}
@@ -17095,9 +17114,11 @@ function kill(){requestAnimationFrame(function(){[].forEach.call(document.queryS
 document.addEventListener('absol:dock-action',function(e){
  var d=e.detail||{};if(d.panel!=='chats')return;
  if(d.id==='favorite'){F=F==='fav'?null:'fav';apply();kill()}
+ else if(d.id==='unread'){F=F==='unread'?null:'unread';apply();kill()}
  else if(d.id==='group'){kill();try{newGroupFlow()}catch(x){toast('Could not start a group')}}});
 })();
 </script>
+  
   
 </body>
 </html>
