@@ -17125,47 +17125,328 @@ document.addEventListener('absol:dock-action',function(e){
 .convo[data-cid]{transition:opacity .2s}
 .convo.ad-dim{opacity:.38;filter:grayscale(1)}
   </style>
+<style id="abs-archive-style">
+/* ---- main list: archived rows stay in the DOM (other patches match rows by index) but are hidden ---- */
+#convos > .convo.abs-arch-hid{display:none!important}
+
+/* ---- panel badge (number beside the Archive label) ---- */
+#absTabs .ad-grid button>span.abs-nb{flex:none;margin-left:auto;margin-right:6px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:var(--accent-text);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:visible!important;text-overflow:clip!important}
+
+/* ---- Archive full page ---- */
+html body dialog#absArchive{position:fixed;inset:0;z-index:65;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0!important;background:var(--bg);color:var(--text);overflow:hidden;box-shadow:none;transform:none}
+html body dialog#absArchive[open]{display:flex;flex-direction:column}
+#absArchive [hidden]{display:none!important}
+#absArchive .aa-top{padding-top:calc(14px + env(safe-area-inset-top,0px));flex:none}
+#absArchive .aa-n{margin-left:auto;color:var(--muted);font-size:13px;font-weight:700}
+#absArchive svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#absArchive .iconbtn svg.i{width:22px;height:22px}
+#absArchive .aa-sel{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 12px 6px;padding:8px 8px 8px 16px;border-radius:var(--o-md,18px);background:var(--surface2);font-size:13px;font-weight:700}
+#absArchive .aa-sel>div{display:flex;gap:6px}
+#absArchive .aa-sel button{border:0;border-radius:14px;padding:7px 12px;background:var(--surface);color:var(--text);font-size:13px;font-weight:700}
+#absArchive .aa-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 0 calc(110px + env(safe-area-inset-bottom,0px));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#absArchive .aa-list .convo{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#absArchive .aa-list .convo.abs-picked{background:color-mix(in srgb,var(--accent) 26%,var(--surface))!important}
+#absArchive .aa-dock{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;padding:8px;border-radius:28px;background:var(--surface2);border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,0,0,.22)}
+#absArchive .aa-dock button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border:0;border-radius:22px;background:var(--surface);color:var(--text);font-size:14px;font-weight:700}
+#absArchive .aa-dock button.pri{background:var(--accent);color:var(--accent-text)}
+#absArchive .aa-dock button.dng{color:var(--danger)}
+#absArchive .aa-dock button:active{transform:scale(.97)}
+</style>
 <script>
 (function(){
-var b=document.createElement('button');b.textContent='Capture menus';
-b.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:14px;border:0;background:#222;color:#fff;font-size:13px';
-b.onclick=function(){
- b.remove();
- function strip(h){return h.replace(/<svg[\s\S]*?<\/svg>/g,'<svg/>').replace(/\s+/g,' ')}
- var out=[],seen={},n=0,re=/favou?rite|mute|delete|block|leave|archive|unread|clear chat|lock/i;
- try{if(window.P2&&P2.menu)out.push('=== P2.menu ===',String(P2.menu).slice(0,1800),'')}catch(e){}
- try{var mb=document.getElementById('menuBtn');if(mb&&mb.onclick)out.push('=== menuBtn.onclick ===',String(mb.onclick).slice(0,1200),'')}catch(e){}
- var bar=document.createElement('button');
- bar.textContent='Recording… long-press a chat row, then open a chat and tap the ⋮ menu. Tap here when done.';
- bar.style.cssText='position:fixed;top:8px;left:8px;right:8px;z-index:99999;padding:10px;border-radius:14px;border:0;background:#c0392b;color:#fff;font-size:13px';
- function rec(el,why){
-  if(n>=14||!el||el.nodeType!==1||el===bar||bar.contains(el))return;
-  var h=strip(el.outerHTML||'');
-  if(h.length<30||!re.test(el.textContent||''))return;
-  var k=h.slice(0,200);if(seen[k])return;seen[k]=1;n++;
-  out.push('--- '+why+' <'+el.tagName.toLowerCase()+(el.id?' id="'+el.id+'"':'')+'> ---',h.slice(0,900),'')}
- var mo=new MutationObserver(function(ms){ms.forEach(function(m){
-  if(m.type==='childList')m.addedNodes.forEach(function(x){rec(x,'added')});
-  else if(m.target.offsetParent!==null||getComputedStyle(m.target).position==='fixed')rec(m.target,'shown')})});
- mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','style','open','aria-hidden']});
- function show(){
-  var w=document.createElement('div');
-  w.style.cssText='position:fixed;left:3vw;right:3vw;top:50px;z-index:99999;background:#fff;padding:8px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3)';
-  var ta=document.createElement('textarea');ta.value=out.join('\n')||'Nothing captured.';
-  ta.style.cssText='width:100%;height:55vh;font-size:11px;box-sizing:border-box';
-  var cp=document.createElement('button'),cl=document.createElement('button');
-  cp.textContent='Copy';cl.textContent='Close';
-  cp.style.cssText=cl.style.cssText='margin:6px 6px 0 0;padding:8px 16px;border-radius:12px;border:0;background:#2f7de1;color:#fff';
-  cp.onclick=function(){ta.select();try{document.execCommand('copy')}catch(e){}if(navigator.clipboard)navigator.clipboard.writeText(ta.value)};
-  cl.onclick=function(){w.remove()};
-  w.appendChild(ta);w.appendChild(cp);w.appendChild(cl);document.body.appendChild(w)}
- function finish(){mo.disconnect();bar.remove();show()}
- bar.onclick=finish;
- setTimeout(function(){if(bar.isConnected)finish()},45000);
- document.body.appendChild(bar)};
-document.body.appendChild(b);
+if(window.__absArchive) return; window.__absArchive = true;
+var G = function(id){ return document.getElementById(id); };
+var A = { rows: [], unread: 0, back: false, nav: false }, Q = 0, dlg = null;
+var sel = new Set(), pressTimer = 0, pressPt = null, suppress = 0;
+var ICO = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/></svg>';
+var ICO_I = ICO.replace('<svg ', '<svg class="i" ');
+var UNARCH_I = '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M12 17v-5M9.5 14.5 12 12l2.5 2.5"/></svg>';
+var TRASH_I = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>';
+
+/* ---------- helpers ---------- */
+function keyOf(it){ return it.kind + ':' + it.id; }
+function isArch(it){ return it.kind === 'dm' ? !!st(it.id).archived : !!(gset[it.id] || {}).archived; }
+/* same ordering the existing multi-select / mute-icon patches use, so rows can be matched by index */
+function ordered(){
+  var last = {}, items = [];
+  msgs.filter(visible).forEach(function(m){ last[otherId(m)] = m; });
+  Object.keys(last).forEach(function(id){ items.push({ kind: 'dm', id: id, t: +new Date(last[id].created_at) }); });
+  Object.keys(groups).forEach(function(id){ var gm = lastGroupMsg(id); items.push({ kind: 'group', id: id, t: +new Date(gm ? gm.created_at : groups[id].created_at) }); });
+  var pin = function(x){ return x.kind === 'dm' ? !!st(x.id).pinned : !!(gset[x.id] || {}).pinned; };
+  var fav = function(x){ return x.kind === 'dm' ? !!st(x.id).favorite : !!(gset[x.id] || {}).favorite; };
+  return items.sort(function(a, b){ return (pin(b) - pin(a)) || (fav(b) - fav(a)) || (b.t - a.t); });
+}
+async function setArch(items, value){
+  for (var i = 0; i < items.length; i++){
+    var x = items[i], patch = value ? { archived: true, pinned: false } : { archived: false };
+    var ok = x.kind === 'dm' ? await setSetting(x.id, patch) : await setGSetting(x.id, patch);
+    if (!ok){ renderList(); return false; }
+  }
+  renderList(); return true;
+}
+
+/* ---------- main list: hide archived rows, collect them for the Archive page ---------- */
+function applyArch(){
+  var box = G('convos');
+  if (!me){ if (dlg && dlg.open) dlg.close(); A.rows = []; A.unread = 0; updateBadge(); return; }
+  if (!box) return;
+  var rows = [].slice.call(box.querySelectorAll(':scope > .convo')), items = ordered();
+  if (rows.length !== items.length){ console.warn('[archive] row/item mismatch, skipped'); return; }
+  var list = [], unread = 0;
+  rows.forEach(function(row, i){
+    var it = items[i];
+    if (isArch(it)){
+      row.classList.add('abs-arch-hid');
+      list.push({ it: it, row: row });
+      if (row.querySelector('.ub')) unread++;
+    }
+  });
+  if (rows.length && list.length === rows.length){
+    var e = document.createElement('div'); e.className = 'empty';
+    e.textContent = 'All your chats are archived. Open Archive from the Chats panel (swipe up on the tab bar).';
+    box.appendChild(e);
+  }
+  A.rows = list; A.unread = unread;
+  updateBadge();
+  if (dlg && dlg.open) renderArch();
+}
+var _rl = renderList;
+renderList = function(){ var r = _rl.apply(this, arguments); try { applyArch(); } catch (e) { console.warn('[archive]', e); } return r; };
+
+/* ---------- number badge next to the Archive label in the panel ---------- */
+function updateBadge(){
+  [].forEach.call(document.querySelectorAll('#absTabs .ad-grid > button'), function(b){
+    var l = b.children[1]; if (!l || l.textContent.trim() !== 'Archive') return;
+    var nb = b.querySelector('.abs-nb');
+    if (!A.unread){ if (nb) nb.remove(); return; }
+    if (!nb){ nb = document.createElement('span'); nb.className = 'abs-nb'; b.appendChild(nb); }
+    var t = A.unread > 99 ? '99+' : String(A.unread);
+    if (nb.textContent !== t) nb.textContent = t;
+  });
+}
+var navT = setInterval(function(){
+  var n = G('absTabs'); if (!n) return; clearInterval(navT);
+  new MutationObserver(updateBadge).observe(n, { childList: true, subtree: true });
+  updateBadge();
+}, 300);
+
+/* ---------- Archive page ---------- */
+function build(){
+  if (dlg) return dlg;
+  dlg = document.createElement('dialog'); dlg.id = 'absArchive';
+  dlg.innerHTML =
+    '<div class="top aa-top"><button type="button" class="iconbtn" id="aaBack" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h1 class="brand" style="font-size:20px">Archive</h1><span class="aa-n" id="aaN"></span></div>' +
+    '<div class="aa-sel" id="aaSel" hidden><span id="aaCount">0 selected</span><div><button type="button" data-aa="all">Select all</button><button type="button" data-aa="cancel">Cancel</button></div></div>' +
+    '<div class="aa-list" id="absArchList"></div>' +
+    '<div class="aa-dock" id="aaDock" hidden><button type="button" class="pri" data-aa="restore">' + UNARCH_I + '<span>Move to chats</span></button><button type="button" class="dng" data-aa="delete">' + TRASH_I + '<span>Delete</span></button></div>';
+  document.body.appendChild(dlg);
+  var box = G('absArchList');
+  G('aaBack').onclick = function(){ dlg.close(); };
+  dlg.addEventListener('close', function(){ sel.clear(); if (A.nav) A.nav = false; else A.back = false; });
+  dlg.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-aa]'); if (!b) return;
+    var a = b.dataset.aa;
+    if (a === 'all'){ if (sel.size === A.rows.length) sel.clear(); else A.rows.forEach(function(r){ sel.add(keyOf(r.it)); }); paint(); }
+    else if (a === 'cancel'){ sel.clear(); paint(); }
+    else if (a === 'restore') restoreSel();
+    else if (a === 'delete') deleteSel();
+  });
+  function toggle(k){ if (sel.has(k)) sel.delete(k); else sel.add(k); paint(); }
+  box.addEventListener('touchstart', function(e){
+    var row = e.target.closest('.convo'); if (!row) return;
+    var t = e.touches[0]; pressPt = { x: t.clientX, y: t.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function(){
+      pressTimer = 0; suppress = Date.now() + 750;
+      if (navigator.vibrate) navigator.vibrate(14);
+      toggle(row.dataset.key);
+    }, 480);
+  }, { passive: true });
+  box.addEventListener('touchmove', function(e){
+    if (!pressTimer || !pressPt) return;
+    var t = e.touches[0];
+    if (Math.abs(t.clientX - pressPt.x) > 12 || Math.abs(t.clientY - pressPt.y) > 12){ clearTimeout(pressTimer); pressTimer = 0; }
+  }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(function(n){ box.addEventListener(n, function(){ clearTimeout(pressTimer); pressTimer = 0; pressPt = null; }, { passive: true }); });
+  box.addEventListener('contextmenu', function(e){
+    var row = e.target.closest('.convo'); if (!row) return;
+    e.preventDefault();
+    if (Date.now() < suppress) return;
+    suppress = Date.now() + 500; toggle(row.dataset.key);
+  });
+  box.addEventListener('click', function(e){
+    var row = e.target.closest('.convo'); if (!row) return;
+    if (Date.now() < suppress){ e.preventDefault(); return; }
+    if (sel.size){ toggle(row.dataset.key); return; }
+    var hit = A.rows.filter(function(r){ return keyOf(r.it) === row.dataset.key; })[0];
+    if (hit) openFrom(hit.it);
+  });
+  return dlg;
+}
+function renderArch(){
+  var box = G('absArchList'); if (!box) return;
+  var keys = {}; A.rows.forEach(function(r){ keys[keyOf(r.it)] = 1; });
+  sel.forEach(function(k){ if (!keys[k]) sel.delete(k); });
+  box.textContent = '';
+  if (!A.rows.length){
+    var e = document.createElement('div'); e.className = 'empty';
+    e.textContent = 'No archived chats yet. Long-press a chat on the main page and tap Archive.';
+    box.appendChild(e);
+  } else A.rows.forEach(function(r){
+    var c = r.row.cloneNode(true);
+    c.classList.remove('abs-arch-hid', 'abs-picked', 'ad-dim');
+    c.removeAttribute('data-cid'); c.removeAttribute('data-ck');
+    c.dataset.key = keyOf(r.it);
+    box.appendChild(c);
+  });
+  paint();
+}
+function paint(){
+  var box = G('absArchList'); if (!box) return;
+  [].forEach.call(box.querySelectorAll('.convo'), function(r){ r.classList.toggle('abs-picked', sel.has(r.dataset.key)); });
+  var n = sel.size;
+  G('aaSel').hidden = !n; G('aaDock').hidden = !n;
+  G('aaCount').textContent = n + ' selected';
+  dlg.querySelector('[data-aa="all"]').textContent = (n && n === A.rows.length) ? 'Deselect all' : 'Select all';
+  G('aaN').textContent = A.rows.length ? A.rows.length + (A.rows.length === 1 ? ' chat' : ' chats') : '';
+}
+function pickedItems(){ return A.rows.filter(function(r){ return sel.has(keyOf(r.it)); }).map(function(r){ return r.it; }); }
+async function restoreSel(){
+  var items = pickedItems(); if (!items.length) return;
+  if (await setArch(items, false)){ sel.clear(); toast(items.length > 1 ? 'Moved to chats' : 'Chat moved to chats'); }
+}
+async function deleteSel(){
+  var items = pickedItems(); if (!items.length) return;
+  if (!confirm('Remove ' + items.length + ' selected chat' + (items.length > 1 ? 's' : '') + ' from your list? Groups stay until you leave them, but their messages are cleared.')) return;
+  var stamp = new Date().toISOString();
+  for (var i = 0; i < items.length; i++){
+    var x = items[i], mx = 0, ok;
+    if (x.kind === 'dm'){
+      msgs.forEach(function(m){ if (otherId(m) === x.id && !m.pending) mx = Math.max(mx, +new Date(m.created_at)); });
+      ok = await setSetting(x.id, { deleted_before: mx ? new Date(mx + 1).toISOString() : stamp });
+    } else {
+      gmsgs.forEach(function(m){ if (m.group_id === x.id && !m.pending) mx = Math.max(mx, +new Date(m.created_at)); });
+      ok = await setGSetting(x.id, { cleared_before: mx ? new Date(mx + 1).toISOString() : stamp });
+    }
+    if (!ok) break;
+  }
+  sel.clear(); renderList(); toast('Removed from your list');
+}
+function openArch(){
+  if (!me) return;
+  build();
+  if (dlg.open) return;
+  sel.clear(); renderArch();
+  dlg.show();
+}
+function openFrom(it){
+  A.back = true; A.nav = true;
+  if (dlg && dlg.open) dlg.close();
+  if (it.kind === 'dm') openChat(it.id); else openGroup(it.id);
+}
+/* coming back from a chat that was opened out of the Archive returns to the Archive */
+var _show = show;
+show = function(name){
+  var r = _show.apply(this, arguments);
+  if (name === 'list' && A.back){ A.back = false; setTimeout(openArch, 0); }
+  return r;
+};
+
+/* ---------- panel: Archive button opens the page ---------- */
+function kill(){ requestAnimationFrame(function(){ [].forEach.call(document.querySelectorAll('.ad-toast'), function(n){ n.remove(); }); }); }
+document.addEventListener('absol:dock-action', function(e){
+  var d = e.detail || {};
+  if (d.panel === 'chats' && d.id === 'archive'){ openArch(); kill(); }
+});
+
+/* ---------- long-press dock on the main list: Archive button ---------- */
+function addDockButton(){
+  var strip = G('absActionStrip'); if (!strip || strip.querySelector('[data-action="archive"]')) return !!strip;
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'abs-action'; b.dataset.action = 'archive';
+  b.innerHTML = '<span class="abs-ico">' + ICO + '</span><span class="abs-label">Archive</span>';
+  var del = strip.querySelector('[data-action="delete"]');
+  if (del) del.insertAdjacentElement('afterend', b); else strip.appendChild(b);
+  return true;
+}
+var dockT = setInterval(function(){ if (addDockButton()) clearInterval(dockT); }, 300);
+document.addEventListener('click', async function(e){
+  var b = e.target.closest && e.target.closest('#absActionDock [data-action="archive"]'); if (!b) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  var box = G('convos'), all = [].slice.call(box.querySelectorAll(':scope > .convo')), its = ordered();
+  if (all.length !== its.length) return toast('Try again in a moment');
+  var picked = all.filter(function(r){ return r.classList.contains('abs-picked'); }).map(function(r){ return its[all.indexOf(r)]; }).filter(Boolean);
+  if (!picked.length) return;
+  if (await setArch(picked, true)){
+    var c = document.querySelector('#absSelectHead [data-abs="close"]'); if (c) c.click();
+    toast(picked.length > 1 ? picked.length + ' chats archived' : 'Chat archived');
+  }
+}, true);
+/* "Select all" on the main list must skip hidden archived rows */
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('#absSelectHead [data-abs="all"]'); if (!b || !A.rows.length) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  var rows = [].slice.call(G('convos').querySelectorAll(':scope > .convo:not(.abs-arch-hid)'));
+  var allOn = rows.length && rows.every(function(r){ return r.classList.contains('abs-picked'); });
+  rows.forEach(function(r){ if (allOn === r.classList.contains('abs-picked')) r.click(); });
+  b.textContent = allOn ? 'Select all' : 'Deselect all';
+}, true);
+
+/* ---------- in-chat menu: Archive chat / Move to chats ---------- */
+function curArchived(){ return curGroup ? !!(gset[curGroup] || {}).archived : !!st(current).archived; }
+(function(){
+  var fav = G('mFav'); if (!fav || G('mArchive')) return;
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'mArchive'; b.dataset.a = 'archive';
+  b.innerHTML = ICO_I + '<span>Archive chat</span>';
+  fav.insertAdjacentElement('afterend', b);
+})();
+var _mm = menuMode;
+menuMode = function(){
+  _mm.apply(this, arguments);
+  try {
+    var b = G('mArchive'); if (!b) return;
+    b.hidden = false;
+    b.lastElementChild.textContent = curArchived() ? 'Move to chats' : 'Archive chat';
+  } catch (e) {}
+};
+(function(){
+  var menu = G('menu'); if (!menu) return;
+  menu.addEventListener('click', async function(e){
+    var b = e.target.closest && e.target.closest('button'); if (!b || b.dataset.a !== 'archive') return;
+    e.stopPropagation(); e.preventDefault();
+    G('menuWrap').hidden = true;
+    var id = curGroup || current; if (!id) return;
+    var was = curArchived();
+    if (await setArch([{ kind: curGroup ? 'group' : 'dm', id: id }], !was)){
+      A.back = false;
+      if (!was){ toast('Chat archived'); goList(); } else toast('Moved to chats');
+    }
+  }, true);
+})();
+
+/* ---------- archived chats never alert and never move back to the main list ---------- */
+var _ni = notifyIncoming;
+notifyIncoming = function(m){
+  try { if (me && m && m.recipient_id === me.id && st(m.sender_id).archived) return; } catch (e) {}
+  return _ni.apply(this, arguments);
+};
+var _gm = onGroupMsg;
+onGroupMsg = async function(m){
+  var quiet = false;
+  try { quiet = !!(m && (gset[m.group_id] || {}).archived); } catch (e) {}
+  if (!quiet) return _gm.apply(this, arguments);
+  Q++;
+  try { return await _gm.apply(this, arguments); } finally { Q--; }
+};
+var _ps = playSeq;
+playSeq = function(){ if (Q > 0) return; return _ps.apply(this, arguments); };
+var _toast = toast;
+toast = function(t){ if (Q > 0 && typeof t === 'string' && t.indexOf('New message in ') === 0) return; return _toast.apply(this, arguments); };
+
+if (me) { try { renderList(); } catch (e) {} }
+console.log('[Absol] Archive ready.');
 })();
 </script>
+
   
   
 </body>
