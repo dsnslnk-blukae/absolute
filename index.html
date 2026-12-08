@@ -19040,6 +19040,145 @@ window.AbsNotes = Object.assign(window.AbsNotes || {}, { save: save, build: buil
 console.log('[Absol] Notes patch 2A ready.');
 })();
 </script>
+  <!-- ===== Notes patch 2B: "Save to notes" inside chats. Paste at the very end of your HTML, AFTER Notes patch 2A, before </body> ===== -->
+<style id="abs-notes-2b-style">
+#msgs .b.nsel{outline:2px solid var(--accent);outline-offset:2px;position:relative}
+#msgs .b.nsel::after{content:"\2713";position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center}
+#nsBar{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line,rgba(127,127,127,.2))}
+#nsBar.on{display:flex}
+#nsBar .nsn{flex:1;min-width:90px;font-weight:800;font-size:14px;color:var(--text)}
+#nsBar button.chip[disabled]{opacity:.45}
+</style>
+<script id="abs-notes-2b-js">
+(function(){
+if (window.__absNotes2b) return;
+var P2 = window.P2, box = document.getElementById('msgs'), comp = document.getElementById('composer');
+if (!P2 || !box || !comp){ console.warn('[notes 2B] needs the earlier patches'); return; }
+window.__absNotes2b = true;
+var U = function(id){ return document.getElementById(id); };
+var MARK = '\u2064';
+
+function ready(){ if (window.AbsNotes && AbsNotes.save) return true; toast('Notes patch 2A is missing'); return false; }
+function chatName(){
+  try{ return curGroup ? ((groups[curGroup] || {}).name || 'group') : dname(current); }catch(e){ return 'chat'; }
+}
+function chatLabel(){ return (curGroup ? 'group ' : 'chat with ') + chatName(); }
+function msgList(){ return curGroup ? gmsgs : msgs; }
+function msgById(mid){ return msgList().find(function(x){ return String(x.id) === String(mid); }); }
+
+/* the attachment inside a message (same logic the chat uses) */
+function attOf2(m){
+  if (m._att !== undefined) return m._att;
+  (m.group_id ? decryptG : decrypt)(m);
+  var t = m._t; if (typeof t !== 'string' || t.charCodeAt(0) !== 0x2064) return null;
+  var a = null;
+  try{
+    var pt = m.group_id ? nacl.secretbox.open(unb64(m.ciphertext), unb64(m.nonce), gkeys[m.group_id + ':' + m.epoch])
+      : nacl.box.open(unb64(m.ciphertext), unb64(m.nonce), unb64(profiles[otherId(m)].public_key), me.sk);
+    var s = pt && nacl.util.encodeUTF8(pt);
+    if (s && s.indexOf(P2.PFX) === 0) a = JSON.parse(s.slice(P2.PFX.length)).a || null;
+  }catch(e){}
+  return (m._att = a);
+}
+function norm(a){ var o = {}; for (var k in a) o[k] = a[k]; o.ty = a.ty === 'audio' ? 'voice' : a.ty === 'doc' ? 'file' : a.ty; return o; }
+
+/* ---------- messages -> one note ---------- */
+async function saveMsgs(list, o){
+  if (!ready()) return;
+  o = o || {};
+  var snip = [], media = [], once = 0;
+  list.forEach(function(m){
+    if (!m || P2.isGone(m)) return;
+    var t = m.group_id ? decryptG(m) : decrypt(m); if (t == null) return;
+    var a = attOf2(m), who = m.sender_id === me.id ? 'You' : dname(m.sender_id);
+    if (a){
+      if (a.o){ once++; return; }
+      if (a.ty === 'contact'){ snip.push({ who: who, at: m.created_at, text: 'Contact: ' + (a.n || '') + (a.ph ? ' \u00b7 ' + a.ph : '') }); return; }
+      snip.push({ who: who, at: m.created_at, text: String(t).replace(/^\u2064/, '') });
+      media.push({ a: norm(a) });
+    } else snip.push({ who: who, at: m.created_at, text: String(t) });
+  });
+  if (!snip.length){ toast(once ? 'View-once media cannot be saved' : 'Nothing to save'); return; }
+  if (media.length) toast('Saving to Notes\u2026');
+  var id = await AbsNotes.save({ title: o.title || (snip.length > 1 ? 'Chat with ' + chatName() : ''), html: AbsNotes.build.snippet(snip), media: media, src: { chat: chatLabel() } });
+  if (id && once) toast('Saved. View-once media was left out');
+  return id;
+}
+
+/* ---------- 1. long-press menu on a message or media ---------- */
+P2.menu.push({ order: 35, label: '{{doc}} Save to notes', show: function(c){ if (c.gone || c.t == null) return false; var a = attOf2(c.m); return !(a && a.o); },
+  run: function(c){ saveMsgs([c.m], { title: '' }); } });
+P2.menu.push({ order: 36, label: '{{check}} Select', show: function(c){ return !c.gone; }, run: function(c){ startSel([String(c.m.id)]); } });
+
+/* ---------- 2. multi-select bar ---------- */
+var selOn = false, picked = new Set(), selKey = '', bar = document.createElement('div'), nsn = document.createElement('span'), btnSave;
+bar.id = 'nsBar';
+function mk(txt, fn){ var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = txt; b.onclick = fn; return b; }
+nsn.className = 'nsn';
+btnSave = mk('Save to notes', function(){ doSave(); });
+bar.append(nsn, mk('Cancel', endSel), mk('Last 20', function(){ pickLast(20); }), mk('All', function(){ pickLast(99999); }), btnSave);
+comp.after(bar);
+function bubbles(){ return [].slice.call(box.querySelectorAll('.b[data-mid]')); }
+function paintSel(){
+  bubbles().forEach(function(b){ b.classList.toggle('nsel', picked.has(b.dataset.mid)); });
+  nsn.textContent = picked.size ? picked.size + ' selected' : 'Tap messages';
+  btnSave.disabled = !picked.size;
+}
+function startSel(ids){
+  selOn = true; picked = new Set(ids || []); selKey = String(curGroup || current);
+  comp.style.display = 'none'; bar.classList.add('on'); paintSel();
+}
+function endSel(){ selOn = false; picked = new Set(); comp.style.display = ''; bar.classList.remove('on'); paintSel(); }
+function pickLast(n){ picked = new Set(bubbles().slice(-n).map(function(b){ return b.dataset.mid; })); paintSel(); }
+async function doSave(){
+  if (!picked.size) return;
+  var ids = picked, list = bubbles().filter(function(b){ return ids.has(b.dataset.mid); }).map(function(b){ return msgById(b.dataset.mid); }).filter(Boolean);
+  btnSave.disabled = true; var id = await saveMsgs(list); btnSave.disabled = false;
+  if (id) endSel();
+}
+box.addEventListener('click', function(e){
+  if (!selOn) return;
+  var b = e.target.closest && e.target.closest('.b[data-mid]'); e.preventDefault(); e.stopPropagation();
+  if (!b) return;
+  if (picked.has(b.dataset.mid)) picked.delete(b.dataset.mid); else picked.add(b.dataset.mid);
+  paintSel();
+}, true);
+['touchstart', 'contextmenu'].forEach(function(ev){ box.addEventListener(ev, function(e){ if (selOn) e.stopPropagation(); }, { capture: true, passive: true }); });
+P2.decor.push(function(b){ if (selOn && picked.has(b.dataset.mid)) b.classList.add('nsel'); });
+setInterval(function(){
+  if (!selOn) return;
+  var ch = U('chat');
+  if ((ch && ch.hidden) || String(curGroup || current) !== selKey) endSel();
+}, 400);
+
+/* ---------- 3. photo / video viewer ---------- */
+var lastAtt = null;
+document.addEventListener('click', function(e){
+  var vd = U('mview'); if (vd && vd.contains(e.target)) return;
+  var b = e.target.closest && e.target.closest('#msgs .b[data-mid]');
+  var m = b && msgById(b.dataset.mid), a = m && attOf2(m);
+  lastAtt = a && (a.ty === 'image' || a.ty === 'video') && !a.o ? { a: a } : null;
+}, true);
+var vd = U('mview');
+if (vd) new MutationObserver(function(){
+  if (!vd.open || !lastAtt || vd.querySelector('.nsv')) return;
+  var row = vd.querySelector('.row'); if (!row) return;
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost nsv'; b.textContent = 'Save to notes';
+  var att = lastAtt.a;
+  b.onclick = function(){ if (!ready()) return; vd.close(); toast('Saving to Notes\u2026'); AbsNotes.save({ media: [{ a: norm(att) }], src: { chat: chatLabel() } }); };
+  row.appendChild(b);
+}).observe(vd, { childList: true });
+
+/* ---------- 4. the chat's own menu: save part of a conversation ---------- */
+var menu = U('menu'), anchor = menu && menu.querySelector('[data-a="clear"]');
+if (menu){
+  var mb = document.createElement('button'); mb.type = 'button'; mb.dataset.a = 'nsave'; mb.textContent = '{{doc}} Save to notes';
+  mb.onclick = function(e){ e.stopPropagation(); U('menuWrap').hidden = true; startSel([]); toast('Tap messages, or use Last 20 / All'); };
+  if (anchor) menu.insertBefore(mb, anchor); else menu.appendChild(mb);
+}
+console.log('[Absol] Notes patch 2B ready.');
+})();
+</script>
 
   
 </body>
