@@ -19179,6 +19179,197 @@ if (menu){
 console.log('[Absol] Notes patch 2B ready.');
 })();
 </script>
+    <!-- ===== Notes patch 2C: "Save to notes" everywhere else. Paste at the very end of your HTML, AFTER Notes patches 2A and 2B, before </body> ===== -->
+<style id="abs-notes-2c-style">
+.ns-btn{flex:none;border:0;border-radius:12px;padding:7px 11px;font-size:12px;font-weight:800;background:var(--surface2,rgba(127,127,127,.15));color:var(--accent2,var(--accent));margin-left:6px}
+.sres .ns-btn,.lres .ns-btn{display:block;margin:6px 0 0}
+.af-row .ns-btn{align-self:center}
+.dact .act.ns-act{cursor:pointer}
+</style>
+<script id="abs-notes-2c-js">
+(function(){
+if (window.__absNotes2c) return; window.__absNotes2c = true;
+var P2 = window.P2, U = function(id){ return document.getElementById(id); };
+function ready(){ if (window.AbsNotes && AbsNotes.save && AbsNotes.build) return true; toast('Notes patches 2A and 2B must be pasted first'); return false; }
+function norm(a){ var o = {}; for (var k in a) o[k] = a[k]; o.ty = a.ty === 'audio' ? 'voice' : a.ty === 'doc' ? 'file' : a.ty; return o; }
+function mkBtn(txt, fn, cls){ var b = document.createElement('button'); b.type = 'button'; b.className = cls || 'ns-btn'; b.textContent = txt; b.onclick = function(e){ e.preventDefault(); e.stopPropagation(); fn(b, e); }; return b; }
+function fmtSize(n){ return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((n || 0) / 1024)) + ' KB'; }
+
+/* attachment of a message + list of all shared files (same rules as All files) */
+function attOf(m){
+  if (m._att) return m._att;
+  try{
+    (m.group_id ? decryptG : decrypt)(m);
+    var t = m._t; if (typeof t !== 'string' || t.charCodeAt(0) !== 0x2064) return null;
+    var pt = m.group_id ? nacl.secretbox.open(unb64(m.ciphertext), unb64(m.nonce), gkeys[m.group_id + ':' + m.epoch])
+      : nacl.box.open(unb64(m.ciphertext), unb64(m.nonce), unb64(profiles[otherId(m)].public_key), me.sk);
+    var s = pt && nacl.util.encodeUTF8(pt);
+    if (s && s.indexOf(P2.PFX) === 0){ var a = JSON.parse(s.slice(P2.PFX.length)).a || null; if (a) m._att = a; return a; }
+  }catch(e){}
+  return null;
+}
+function files(){
+  var out = [];
+  function add(m, cname){
+    if (m.pending || P2.isGone(m)) return;
+    var a = attOf(m); if (!a || a.o || a.fun || a.v || a.ty === 'contact') return;
+    out.push({ a: a, cname: cname, m: m });
+  }
+  msgs.forEach(function(m){ try{ if (!visible(m)) return; var id = otherId(m); if (st(id).locked) return; add(m, dname(id)); }catch(e){} });
+  gmsgs.forEach(function(m){ try{ add(m, (groups[m.group_id] || {}).name || 'Group'); }catch(e){} });
+  return out;
+}
+function chatOf(cname, m){ return (m && m.group_id ? 'group ' : 'chat with ') + cname; }
+
+/* ---------- 1. Share my Slate: "Share to notes" ---------- */
+function slateBtn(){
+  var acts = document.querySelector('#ssDlg .ssAct'); if (!acts || acts.querySelector('.ns-slate')) return;
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'ns-slate';
+  var i = document.createElement('b'); i.textContent = '\ud83d\udcdd'; var s = document.createElement('small'); s.textContent = 'Saved in Notes';
+  b.append(i, document.createTextNode('Share to notes'), s);
+  b.onclick = async function(){
+    if (!ready()) return;
+    var img = document.querySelector('#ssDlg .ssPrev img'); if (!img){ toast('Wait for the preview to finish'); return; }
+    try{
+      var blob = await (await fetch(img.src)).blob(), t = document.querySelector('#ssDlg .ssIn');
+      var ext = /png/.test(blob.type) ? '.png' : '.jpg';
+      toast('Saving to Notes\u2026');
+      await AbsNotes.save({ title: (t && t.value.trim()) || 'My Slate', media: [{ blob: blob, name: 'slate' + ext, mime: blob.type, ty: 'image' }] });
+    }catch(e){ toast('Could not save the Slate'); }
+  };
+  acts.appendChild(b);
+}
+
+/* ---------- 2. All files: viewer button, document rows, link rows ---------- */
+var lastTile = null;
+document.addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('.af-t'); if (t) lastTile = t._a || null; }, true);
+function viewerBtn(){
+  var vw = U('afView'); if (!vw || !vw.open) return;
+  var bar = vw.querySelector('.afv-b'); if (!bar || bar.querySelector('.ns-v')) return;
+  var b = mkBtn('Save to notes', async function(){
+    if (!ready()) return;
+    var el = vw.querySelector('.afv-m img, .afv-m video'); if (!el || !el.src) return;
+    try{
+      var size = (await (await fetch(el.src)).blob()).size, ty = el.tagName === 'VIDEO' ? 'video' : 'image';
+      var all = files().filter(function(x){ return x.a.ty === ty && x.a.s === size; });
+      var hit = (lastTile && all.filter(function(x){ return x.a === lastTile; })[0]) || all[0];
+      if (!hit){ toast('Could not find that file'); return; }
+      vw.close(); toast('Saving to Notes\u2026');
+      AbsNotes.save({ media: [{ a: norm(hit.a) }], src: { chat: chatOf(hit.cname, hit.m) } });
+    }catch(e){ toast('Could not save to notes'); }
+  }, 'ns-v');
+  b.style.cssText = 'flex:1;margin:0;padding:12px 8px;border-radius:14px;font-size:14px';
+  bar.appendChild(b);
+}
+function rowBtns(){
+  [].forEach.call(document.querySelectorAll('.af-row:not([data-ns])'), function(r){
+    r.dataset.ns = '1';
+    var tx = r.querySelector('.af-tx'); if (!tx) return;
+    var spans = tx.querySelectorAll('span');
+    if (r.tagName === 'A'){                       /* link row */
+      r.appendChild(mkBtn('Save', function(){
+        if (!ready()) return;
+        var href = r.href, host = (tx.querySelector('b') || {}).textContent || '', where = spans.length ? spans[spans.length - 1].textContent.split(' \u00b7 ')[0] : '';
+        AbsNotes.save({ html: AbsNotes.build.link(href, host), src: where ? { chat: 'chat with ' + where } : null });
+      }));
+    } else {                                      /* document row */
+      r.appendChild(mkBtn('Save', function(){
+        if (!ready()) return;
+        var name = (tx.querySelector('b') || {}).textContent || '', sub = spans[0] ? spans[0].textContent : '';
+        var hit = files().filter(function(x){ return (x.a.ty === 'doc' || x.a.ty === 'audio') && (x.a.n || 'File') === name && sub.indexOf(fmtSize(x.a.s) + ' \u00b7 ' + x.cname) === 0; })[0];
+        if (!hit){ toast('Could not find that file'); return; }
+        toast('Saving to Notes\u2026');
+        AbsNotes.save({ media: [{ a: norm(hit.a) }], src: { chat: chatOf(hit.cname, hit.m) } });
+      }));
+    }
+  });
+}
+
+/* ---------- 3. main search results (messages and links) ---------- */
+function who_(h){ return h.m.sender_id === me.id ? 'You' : dname(h.m.sender_id); }
+function cname_(h){ return h.kind === 'u' ? dname(h.cid) : (groups[h.cid] || {}).name || 'Group'; }
+function searchBtns(){
+  var q = (U('searchInput') || {}).value || '';
+  [].forEach.call(document.querySelectorAll('#searchResults .sres:not([data-ns]), #searchResults .lres:not([data-ns])'), function(r){
+    r.dataset.ns = '1';
+    r.appendChild(mkBtn('Save to notes', function(){
+      if (!ready()) return;
+      var isLink = r.classList.contains('lres'), toks = tokensOf(q.trim()), flat = [];
+      if (isLink) flat = linkHits(toks).map(function(h){ return { h: h, label: who_(h) + ' \u00b7 ' + cname_(h) + ' \u00b7 ' + fmtTime(h.m.created_at) }; });
+      else {
+        var by = new Map();
+        msgHits(toks).forEach(function(h){ var k = h.kind + ':' + h.cid; if (!by.has(k)) by.set(k, []); by.get(k).push(h); });
+        by.forEach(function(hs){ hs.slice(0, 3).forEach(function(h){ flat.push({ h: h, label: who_(h) + ' \u00b7 ' + fmtTime(h.m.created_at) }); }); });
+      }
+      var sm = r.querySelector('small'), label = sm ? sm.textContent : '';
+      var same = [].filter.call(document.querySelectorAll('#searchResults .' + (isLink ? 'lres' : 'sres')), function(x){ var s = x.querySelector('small'); return s && s.textContent === label; });
+      var cands = flat.filter(function(f){ return f.label === label; }), hit = cands[Math.max(0, same.indexOf(r))] || cands[0];
+      if (!hit){ toast('Could not find that result'); return; }
+      var h = hit.h, chat = (h.kind === 'g' ? 'group ' : 'chat with ') + cname_(h);
+      AbsNotes.save({ html: isLink ? AbsNotes.build.link(h.u) + AbsNotes.build.search({ who: who_(h), at: h.m.created_at, text: h.t }) : AbsNotes.build.search({ q: q.trim(), who: who_(h), at: h.m.created_at, text: h.t }), src: { chat: chat } });
+    }));
+  });
+}
+
+/* ---------- 4. contact info ---------- */
+var dact = document.querySelector('#details .dact');
+if (dact && !U('detNote')){
+  var cb = document.createElement('button'); cb.className = 'act ns-act'; cb.id = 'detNote';
+  var sp = document.createElement('span'); sp.textContent = '{{doc}}'; cb.append(sp, document.createTextNode('Save'));
+  cb.onclick = function(){
+    if (!ready() || !current) return;
+    var p = profiles[current] || {};
+    var ph = ((U('detPhone') || {}).textContent || '').trim(), bio = ((U('detBio') || {}).textContent || '').trim();
+    AbsNotes.save({ html: AbsNotes.build.contact({ name: dname(current), username: p.username, phone: ph, about: bio }) });
+  };
+  dact.appendChild(cb);
+}
+
+/* ---------- 5. group info ---------- */
+var lastG = null;
+if (typeof openGroupInfo === 'function'){ var og = openGroupInfo; openGroupInfo = function(gid){ lastG = gid; return og.apply(this, arguments); }; }
+function groupBtn(){
+  var b = U('gibody'); if (!b || !b.children.length || b.querySelector('.ns-grp')) return;
+  var gid = lastG || curGroup, g = gid && groups[gid]; if (!g) return;
+  var btn = mkBtn('{{doc}} Save to notes', function(){
+    if (!ready()) return;
+    var mem = (gmembers[gid] || []).map(function(m){ return dname(m.user_id || m.id); }).filter(Boolean);
+    var esc = function(s){ return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+    var html = '<div><b>' + esc(g.name) + '</b></div><div>' + esc(g.description || 'No description') + '</div><div><br></div><div><b>' + mem.length + ' members</b></div>' + mem.map(function(n){ return '<div>' + esc(n) + '</div>'; }).join('');
+    AbsNotes.save({ html: html, src: { chat: 'group ' + g.name } });
+  }, 'wide ns-grp');
+  b.appendChild(btn);
+}
+
+/* ---------- 6. call history ---------- */
+function callBtn(){
+  var card = U('cardCalls'); if (!card) return;
+  var bar = card.children[0], list = card.children[1];
+  if (!bar || bar.hidden || !bar.children.length || bar.querySelector('.ncs')) return;
+  var n = list.querySelectorAll('.callrow.picked').length;
+  var chip = document.createElement('button'); chip.type = 'button'; chip.className = 'chip ncs'; chip.textContent = '{{doc}} Notes (' + n + ')';
+  chip.onclick = function(){
+    if (!ready()) return;
+    var rows = [].slice.call(list.querySelectorAll('.callrow')), pickedIdx = [];
+    rows.forEach(function(r, i){ if (r.classList.contains('picked')) pickedIdx.push(i); });
+    if (!pickedIdx.length){ toast('Select calls first'); return; }
+    var all = []; try{ all = JSON.parse(localStorage.getItem('absol-calls:' + me.id) || '[]'); }catch(e){}
+    var html = pickedIdx.map(function(i){ var e = all[i]; return e ? AbsNotes.build.call({ name: dname(e.peer), dir: e.dir, status: e.status, dur: e.dur, video: e.video, t: e.t }) : ''; }).filter(Boolean).join('<div><br></div>');
+    if (!html){ toast('Nothing to save'); return; }
+    AbsNotes.save({ title: pickedIdx.length > 1 ? 'Calls' : '', html: html }).then(function(id){ if (id){ var c = bar.children[0]; if (c) c.click(); } });
+  };
+  bar.appendChild(chip);
+}
+
+/* ---------- wiring ---------- */
+var tm = 0;
+function run(){ try{ slateBtn(); viewerBtn(); rowBtns(); searchBtns(); groupBtn(); callBtn(); }catch(e){ console.warn('[notes 2C]', e); } }
+new MutationObserver(function(){ clearTimeout(tm); tm = setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true });
+run();
+console.log('[Absol] Notes patch 2C ready.');
+})();
+</script>
+
 
   
 </body>
