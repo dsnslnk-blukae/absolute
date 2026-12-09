@@ -21124,7 +21124,20 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   SlateDock.register('board.templates', openTemplates);
 })();
 </script>
-  
+  <!-- PATCH: remove Social from the Slate dock -->
+<style>#slDock .dk.slNoSocial{display:none!important}</style>
+<script>
+(function(){
+  var dock = document.getElementById('slDock'); if (!dock) return;
+  [].forEach.call(dock.querySelectorAll('.dk'), function(b){
+    if (/Social\s*$/.test(b.textContent.trim())){
+      b.classList.add('slNoSocial');
+      b.setAttribute('aria-hidden', 'true'); b.tabIndex = -1;
+    }
+  });
+  dock.dispatchEvent(new Event('scroll')); /* refresh the dock's edge fades */
+})();
+</script>
 
   
 </body>
