@@ -19879,6 +19879,54 @@ hook(); setTimeout(hook, 600);
 console.log('[Absol] Patch 4 ready (in-app pickers).');
 })();
 </script>
+<script>
+(function(){
+  var say=function(t){try{toast(t)}catch(e){}};
+  var QUIET=/ is not connected yet$/;
+  /* the panel adds its own "not connected yet" toast after our handler runs, so clear it */
+  function hush(){setTimeout(function(){
+    document.querySelectorAll('.ad-toast').forEach(function(e){if(QUIET.test(e.textContent))e.remove()});
+  },0)}
+
+  /* Collection: runs the same path as the Slate dock > Social > Collection, hidden */
+  function collection(){
+    var btn=[].find.call(document.querySelectorAll('#slDock .dk'),function(b){return /Social\s*$/.test(b.textContent)});
+    var dlg=document.getElementById('slCatDlg');
+    if(!btn||!dlg)return say('Collection isn’t ready yet');
+    var st=document.createElement('style');
+    st.textContent='#slCatDlg,#slCatDlg::backdrop{visibility:hidden!important;transition:none!important;animation:none!important}';
+    document.head.appendChild(st);
+    try{
+      btn.click();
+      var o=[].find.call(dlg.querySelectorAll('.opt'),function(b){return /Collection/.test(b.textContent)});
+      if(o)o.click();
+      else{if(dlg.open)dlg.close();say('Collection isn’t ready yet')}
+    }finally{st.remove()}
+  }
+
+  var ACT={slate:{
+    share:function(){
+      if(window.SlateShare&&SlateShare.open)SlateShare.open();else say('Share isn’t ready yet');
+    },
+    requests:function(){
+      if(window.SlateMerge)SlateMerge.openRequests('in');else say('Requests isn’t ready yet');
+    },
+    collection:collection,
+    merged:function(){
+      var M=window.SlateMerge;if(!M)return say('Merged Slates isn’t ready yet');
+      var m=M.merges||[];
+      if(m.length===1)M.openMerge(m[0].id);else M.openRequests('merged');
+    }
+  }};
+
+  document.addEventListener('absol:dock-action',function(e){
+    var d=e.detail||{},f=ACT[d.panel]&&ACT[d.panel][d.id];
+    if(!f)return;
+    hush();
+    try{f()}catch(x){console.warn('[panel]',x);say('Something went wrong')}
+  });
+})();
+</script>
   
 </body>
 </html>
