@@ -20460,13 +20460,14 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }, true);
 })();
 </script>
-<!-- ===== ABSOL FIX v3 · Slate photos (fix + step report) =====
-     Replaces v2. Remove the v2 block, then paste this at the VERY bottom of index.html, before </body>.
-     If a photo still fails, the message ends with a short report in [brackets]. Send me that text. -->
+<!-- ===== ABSOL FIX v4 · Slate photos (adds iPhone/Samsung HEIC support) =====
+     Replaces v3. Remove the v3 block, then paste this at the VERY bottom of index.html, before </body>.
+     Your browser cannot open HEIC photos. When it meets one, this loads a small HEIC converter
+     (only then, one time) and turns the photo into a normal JPEG before the Slate uses it. -->
 <script>
 (function(){
   'use strict';
-  if (window.__slPhotoFix3) return; window.__slPhotoFix3 = 1;
+  if (window.__slPhotoFix4) return; window.__slPhotoFix4 = 1;
 
   let dbg = '';
   const links = new WeakMap();
@@ -20475,7 +20476,23 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
 
   const msg = e => e instanceof Error ? e.name + ': ' + e.message : (e && e.type ? 'event ' + e.type : String(e));
   const toData = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('read failed')); r.readAsDataURL(f); });
-  const loads = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img error')); i.src = src; });
+  const isHeic = f => /hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
+
+  let heicP = null;
+  const loadHeic = () => heicP || (heicP = new Promise((ok, no) => {
+    if (window.heic2any) return ok(window.heic2any);
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js';
+    s.onload = () => window.heic2any ? ok(window.heic2any) : no(new Error('converter missing'));
+    s.onerror = () => { heicP = null; no(new Error('could not load the HEIC converter (check your connection)')); };
+    document.head.appendChild(s);
+  }));
+  async function fromHeic(file){
+    const h = await loadHeic();
+    let out = await h({ blob: file, toType: 'image/jpeg', quality: .9 });
+    if (Array.isArray(out)) out = out[0];
+    return new File([out], 'photo.jpg', { type: 'image/jpeg' });
+  }
 
   async function clean(file){
     let bmp;
@@ -20497,18 +20514,24 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   HTMLInputElement.prototype.click = function(){
     const el = this;
     if (el.type === 'file') dbg = '';
-    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix3 && typeof el.onchange === 'function' && shown()){
-      el.__slFix3 = 1; dbg = 'fix on';
+    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix4 && typeof el.onchange === 'function' && shown()){
+      el.__slFix4 = 1; dbg = 'fix on';
       const orig = el.onchange;
       el.onchange = async function(ev){
         const f = el.files && el.files[0];
         if (f){
           dbg = 'type ' + (f.type || '?') + ', ' + Math.round(f.size / 1024) + ' KB';
           let use = f;
-          try { use = await clean(f); dbg += ', convert ok'; } catch (e) { dbg += ', convert fail (' + msg(e) + ')'; }
+          try { use = await clean(f); dbg += ', convert ok'; }
+          catch (e) {
+            dbg += ', convert fail (' + msg(e) + ')';
+            if (isHeic(f)){
+              try { const j = await fromHeic(f); use = await clean(j).catch(() => j); dbg += ', heic ok'; }
+              catch (e2) { dbg += ', heic fail (' + msg(e2) + ')'; }
+            }
+          }
           try {
-            const d = await toData(use); links.set(use, d); dbg += ', data ok';
-            try { await loads(d); dbg += ', img ok'; } catch (e) { dbg += ', img fail'; }
+            links.set(use, await toData(use));
             const dt = new DataTransfer(); dt.items.add(use);
             Object.defineProperty(el, 'files', { value: dt.files, configurable: true });
           } catch (e) { dbg += ', data fail (' + msg(e) + ')'; }
@@ -20519,6 +20542,7 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
     return realClick.apply(el, arguments);
   };
 
+  /* shown only when a photo still cannot be used */
   const ot = window.toast;
   if (typeof ot === 'function'){
     window.toast = function(t){
@@ -20528,6 +20552,7 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }
 })();
 </script>
+
 
 
     
