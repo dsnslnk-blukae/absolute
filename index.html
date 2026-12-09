@@ -20947,6 +20947,183 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   wire();
 })();
 </script>
+<!-- PATCH: 25 board looks + 12 templates. Paste at the very end of index.html -->
+<script>
+(function(){
+  'use strict';
+  if (window.__slateLooks25) return; window.__slateLooks25 = true;
+  const card = document.getElementById('cardSlate');
+  if (!card || !window.SlateDock) return;
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const STARS = 'radial-gradient(1.6px 1.6px at 18% 14%,#fff,transparent),radial-gradient(1.3px 1.3px at 72% 10%,#fff,transparent),radial-gradient(1.8px 1.8px at 40% 30%,#fff,transparent),radial-gradient(1.2px 1.2px at 85% 38%,#fff,transparent),radial-gradient(1.5px 1.5px at 12% 55%,#fff,transparent)';
+  /* New looks only; paper, cork, chalk, glass and night come from the original file */
+  const NEW = {
+    kraft:   ['Kraft', 'Brown parcel paper', '#4a3420', 'radial-gradient(rgba(90,60,30,.14) 1px,transparent 1.5px) 0 0/7px 7px,linear-gradient(160deg,#d6b88f,#c19a6b)'],
+    graph:   ['Graph paper', 'Neat blue grid', '#2f4f73', 'linear-gradient(rgba(70,130,200,.2) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(70,130,200,.2) 1px,transparent 1px) 0 0/22px 22px,#f7fbff'],
+    dots:    ['Dot grid', 'Bullet journal dots', '#4a4a5a', 'radial-gradient(rgba(60,60,80,.3) 1.3px,transparent 1.8px) 0 0/20px 20px,#fafafa'],
+    linen:   ['Linen', 'Soft woven cloth', '#5c5444', 'repeating-linear-gradient(45deg,rgba(120,110,90,.08) 0 2px,transparent 2px 5px),repeating-linear-gradient(-45deg,rgba(120,110,90,.08) 0 2px,transparent 2px 5px),#efe9dd'],
+    wood:    ['Wood', 'Warm desk planks', '#fbe7cf', 'repeating-linear-gradient(90deg,rgba(60,30,10,.16) 0 2px,transparent 2px 38px),repeating-linear-gradient(0deg,rgba(255,220,170,.07) 0 1px,transparent 1px 6px),linear-gradient(180deg,#9a6a3f,#7c5230)'],
+    aurora:  ['Aurora', 'Northern lights', '#c8f5e6', 'radial-gradient(80% 40% at 30% 25%,rgba(80,255,180,.45),transparent 70%),radial-gradient(70% 40% at 75% 35%,rgba(140,100,255,.45),transparent 70%),linear-gradient(180deg,#071a2b,#0d2a3a 60%,#10202e)'],
+    galaxy:  ['Galaxy', 'Pink and blue nebula', '#f0d9ff', STARS + ',radial-gradient(60% 45% at 62% 42%,rgba(255,110,200,.38),transparent 70%),radial-gradient(55% 40% at 30% 62%,rgba(90,140,255,.38),transparent 70%),#120a24'],
+    ocean:   ['Ocean', 'Bright sea blues', '#0e3552', 'radial-gradient(120% 60% at 50% 0%,rgba(255,255,255,.4),transparent 60%),linear-gradient(180deg,#bfeaff,#5ab4e0 55%,#2a7fb5)'],
+    forest:  ['Forest', 'Deep calm greens', '#dcefd2', 'radial-gradient(70% 50% at 50% 0%,rgba(230,255,200,.25),transparent 70%),linear-gradient(180deg,#4f7a4a,#2f5233 60%,#1f3a25)'],
+    sakura:  ['Sakura', 'Falling petals', '#7a3550', 'radial-gradient(circle at 20% 20%,rgba(255,255,255,.75) 0 3px,transparent 4px) 0 0/60px 60px,radial-gradient(circle at 70% 60%,rgba(255,150,190,.6) 0 3px,transparent 4px) 0 0/50px 50px,linear-gradient(180deg,#ffe4ee,#ffd0e0)'],
+    snow:    ['Snowfall', 'Quiet winter day', '#2c4766', 'radial-gradient(#fff 1.5px,transparent 2px) 0 0/26px 26px,radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.5px) 13px 13px/26px 26px,linear-gradient(180deg,#a9c6e8,#dce9f7)'],
+    dusk:    ['Desert dusk', 'Purple to orange', '#ffe8d6', 'linear-gradient(180deg,#3b2a5c,#a34f6b 45%,#f0a060 75%,#c97b4a)'],
+    peach:   ['Peach', 'Warm and gentle', '#7a4128', 'linear-gradient(160deg,#ffe0cc,#ffc4a8)'],
+    mint:    ['Mint', 'Fresh and light', '#245c45', 'linear-gradient(160deg,#dff7ec,#b8ecd6)'],
+    lavender:['Lavender', 'Dreamy purple', '#433273', 'linear-gradient(160deg,#ece4ff,#d4c6ff)'],
+    candy:   ['Cotton candy', 'Pink, lilac, sky', '#5a3a6e', 'linear-gradient(135deg,#ffd1ec,#d7d2ff 50%,#c6f1ff)'],
+    polka:   ['Polka dots', 'Playful pink dots', '#6e2240', 'radial-gradient(#fff 18%,transparent 20%) 0 0/28px 28px,radial-gradient(#fff 18%,transparent 20%) 14px 14px/28px 28px,#ffb3c7'],
+    checker: ['Checkerboard', 'Sunny squares', '#5c4210', 'conic-gradient(#fff4d6 25%,#ffd98a 0 50%,#fff4d6 0 75%,#ffd98a 0) 0 0/36px 36px'],
+    retro:   ['Retro grid', 'Neon 80s', '#ffd6f5', 'linear-gradient(rgba(255,80,200,.5) 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,rgba(255,80,200,.5) 1px,transparent 1px) 0 0/26px 100%,linear-gradient(180deg,#1a0b33,#3d0f5c 60%,#7a1a6e)']
+  };
+  const css = mk('style'); css.id = 'slLooks25';
+  css.textContent = Object.keys(NEW).map(k => 'html body #cardSlate[data-look="' + k + '"],.lkSw[data-look="' + k + '"]{background:' + NEW[k][3] + '!important;--ink:' + NEW[k][2] + '}').join('\n');
+  document.head.appendChild(css);
+
+  /* Order shown in the sheet ('' = Default). Time of day is left out: it has its own dock button. */
+  const OLD = { paper: ['Paper', 'Warm ruled page'], cork: ['Corkboard', 'Pin things up'], chalk: ['Chalkboard', 'Dusty and dark'], night: ['Night sky', 'Tiny stars'], glass: ['Glass', 'Soft frosted tint'] };
+  const ORDER = ['', 'paper', 'kraft', 'graph', 'dots', 'linen', 'wood', 'cork', 'chalk', 'night', 'aurora', 'galaxy', 'ocean', 'forest', 'sakura', 'snow', 'dusk', 'glass', 'peach', 'mint', 'lavender', 'candy', 'polka', 'checker', 'retro'];
+  const info = k => !k ? ['Default', 'Your theme colour'] : NEW[k] ? NEW[k].slice(0, 2) : OLD[k];
+  const phase = () => { const h = new Date().getHours(); return h >= 5 && h < 9 ? 'sunrise' : h < 17 ? 'day' : h < 20 ? 'sunset' : 'night'; };
+  const LK = () => 'absol-slate-look:' + me.id;
+  const raw = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const stored = () => (typeof me !== 'undefined' && me) ? (raw(LK()) || '') : '';
+
+  /* Keep the chosen look on the card even if the original 1-second timer repaints it */
+  function enforce(){
+    const k = stored();
+    if (k === 'auto') return;                       /* original script handles Time of day */
+    if (k){ if (card.dataset.look !== k) card.dataset.look = k; }
+    else if (card.dataset.look) delete card.dataset.look;
+  }
+  new MutationObserver(enforce).observe(card, { attributes: true, attributeFilter: ['data-look'] });
+  setTimeout(enforce, 1500);
+
+  function setLook(k){
+    try { if (k) localStorage.setItem(LK(), k); else localStorage.removeItem(LK()); } catch (e) {}
+    enforce();
+  }
+
+  const sheet = (id, title, hint) => {
+    const d = mk('dialog'); d.id = id; d.className = 'abSheet';
+    d.append(mk('h2', '', title), mk('p', 'hint', hint));
+    document.body.appendChild(d); return d;
+  };
+  const closeRow = d => { const b = mk('button', 'ghost', 'Close'); b.onclick = () => d.close(); const r = mk('div', 'row'); r.append(b); return r; };
+
+  /* ---------- Board looks (25) ---------- */
+  const lkDlg = sheet('slLookDlg25', 'Board looks', 'Pick how your Slate looks. Your charms and notes stay where they are.');
+  const lkGrid = mk('div', 'lkg'); lkDlg.append(lkGrid, closeRow(lkDlg));
+  function openLooks(){
+    const cur = stored();
+    lkGrid.replaceChildren(...ORDER.map(k => {
+      const t = mk('button', 'lkt' + (cur === k ? ' on' : '')); t.type = 'button';
+      const sw = mk('div', 'lkSw'); if (k) sw.dataset.look = k;
+      const [n, d] = info(k);
+      t.append(sw, mk('span', '', n), mk('small', '', d));
+      t.onclick = () => { setLook(k); lkDlg.close(); say(n + ' board'); };
+      return t;
+    }));
+    lkDlg.showModal();
+  }
+
+  /* ---------- Templates (12, one look each) ---------- */
+  const C = (c, x, y, s, r) => ({ c, x, y, s, r: r || 0 });
+  const T = (k, txt, c, x, y, s, r) => ({ k, txt, c, x, y, s, r: r || 0 });
+  const TPL = [
+    { n: 'Cozy desk', d: 'Paper, a note and little things', look: 'paper',
+      ch: [C('boba', .24, .6, .26, -8), C('camera', .74, .56, .3, 7), C('sunflower', .5, .84, .28, 0), C('tape', .5, .13, .3, -4)],
+      tx: [T('note', 'Today’s wins', 0, .5, .3, .5, -3), T('bub', 'Make today count', 'y', .5, .46, .5, 2)] },
+    { n: 'Night sky', d: 'Moon, planets and a dream', look: 'night',
+      ch: [C('moon', .72, .2, .3, 0), C('planet', .26, .36, .3, -10), C('rocket', .62, .62, .3, 18), C('sparkle', .22, .74, .18, 0), C('sparkle', .84, .8, .16, 0)],
+      tx: [T('bub', 'Dream big ✨', 'l', .42, .52, .5, -3), T('note', 'Stay curious', 3, .5, .8, .4, 2)] },
+    { n: 'Good vibes', d: 'Rainbow cloud and cool star', look: 'glass',
+      ch: [C('rainbow', .5, .22, .38, 0), C('happy', .24, .5, .28, -6), C('cool', .76, .56, .28, 8), C('paw', .5, .8, .2, 0)],
+      tx: [T('bub', 'Vibes only ✨', 'l', .5, .38, .5, 2), T('note', 'Be kind to yourself', 1, .5, .66, .5, -2)] },
+    { n: 'Scrapbook', d: 'Cork, notes and tape', look: 'cork',
+      ch: [C('camera', .3, .26, .3, -9), C('blossom', .74, .5, .28, 8), C('tape', .3, .14, .28, 12), C('leaf', .26, .78, .24, -14)],
+      tx: [T('note', 'Things I love', 0, .66, .24, .46, 5), T('note', 'Weekend plans', 2, .36, .56, .46, -6), T('bub', 'Plot twist 😎', 'a', .64, .84, .5, 3)] },
+    { n: 'Calm morning', d: 'Sunrise colours that follow the clock', look: 'auto',
+      ch: [C('sun', .5, .22, .38, 0), C('sprout', .24, .56, .26, -6), C('leaf', .76, .6, .26, 10), C('waves', .5, .84, .34, 0)],
+      tx: [T('bub', 'Good morning ☀️', 'y', .5, .42, .5, -2), T('note', 'One step at a time', 2, .5, .68, .46, 3)] },
+    { n: 'Study corner', d: 'Grid paper, music and a to-do', look: 'graph',
+      ch: [C('phones', .74, .22, .3, 8), C('crystal', .24, .3, .24, -8), C('tape', .5, .1, .3, 3), C('sparkle', .8, .76, .16, 0)],
+      tx: [T('note', 'To-do today', 4, .32, .56, .5, -3), T('bub', 'Focus mode 🎧', 's', .64, .46, .5, 2)] },
+    { n: 'Ocean day', d: 'Whale, waves and sunshine', look: 'ocean',
+      ch: [C('sun', .76, .16, .3, 0), C('whale', .34, .44, .34, -6), C('waves', .5, .86, .4, 0), C('sparkle', .82, .5, .16, 0)],
+      tx: [T('bub', 'Just keep swimming 🐳', 'l', .58, .64, .5, -2), T('note', 'Beach list', 4, .26, .74, .4, 4)] },
+    { n: 'Forest walk', d: 'Mushrooms, leaves and paws', look: 'forest',
+      ch: [C('mushroom', .26, .7, .28, -6), C('leaf', .76, .22, .26, 14), C('sprout', .72, .74, .24, 4), C('paw', .3, .2, .18, -10)],
+      tx: [T('note', 'Breathe in, slow down', 2, .5, .44, .5, -2), T('bub', 'Nature walk 🌿', 'm', .5, .6, .46, 3)] },
+    { n: 'Snow day', d: 'Mountains, snowflakes and a cozy heart', look: 'snow',
+      ch: [C('mount', .5, .2, .4, 0), C('snow', .2, .46, .2, -10), C('snow', .82, .4, .16, 12), C('knit', .3, .8, .26, -6), C('sleepy', .74, .78, .28, 6)],
+      tx: [T('bub', 'Hot cocoa weather ☕', 'w', .5, .46, .5, -2), T('note', 'Winter wishes', 4, .52, .62, .44, 3)] },
+    { n: 'Spring bloom', d: 'Petals, flowers and a happy cloud', look: 'sakura',
+      ch: [C('blossom', .24, .24, .28, -8), C('sunflower', .76, .74, .28, 6), C('happy', .74, .22, .28, 4), C('sparkle', .22, .76, .16, 0)],
+      tx: [T('note', 'Fresh start', 1, .42, .5, .46, -3), T('bub', 'Bloom where you are 🌸', 'p', .56, .64, .5, 2)] },
+    { n: 'Campfire', d: 'Desert dusk, flame and a sleepy cat', look: 'dusk',
+      ch: [C('moon', .78, .16, .26, 0), C('peak', .28, .3, .32, 0), C('flame', .5, .78, .28, 0), C('cat', .78, .8, .26, -4)],
+      tx: [T('bub', 'Stories tonight 🔥', 'o', .46, .5, .5, -2), T('note', 'Marshmallow count', 5, .26, .66, .42, 4)] },
+    { n: 'Sweet treats', d: 'Boba, rainbows and love', look: 'candy',
+      ch: [C('rainbow', .5, .2, .38, 0), C('boba', .24, .62, .26, -8), C('love', .76, .56, .28, 6), C('heartline', .5, .84, .2, 0)],
+      tx: [T('bub', 'Treat yourself 🧋', 'p', .5, .4, .5, 2), T('note', 'Little joys', 3, .5, .66, .44, -3)] }
+  ];
+  const tpDlg = sheet('slTplDlg25', 'Templates', 'Start from a ready-made layout. You can move and edit everything afterwards.');
+  const tpGrid = mk('div', 'lkg'), tpAsk = mk('div'), tpRow = closeRow(tpDlg);
+  tpDlg.append(tpGrid, tpAsk, tpRow);
+  const BK = () => 'absol-slate-bak:' + me.id;
+  function stage(t){
+    const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try {
+      localStorage.setItem(BK(), JSON.stringify({ a: raw('absol-slate:' + me.id), b: raw('absol-slate-x:' + me.id), l: raw(LK()) }));
+      localStorage.setItem('absol-slate:' + me.id, JSON.stringify(t.ch.map(o => ({ id: id(), ...o }))));
+      localStorage.setItem('absol-slate-x:' + me.id, JSON.stringify(t.tx.map(o => ({ id: id(), ...o }))));
+      localStorage.setItem(LK(), t.look);
+      sessionStorage.setItem('absol-open-slate', '1');
+    } catch (e) { say('Could not save the template'); return; }
+    location.reload();
+  }
+  function restore(){
+    let b; try { b = JSON.parse(raw(BK())); } catch (e) { b = null; }
+    if (!b) return;
+    const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+    put('absol-slate:' + me.id, b.a); put('absol-slate-x:' + me.id, b.b); put(LK(), b.l);
+    try { localStorage.removeItem(BK()); sessionStorage.setItem('absol-open-slate', '1'); } catch (e) {}
+    location.reload();
+  }
+  function ask(text, yes){
+    tpGrid.hidden = true; tpRow.hidden = true;
+    const p = mk('p', 'hint', text), r = mk('div', 'row');
+    const no = mk('button', 'ghost', 'Back'), ok = mk('button', '', 'Apply');
+    no.onclick = () => { tpAsk.replaceChildren(); tpGrid.hidden = false; tpRow.hidden = false; };
+    ok.onclick = yes; r.append(no, ok); tpAsk.replaceChildren(p, r);
+  }
+  function openTemplates(){
+    tpAsk.replaceChildren(); tpGrid.hidden = false; tpRow.hidden = false;
+    const tiles = TPL.map(t => {
+      const b = mk('button', 'lkt'); b.type = 'button';
+      const sw = mk('div', 'lkSw'); sw.dataset.look = t.look === 'auto' ? phase() : t.look;
+      b.append(sw, mk('span', '', t.n), mk('small', '', t.d));
+      b.onclick = () => ask('Replace your current Slate with “' + t.n + '”? Your old one is kept, and you can bring it back from this screen.', () => stage(t));
+      return b;
+    });
+    if (raw(BK())){
+      const b = mk('button', 'lkt'); b.type = 'button';
+      b.append(mk('span', '', 'Bring back my last Slate'), mk('small', '', 'Undo the last template'));
+      b.onclick = () => ask('Bring back the Slate you had before the last template?', restore);
+      tiles.push(b);
+    }
+    tpGrid.replaceChildren(...tiles);
+    tpDlg.showModal();
+  }
+
+  SlateDock.register('board.looks', openLooks);
+  SlateDock.register('board.templates', openTemplates);
+})();
+</script>
   
 
   
