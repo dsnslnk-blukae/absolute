@@ -20260,6 +20260,34 @@ console.log('[Absol] Patch 4 ready (in-app pickers).');
   unsoon();
 })();
 </script>
-  
+  <style>
+#fcDlg .fcWhy{margin:8px 2px 0;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.35}
+</style>
+<script>
+(function(){
+  var dlg=document.getElementById('fcDlg');if(!dlg)return;
+  var body=dlg.querySelector('.sbd');if(!body)return;
+  function why(){
+    var btn=body.querySelector('.fcSendBtn');
+    var old=body.querySelector('.fcWhy'),msg='';
+    if(btn&&btn.textContent==='Send gift'){
+      var friend=body.querySelector('.fcPeople button.on'),tile=body.querySelector('.fcTile.on');
+      if(!friend)msg='Pick a friend to send to';
+      else if(!tile)msg='Pick a charm to send';
+      else if(tile.classList.contains('no')){
+        var sec=[].map.call(body.querySelectorAll('.fcSec'),function(x){return x.textContent}).join(' ');
+        var have=/you have (\d+) points/i.exec(sec),cost=/(\d+) pts/.exec(tile.textContent);
+        msg='Costs '+(cost?cost[1]:'more')+' points. You have '+(have?have[1]:0)+'. Claim your Daily charm to earn more';
+      }
+    }
+    if(!msg){if(old)old.remove();return}
+    if(old&&old.textContent===msg&&old.previousElementSibling===btn)return;
+    if(old)old.remove();
+    var d=document.createElement('div');d.className='fcWhy';d.textContent=msg;btn.after(d);
+  }
+  new MutationObserver(why).observe(body,{childList:true,subtree:true});
+  why();
+})();
+</script>
 </body>
 </html>
