@@ -20551,23 +20551,34 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }
 })();
 </script>
-<style>
-.bub.d-pill{border-radius:99cqw;padding:6cqw 11cqw}
-.bub.d-pill::after{left:16cqw;width:5cqw;height:5cqw;bottom:-2cqw}
-.bub.d-think{border-radius:50%;padding:11cqw 13cqw}
-.bub.d-think::after{left:13cqw;bottom:-7cqw;width:7cqw;height:7cqw;border-radius:50%;transform:none}
-.bub.d-think::before{content:"";position:absolute;z-index:-1;left:7cqw;bottom:-12cqw;width:4cqw;height:4cqw;border-radius:50%;background:var(--bb)}
-.bub.d-shout{aspect-ratio:1.25;padding:14cqw 15cqw;border-radius:0;clip-path:polygon(50% 0%,59% 11%,72% 5%,75% 19%,89% 19%,86% 33%,99% 39%,90% 50%,99% 61%,86% 67%,89% 81%,75% 81%,72% 95%,59% 89%,50% 100%,41% 89%,28% 95%,25% 81%,11% 81%,14% 67%,1% 61%,10% 50%,1% 39%,14% 33%,11% 19%,25% 19%,28% 5%,41% 11%)}
-.bub.d-shout::after,.bub.d-banner::after,.bub.d-heart::after{display:none}
-.bub.d-comic{border-radius:3cqw;border:1.2cqw solid var(--bf);box-shadow:2cqw 2cqw 0 var(--bf)}
-.bub.d-comic::after{border:solid var(--bf);border-width:0 1.2cqw 1.2cqw 0;border-radius:0;bottom:-4cqw}
-.bub.d-sharp{border-radius:1cqw}
-.bub.d-sharp::after{border-radius:0}
-.bub.d-banner{border-radius:0;padding:6cqw 13cqw;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
+  <style>
+.bub[class*=" d-"]{padding:6.5cqw 8.5cqw;border-radius:7cqw}
+.bub[class*=" d-"]::after{width:5.5cqw;height:5.5cqw;left:11cqw;bottom:-2.4cqw;border-radius:0 0 2.6cqw 0}
+.bub.d-pill{border-radius:99cqw;padding:5cqw 10cqw}
+.bub.d-pill::after{width:4.4cqw;height:4.4cqw;bottom:-1.2cqw;border-radius:50%;transform:none}
+.bub.d-chat{border-radius:7cqw 7cqw 7cqw 1.6cqw}
+.bub.d-reply{border-radius:7cqw 7cqw 1.6cqw 7cqw}
+.bub.d-think{border-radius:50%;padding:10cqw 12cqw}
+.bub.d-think::after{width:6cqw;height:6cqw;left:12cqw;bottom:-6.5cqw;border-radius:50%;transform:none}
+.bub.d-think::before{content:"";position:absolute;z-index:-1;left:6.5cqw;bottom:-11cqw;width:3.4cqw;height:3.4cqw;border-radius:50%;background:var(--bb)}
+.bub.d-blob{border-radius:42% 58% 52% 48%/55% 45% 58% 42%;padding:9cqw 11cqw}
+.bub.d-blob::after{width:5cqw;height:5cqw;left:15cqw;bottom:-3cqw;border-radius:50%;transform:none}
+.bub.d-cloud{border-radius:8cqw;padding:8cqw 10cqw}
+.bub.d-cloud::before{content:"";position:absolute;z-index:-1;left:11cqw;top:-6cqw;width:15cqw;height:15cqw;border-radius:50%;background:var(--bb)}
+.bub.d-cloud::after{left:auto;right:12cqw;top:-8cqw;bottom:auto;width:20cqw;height:20cqw;border-radius:50%;transform:none}
+.bub.d-squircle{border-radius:11cqw;padding:8cqw 10cqw}
+.bub.d-line{background:#fff;color:#2a2a2a;border:1cqw solid var(--bb)}
+.bub.d-frost{background:color-mix(in srgb,var(--bb) 70%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:.6cqw solid rgba(255,255,255,.55)}
+.bub.d-sticker{border:1.8cqw solid #fff}
+.bub.d-sticker::after{background:#fff;bottom:-4.4cqw}
+.bub.d-ring{border-radius:8cqw;box-shadow:inset 0 0 0 1cqw rgba(255,255,255,.55)}
+.bub.d-stitch{padding:9cqw 11cqw;outline:.9cqw dashed var(--bf);outline-offset:-2.8cqw}
+.bub.d-pop{border-radius:5cqw;border:1cqw solid var(--bf);box-shadow:1.8cqw 1.8cqw 0 var(--bf)}
 .bub.d-heart{aspect-ratio:1.1;padding:20cqw 18cqw 24cqw;font-size:8cqw;border-radius:0;clip-path:polygon(50% 30%,53% 21%,60% 14%,70% 9%,82% 10%,93% 17%,99% 28%,99% 40%,93% 52%,82% 63%,70% 73%,60% 83%,53% 91%,50% 97%,47% 91%,40% 83%,30% 73%,18% 63%,7% 52%,1% 40%,1% 28%,7% 17%,18% 10%,30% 9%,40% 14%,47% 21%)}
+.bub.d-chat::after,.bub.d-reply::after,.bub.d-squircle::after,.bub.d-line::after,.bub.d-frost::after,.bub.d-stitch::after,.bub.d-pop::after,.bub.d-heart::after{display:none}
 #bubDlg .bdLine{display:flex;flex:none;margin:0 0 8px}
 #bubDlg .bdLine input{flex:1;min-width:0;width:auto}
-.bdp{display:flex;flex-direction:column;gap:16px;padding:14px 10px 10px;background:var(--surface2);color:inherit;box-shadow:none;text-align:center;border-radius:var(--o-md,18px)!important}
+.bdp{display:flex;flex-direction:column;gap:16px;padding:22px 10px 10px;background:var(--surface2);color:inherit;box-shadow:none;text-align:center;border-radius:var(--o-md,18px)!important}
 .bdp .cq{container-type:inline-size;width:100%}
 .bdp small{font-size:11px;font-weight:700;color:var(--muted)}
 .bdp.on{outline:2px solid var(--accent);outline-offset:-2px}
@@ -20577,9 +20588,11 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   'use strict';
   const dlg = document.getElementById('bubDlg'), board = document.getElementById('slBoard'), open = document.getElementById('bubbleOpen');
   if (!dlg || !board || !open || dlg.__bd) return; dlg.__bd = 1;
-  const DES = [['', 'Speech'], ['pill', 'Pill'], ['think', 'Thought'], ['shout', 'Shout'], ['comic', 'Comic'], ['sharp', 'Sharp'], ['banner', 'Banner'], ['heart', 'Heart']];
+  const DES = [['soft', 'Soft'], ['pill', 'Pill'], ['chat', 'Chat'], ['reply', 'Reply'], ['think', 'Thought'], ['blob', 'Blob'], ['cloud', 'Cloud'], ['squircle', 'Squircle'], ['line', 'Outline'], ['frost', 'Frost'], ['sticker', 'Sticker'], ['ring', 'Ring'], ['stitch', 'Stitch'], ['pop', 'Pop'], ['heart', 'Heart']];
+  const OK = new Set(DES.map(x => x[0]));
+  const LEG = { '': 'soft', comic: 'pop', shout: 'pop', sharp: 'soft', banner: 'pill', tag: 'chat', badge: 'squircle', diamond: 'blob', ticket: 'reply' };
   const COL = ['a', 'y', 'p', 'm', 's', 'l', 'o', 'w'];
-  let des = '', col = 'y', typed = false;
+  let des = 'soft', col = 'y', typed = false;
   const oInp = dlg.querySelector('input'), oLine = oInp.closest('.nc-line');
   oLine.style.display = 'none';
   dlg.querySelectorAll('.cht,.bgrid,:scope > .row').forEach(n => n.remove());
@@ -20594,19 +20607,24 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
     const t = inp.value.trim() || 'Your words';
     grid.replaceChildren(...DES.map(([d, n]) => {
       const b = el('button', { type: 'button', className: 'bdp' + (d === des ? ' on' : ''), onclick: () => { des = d; paint(); } });
-      const w = el('div', { className: 'cq' }), x = el('div', { className: 'bub b-' + col + (d ? ' d-' + d : '') });
+      const w = el('div', { className: 'cq' }), x = el('div', { className: 'bub b-' + col + ' d-' + d });
       x.textContent = t; w.append(x); b.append(w, el('small', { textContent: n })); return b;
     }));
     [...sw.children].forEach((b, i) => b.classList.toggle('on', COL[i] === col));
   }
   const MK = () => 'absol-slate-bd:' + (typeof me !== 'undefined' && me ? me.id : '');
   const get = () => { try { return JSON.parse(localStorage.getItem(MK()) || '{}'); } catch { return {}; } };
+  function look(b, c, d){
+    [...b.classList].forEach(x => { if (/^d-/.test(x) || (c && /^b-/.test(x))) b.classList.remove(x); });
+    if (c) b.classList.add('b-' + c);
+    b.classList.add('d-' + (OK.has(d) ? d : (LEG[d] || 'soft')));
+  }
   function apply(){
     const m = get();
     board.querySelectorAll('.txm').forEach(d => {
-      const b = d.querySelector('.bub'), v = b && m[d.dataset.id]; if (!v) return;
-      [...b.classList].forEach(x => { if (/^[bd]-/.test(x)) b.classList.remove(x); });
-      b.classList.add('b-' + v.c); if (v.d) b.classList.add('d-' + v.d);
+      const b = d.querySelector('.bub'); if (!b) return;
+      const v = m[d.dataset.id], k = [...b.classList];
+      look(b, v ? v.c : null, v ? v.d : (k.find(x => /^d-/.test(x)) || '').slice(2));
     });
   }
   function add(){
@@ -20614,7 +20632,7 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
     let c = col, d = des;
     if (!typed){
       const s = board.querySelector('.txm.sel .bub');
-      if (s && s.textContent === t){ const k = [...s.classList]; c = (k.find(x => /^b-/.test(x)) || 'b-y').slice(2); d = (k.find(x => /^d-/.test(x)) || '').slice(2); }
+      if (s && s.textContent === t){ const k = [...s.classList]; c = (k.find(x => /^b-/.test(x)) || 'b-y').slice(2); d = (k.find(x => /^d-/.test(x)) || 'd-soft').slice(2); }
     }
     const before = new Set([...board.querySelectorAll('.txm')].map(x => x.dataset.id));
     oInp.value = t; oInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -20632,59 +20650,6 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   paint(); apply();
 })();
 </script>
-<style>
-.bub.d-blob{border-radius:42% 58% 52% 48%/55% 45% 58% 42%;padding:10cqw 12cqw}
-.bub.d-blob::after{left:16cqw;border-radius:50%}
-.bub.d-tag{border-radius:0;padding:6cqw 16cqw 6cqw 8cqw;clip-path:polygon(0 0,86% 0,100% 50%,86% 100%,0 100%)}
-.bub.d-badge{border-radius:0;padding:9cqw 10cqw;clip-path:polygon(14% 0,86% 0,100% 28%,100% 72%,86% 100%,14% 100%,0 72%,0 28%)}
-.bub.d-stitch{border-radius:4cqw;padding:9cqw 10cqw;outline:1cqw dashed var(--bf);outline-offset:-3cqw}
-.bub.d-diamond{aspect-ratio:1.3;border-radius:0;padding:16cqw 18cqw;font-size:8cqw;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.bub.d-ticket{border-radius:0;padding:8cqw 12cqw;clip-path:polygon(0 0,100% 0,100% 38%,97% 50%,100% 62%,100% 100%,0 100%,0 62%,3% 50%,0 38%)}
-.bub.d-sticker{border:1.8cqw solid #fff;border-radius:6cqw}
-.bub.d-sticker::after{background:#fff;bottom:-4.5cqw}
-.bub.d-tag::after,.bub.d-badge::after,.bub.d-stitch::after,.bub.d-diamond::after,.bub.d-ticket::after{display:none}
-</style>
-<script>
-(function(){
-  'use strict';
-  const dlg = document.getElementById('bubDlg'), board = document.getElementById('slBoard');
-  const grid = dlg && dlg.querySelector('.bgrid'), open = document.getElementById('bubbleOpen');
-  if (!grid || !board || !open || dlg.__bd2) return; dlg.__bd2 = 1;
-  const EX = [['blob', 'Blob'], ['tag', 'Tag'], ['badge', 'Badge'], ['stitch', 'Stitch'], ['diamond', 'Diamond'], ['ticket', 'Ticket'], ['sticker', 'Sticker']];
-  let xd = null, before = null;
-  const MK = () => 'absol-slate-bd:' + (typeof me !== 'undefined' && me ? me.id : '');
-  const get = () => { try { return JSON.parse(localStorage.getItem(MK()) || '{}'); } catch { return {}; } };
-  const ids = () => new Set([...board.querySelectorAll('.txm')].map(x => x.dataset.id));
-  function extras(){
-    if (grid.querySelector('.bdx')) return;
-    const f = grid.querySelector('.bub'); if (!f) return;
-    const t = f.textContent, c = (f.className.match(/\bb-(\w)/) || [])[1] || 'y';
-    EX.forEach(([d, n]) => {
-      const b = el('button', { type: 'button', className: 'bdp bdx' + (d === xd ? ' on' : '') });
-      b.onclick = () => { xd = d; grid.querySelectorAll('.bdp').forEach(x => x.classList.toggle('on', x === b)); };
-      const w = el('div', { className: 'cq' }), x = el('div', { className: 'bub b-' + c + ' d-' + d });
-      x.textContent = t; w.append(x); b.append(w, el('small', { textContent: n })); grid.append(b);
-    });
-    if (xd) grid.querySelectorAll('.bdp:not(.bdx)').forEach(x => x.classList.remove('on'));
-  }
-  grid.addEventListener('click', e => { if (e.target.closest('.bdp') && !e.target.closest('.bdx')) xd = null; }, true);
-  new MutationObserver(extras).observe(grid, { childList: true });
-  open.addEventListener('click', () => { xd = null; setTimeout(extras, 0); });
-  const snap = () => { before = ids(); };
-  dlg.addEventListener('click', snap, true); dlg.addEventListener('keydown', snap, true);
-  function after(){
-    if (!xd || !before) return;
-    const nu = [...board.querySelectorAll('.txm')].find(x => !before.has(x.dataset.id)); if (!nu) return;
-    const m = get(), v = m[nu.dataset.id]; if (!v) return;
-    v.d = xd; try { localStorage.setItem(MK(), JSON.stringify(m)); } catch {}
-    const b = nu.querySelector('.bub'); if (b){ [...b.classList].forEach(k => { if (/^d-/.test(k)) b.classList.remove(k); }); b.classList.add('d-' + xd); }
-  }
-  dlg.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.textContent === 'Add bubble') after(); });
-  dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.bdLine')) after(); });
-  extras();
-})();
-</script>
-
     
 
   
