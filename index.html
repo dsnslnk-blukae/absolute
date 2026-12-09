@@ -20460,14 +20460,21 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }, true);
 })();
 </script>
-<!-- ===== ABSOL FIX · Slate photos: "Could not read that photo" =====
-     Paste at the VERY bottom of index.html, below every other patch, just before </body>.
-     The Slate's own photo reader fails on some files (iPhone HEIC, huge or rotated photos).
-     This hands it a clean, upright JPEG first, using the same decoder your profile photo uses. -->
+<!-- ===== ABSOL FIX v2 · Slate photos: "image failed to decode" =====
+     Replaces the earlier "slate-photo-fix-patch". Remove that block (and the diagnostic block), then paste this
+     at the VERY bottom of index.html, below every other patch, just before </body>.
+     The Slate loads your photo through a temporary blob link, which your browser refuses.
+     This converts the photo to a clean JPEG and hands the Slate a data link instead. -->
 <script>
 (function(){
   'use strict';
-  if (window.__slPhotoFix) return; window.__slPhotoFix = 1;
+  if (window.__slPhotoFix2) return; window.__slPhotoFix2 = 1;
+
+  const links = new WeakMap();                 /* File -> data: link */
+  const realCreate = URL.createObjectURL;
+  URL.createObjectURL = function(o){ const d = links.get(o); return d || realCreate.apply(this, arguments); };
+
+  const toData = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
 
   async function clean(file){
     let bmp;
@@ -20483,53 +20490,31 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
     return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
   }
 
-  const slateEditing = () => { const b = document.getElementById('slEdit'); return !!(b && b.classList.contains('on')); };
+  const slateShown = () => { const b = document.getElementById('slBoard'); return !!(b && b.offsetParent !== null); };
   const realClick = HTMLInputElement.prototype.click;
 
-  /* only the Slate's own photo picker: a loose image input opened while Slate edit is on */
+  /* only the Slate's own photo picker: a loose image input opened while the Slate is on screen */
   HTMLInputElement.prototype.click = function(){
     const el = this;
-    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix && slateEditing() && typeof el.onchange === 'function' && window.createImageBitmap){
-      el.__slFix = 1;
+    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix2 && typeof el.onchange === 'function' && slateShown()){
+      el.__slFix2 = 1;
       const orig = el.onchange;
       el.onchange = async function(ev){
         const f = el.files && el.files[0];
         if (f){
+          let use = f;
+          if (window.createImageBitmap){ try { use = await clean(f); } catch (e) { console.warn('[slate photo fix] using original file', e); } }
           try {
-            const dt = new DataTransfer(); dt.items.add(await clean(f));
+            links.set(use, await toData(use));
+            const dt = new DataTransfer(); dt.items.add(use);
             Object.defineProperty(el, 'files', { value: dt.files, configurable: true });
-          } catch (e) { console.warn('[slate photo fix] could not pre-convert, using the original file', e); }
+          } catch (e) { console.warn('[slate photo fix] could not prepare photo', e); }
         }
         return orig.call(el, ev);
       };
     }
     return realClick.apply(el, arguments);
   };
-})();
-</script>
-<!-- ===== ABSOL DIAGNOSTIC · what is really failing when a Slate photo "could not be read" =====
-     Paste at the VERY bottom of index.html, below every other patch (keep the earlier photo fix too), before </body>.
-     Then add a photo to the Slate again. The message will now end with the real reason, e.g.
-     "Could not read that photo - TypeError: ...". Send me that text. Remove this block afterwards. -->
-<script>
-(function(){
-  'use strict';
-  if (window.__slPhotoDiag) return; window.__slPhotoDiag = 1;
-  let last = null;
-  const oc = Promise.prototype.catch;
-  Promise.prototype.catch = function(fn){
-    if (typeof fn !== 'function') return oc.call(this, fn);
-    return oc.call(this, function(e){ last = e; return fn.apply(this, arguments); });
-  };
-  const why = e => e instanceof Error ? (e.name + ': ' + e.message)
-    : (e && e.type ? 'image failed to decode (' + e.type + ')' : String(e));
-  const ot = window.toast;
-  if (typeof ot === 'function'){
-    window.toast = function(t){
-      if (/Could not read that photo/.test(String(t)) && last) t = t + ' - ' + why(last);
-      return ot.call(this, t);
-    };
-  }
 })();
 </script>
 
