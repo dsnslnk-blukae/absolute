@@ -21722,6 +21722,36 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   new MutationObserver(fix).observe(cat, { childList: true, subtree: true }); fix();
 })();
   </script>  
+<!-- Absol polish patch: paste just above </body> -->
+<style id="abs-polish">
+/* Dock labels wrap instead of "Friends’ char..." */
+html body #absTabs .ad-grid button{padding:0 4px 0 7%;gap:8px}
+html body #absTabs .ad-grid button>span:last-child{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;text-align:left}
+/* Share my Slate: smaller preview and cards so less is cut off */
+html body #ssDlg .ssPrev{min-height:120px;max-height:180px}
+html body #ssDlg .ssPrev img{max-height:156px}
+html body #ssDlg .ssAct{gap:8px;padding-bottom:4px}
+html body #ssDlg .ssAct button{padding:10px 12px;gap:2px}
+/* Hide + button while the tab dock is pulled up */
+html body:has(#absTabs[style*="height"]) .fab{opacity:0;pointer-events:none}
+</style>
+<script>
+(function(){
+  'use strict';
+  const FUN = window.FUN;
+  if (!FUN || !FUN.r.sec) return;
+  const orig = FUN.r.sec;
+  FUN.r.sec = function(){
+    const row = orig.apply(this, arguments), tx = row.querySelector('.tx');
+    if (!tx) return row;
+    const clean = () => [...tx.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent === 'null') n.remove(); });
+    clean();
+    new MutationObserver(clean).observe(tx, { childList: true });
+    return row;
+  };
+  try { if (!document.getElementById('chat').hidden) renderMsgs(); } catch {}
+})();
+</script>
 
   
 </body>
