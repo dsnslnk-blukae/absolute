@@ -1409,6 +1409,18 @@ html body #list.sled #switch>#noteOpen,html body #list.sled #switch>#bubbleOpen{
 .bubp .cq{container-type:inline-size;width:100%}
 </style>
 </head>
+ <!-- ===== Absol patch: loader bubbles correct from the very first frame =====
+     Paste this block in the <head>, right before </head> (NOT at the end of the file).
+     Then delete the first <style> block of patch-loader-synced (the "1 · loader bubbles" part);
+     keep its "Synced" note part. -->
+<style>
+html body #absBoot .cv{gap:10px}
+html body #absBoot .cv .cb{height:36px;min-height:36px}
+html body #absBoot .cv .cb.l{border-radius:20px 20px 20px 6px!important}
+html body #absBoot .cv .cb.r{border-radius:20px 20px 6px 20px!important}
+html body #absBoot .cv .cb.t{height:36px;width:60px;border-radius:20px 20px 20px 6px!important}
+</style>
+ 
 <body>
 <div id="app">
   <section id="auth" hidden>
