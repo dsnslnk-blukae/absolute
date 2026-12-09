@@ -20650,7 +20650,304 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   paint(); apply();
 })();
 </script>
-    
+  <style>
+.dwm{position:absolute;touch-action:none;pointer-events:none}
+#slBoard.edit .dwm{pointer-events:auto}
+.dwm.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:12px}
+.dwm.sel .chX,.dwm.sel .chH{display:grid}
+.dwt0{filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.dwm canvas{display:block;width:100%;height:auto}
+.dwm canvas.dwp{border-radius:5%}
+#slBoard:has(.dwm) .slEmpty{display:none!important}
+html body dialog#dwDlg{width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))!important;border-radius:0!important;background:var(--surface);overflow:hidden}
+html body dialog#dwDlg[open]{display:flex;flex-direction:column;gap:8px}
+#dwDlg,#dwDlg *{box-sizing:border-box}
+#dwDlg button{box-shadow:none}
+.dwTop{display:flex;align-items:center;gap:6px;flex:none}
+.dwTop .dwTtl{font-size:17px;font-weight:800;color:var(--text)}
+.dwSp{flex:1}
+.dwb{flex:none;min-width:40px;height:40px;padding:0 10px;border-radius:var(--o-sm,12px)!important;background:var(--surface2);color:var(--text);font-size:18px}
+.dwb:disabled{opacity:.35}
+.dwAdd{flex:none;height:40px;padding:0 18px;border-radius:999px!important;background:var(--accent);color:var(--accent-text);font-weight:800;font-size:14px}
+.dwWrap{flex:none;display:grid;place-items:center}
+canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--surface2);display:block}
+.dwCt{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.dwRow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;flex:none;padding:2px 0}
+.dwRow::-webkit-scrollbar{display:none}
+.dwt{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;padding:8px 6px;border-radius:var(--o-md,14px)!important;background:var(--surface2);color:var(--text);font-size:11px;font-weight:700}
+.dwt b{font-size:20px;font-weight:400;line-height:1}
+.dwt.on,.dwc.on{background:var(--accent);color:var(--accent-text)}
+.dwc{flex:none;padding:8px 14px;border-radius:999px!important;background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
+.dwSl{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;font-weight:700}
+.dwSl span{width:52px;flex:none}
+.dwSl input{flex:1;min-width:0;padding:0}
+.dwDot{flex:none;width:34px;height:34px;display:grid;place-items:center}
+.dwDot i{display:block;border-radius:50%;background:var(--text)}
+.dwSw{flex:none;position:relative;width:30px;height:30px;padding:0;border-radius:50%!important;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border)!important}
+.dwSw.on{box-shadow:0 0 0 2.5px var(--accent)!important}
+.dwCus{display:grid;place-items:center;background:var(--surface2);color:var(--text);font-size:16px;overflow:hidden}
+.dwCus input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;border:0}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__absolDraw) return; window.__absolDraw = true;
+  const $ = id => document.getElementById(id);
+  const board = $('slBoard'), editBtn = $('slEdit'), cat = $('slCatDlg');
+  if (!board || !editBtn || !cat){ console.warn('[draw] needs the Slate and the Create sheet'); return; }
+  const say = t => { try { toast(t); } catch (e) {} };
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const uid = () => (typeof me !== 'undefined' && me) ? me.id : null;
+  const KEY = () => 'absol-slate-dw:' + uid();
+  const LOG = 1000, MAXS = 300, MAXI = 12, IW = 640, TAU = 6.2832;
+  const TOOLS = [['pen', 'Pen', '🖊️'], ['pencil', 'Pencil', '✏️'], ['marker', 'Marker', '🖍️'], ['hl', 'Highlighter', '🟨'], ['brush', 'Brush', '🖌️'], ['crayon', 'Crayon', '🎨'], ['spray', 'Spray', '💨'], ['neon', 'Neon', '💡'], ['dots', 'Dotted', '⚫'], ['callig', 'Calligraphy', '✒️'], ['rain', 'Rainbow', '🌈'], ['stars', 'Stars', '⭐'], ['hearts', 'Hearts', '💗'], ['fill', 'Fill', '🪣'], ['eraser', 'Eraser', '🧽'], ['line', 'Line', '📏'], ['arrow', 'Arrow', '➡️'], ['rect', 'Box', '⬜'], ['oval', 'Oval', '⭕'], ['tri', 'Triangle', '🔺']];
+  const PAL = ['#111111', '#4a4a4a', '#9aa0a6', '#ffffff', '#e53935', '#ff7043', '#fb8c00', '#fdd835', '#c0ca33', '#43a047', '#00897b', '#00acc1', '#1e88e5', '#3949ab', '#8e24aa', '#d81b60', '#ff80ab', '#ffcc80', '#fff59d', '#a5d6a7', '#80deea', '#90caf9', '#ce93d8', '#8d6e63'];
+  const PAP = [['none', 'Clear'], ['white', 'White'], ['cream', 'Cream'], ['night', 'Night'], ['grid', 'Grid'], ['dots', 'Dots'], ['lines', 'Lines']];
+  const SH = { line: 1, arrow: 1, rect: 1, oval: 1, tri: 1 };
+  const DOT = new Set(['pen', 'marker', 'hl', 'brush', 'pencil', 'neon', 'dots', 'callig', 'rain', 'eraser']);
+  const E = { st: [], redo: [], tool: 'pen', col: '#111111', size: 10, op: 100, paper: 'none', mirror: false, fillShape: false, id: null };
+
+  /* ---------- brush engine ---------- */
+  const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function smooth(c, p){
+    c.beginPath(); c.moveTo(p[0], p[1]);
+    if (p.length < 4) c.lineTo(p[0] + .01, p[1]);
+    else { for (let i = 2; i < p.length - 2; i += 2) c.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2); c.lineTo(p[p.length - 2], p[p.length - 1]); }
+  }
+  function walk(p, step, fn){
+    let acc = 0, n = 0; fn(p[0], p[1], n++);
+    for (let i = 2; i < p.length; i += 2){
+      const dx = p[i] - p[i - 2], dy = p[i + 1] - p[i - 1], d = Math.hypot(dx, dy); if (!d) continue; let t = 0;
+      while (acc + d - t >= step){ t += step - acc; acc = 0; fn(p[i - 2] + dx * t / d, p[i - 1] + dy * t / d, n++); }
+      acc += d - t;
+    }
+  }
+  function seg(c, p, i){ c.beginPath(); c.moveTo(p[i - 2], p[i - 1]); c.lineTo(p[i], p[i + 1]); c.stroke(); }
+  function stroke(c, s, k){
+    const p = s.p, w = s.w, t = s.t, R = rng(s.s || 1), o = s.o == null ? 1 : s.o;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = s.c || '#000'; c.globalAlpha = o; c.lineWidth = w;
+    if (DOT.has(t) && p.length < 4){
+      if (t === 'eraser') c.globalCompositeOperation = 'destination-out';
+      c.beginPath(); c.arc(p[0], p[1], (t === 'hl' ? w * 1.1 : w / 2), 0, TAU); c.fill(); c.restore(); return;
+    }
+    if (t === 'eraser'){ c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; smooth(c, p); c.stroke(); }
+    else if (t === 'pen'){ smooth(c, p); c.stroke(); }
+    else if (t === 'marker'){ c.globalAlpha = o * .85; c.lineCap = 'square'; smooth(c, p); c.stroke(); }
+    else if (t === 'hl'){ c.globalAlpha = o * .4; c.lineCap = 'butt'; c.lineWidth = w * 2.2; smooth(c, p); c.stroke(); }
+    else if (t === 'brush'){ let lw = w; for (let i = 2; i < p.length; i += 2){ const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); lw += (w * Math.max(.35, 1.25 - d / (w * 2.2)) - lw) * .35; c.lineWidth = lw; seg(c, p, i); } }
+    else if (t === 'pencil'){ c.lineWidth = Math.max(1, w * .55); for (let j = 0; j < 3; j++){ c.globalAlpha = o * (j ? .3 : .7); smooth(c, p.map(v => v + (R() - .5) * w * .35)); c.stroke(); } }
+    else if (t === 'crayon'){ walk(p, Math.max(1.2, w * .22), (x, y) => { for (let j = 0; j < 4; j++){ c.globalAlpha = o * (.35 + R() * .5); const a = R() * TAU, r = R() * w * .5; c.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, w * .22 + R() * w * .2, w * .22 + R() * w * .2); } }); }
+    else if (t === 'spray'){ walk(p, Math.max(1, w * .25), (x, y) => { for (let j = 0; j < 10; j++){ const a = R() * TAU, r = Math.sqrt(R()) * w * 1.1; c.globalAlpha = o * (.4 + R() * .5); c.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.4, 1.4); } }); }
+    else if (t === 'neon'){ c.shadowColor = s.c; c.shadowBlur = w * 2.2 * k; smooth(c, p); c.stroke(); c.shadowBlur = 0; c.strokeStyle = '#fff'; c.globalAlpha = o * .8; c.lineWidth = w * .4; smooth(c, p); c.stroke(); }
+    else if (t === 'dots'){ c.setLineDash([0, w * 1.8]); smooth(c, p); c.stroke(); }
+    else if (t === 'callig'){ const nx = Math.cos(-.8) * w * .6, ny = Math.sin(-.8) * w * .6; c.lineWidth = .6; for (let i = 2; i < p.length; i += 2){ c.beginPath(); c.moveTo(p[i - 2] - nx, p[i - 1] - ny); c.lineTo(p[i - 2] + nx, p[i - 1] + ny); c.lineTo(p[i] + nx, p[i + 1] + ny); c.lineTo(p[i] - nx, p[i + 1] - ny); c.closePath(); c.fill(); c.stroke(); } }
+    else if (t === 'rain'){ const h = (s.s || 0) % 360; for (let i = 2; i < p.length; i += 2){ c.strokeStyle = 'hsl(' + ((h + i * 4) % 360) + ',90%,58%)'; seg(c, p, i); } }
+    else if (t === 'stars'){ walk(p, Math.max(6, w * 1.6), (x, y) => { const r = w * (.6 + R() * .7), a0 = R() * TAU; c.beginPath(); for (let i = 0; i < 10; i++){ const rr = i % 2 ? r * .45 : r, a = a0 + i * Math.PI / 5; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); c.lineWidth = w * .18; c.stroke(); }); }
+    else if (t === 'hearts'){ walk(p, Math.max(8, w * 1.8), (x, y) => { c.save(); c.translate(x, y); c.rotate((R() - .5) * .8); const q = w * (.6 + R() * .6) / 9; c.scale(q, q); c.beginPath(); c.moveTo(0, -3); c.bezierCurveTo(0, -8, -9, -8, -9, -2); c.bezierCurveTo(-9, 3, -3, 6, 0, 10); c.bezierCurveTo(3, 6, 9, 3, 9, -2); c.bezierCurveTo(9, -8, 0, -8, 0, -3); c.fill(); c.restore(); }); }
+    else if (SH[t]){
+      const x0 = p[0], y0 = p[1], x1 = p[2], y1 = p[3]; c.beginPath();
+      if (t === 'line' || t === 'arrow'){ c.moveTo(x0, y0); c.lineTo(x1, y1); if (t === 'arrow'){ const a = Math.atan2(y1 - y0, x1 - x0), h = Math.max(14, w * 3.2); c.moveTo(x1 - h * Math.cos(a - .5), y1 - h * Math.sin(a - .5)); c.lineTo(x1, y1); c.lineTo(x1 - h * Math.cos(a + .5), y1 - h * Math.sin(a + .5)); } }
+      else if (t === 'rect'){ if (c.roundRect) c.roundRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), Math.min(24, Math.abs(x1 - x0) / 4, Math.abs(y1 - y0) / 4)); else c.rect(x0, y0, x1 - x0, y1 - y0); }
+      else if (t === 'oval') c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, TAU);
+      else { c.moveTo((x0 + x1) / 2, y0); c.lineTo(x1, y1); c.lineTo(x0, y1); c.closePath(); }
+      if (s.f && t !== 'line' && t !== 'arrow') c.fill(); c.stroke();
+    }
+    c.restore();
+  }
+  function flood(c, s, k, bx, by){
+    const cv = c.canvas, W = cv.width, H = cv.height, x = Math.round((s.p[0] - bx) * k), y = Math.round((s.p[1] - by) * k);
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    const d = c.getImageData(0, 0, W, H).data, i0 = (y * W + x) * 4, tr = d[i0], tg = d[i0 + 1], tb = d[i0 + 2], ta = d[i0 + 3];
+    const m = new Uint8Array(W * H), st = [x + y * W];
+    while (st.length){
+      const i = st.pop(); if (m[i]) continue; const j = i * 4;
+      if (Math.abs(d[j] - tr) + Math.abs(d[j + 1] - tg) + Math.abs(d[j + 2] - tb) + Math.abs(d[j + 3] - ta) > 70) continue;
+      m[i] = 1; const px = i % W; if (px > 0) st.push(i - 1); if (px < W - 1) st.push(i + 1); if (i >= W) st.push(i - W); if (i < W * H - W) st.push(i + W);
+    }
+    const n = parseInt((s.c || '#000000').slice(1), 16), out = new ImageData(W, H), o = out.data;
+    for (let i = 0; i < W * H; i++){
+      const px = i % W;
+      if (m[i] || (px > 0 && m[i - 1]) || (px < W - 1 && m[i + 1]) || (i >= W && m[i - W]) || (i < W * H - W && m[i + W])){ const j = i * 4; o[j] = n >> 16 & 255; o[j + 1] = n >> 8 & 255; o[j + 2] = n & 255; o[j + 3] = 255; }
+    }
+    const t = document.createElement('canvas'); t.width = W; t.height = H; t.getContext('2d').putImageData(out, 0, 0);
+    c.globalCompositeOperation = 'destination-over'; c.globalAlpha = s.o == null ? 1 : s.o; c.drawImage(t, 0, 0); c.restore();
+  }
+  function replay(cv, st, k, bx, by){
+    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+    for (const s of st){ c.setTransform(k, 0, 0, k, -bx * k, -by * k); if (s.t === 'fill') flood(c, s, k, bx, by); else stroke(c, s, k); c.setTransform(1, 0, 0, 1, 0, 0); }
+  }
+  function paper(c, kind, W, H){
+    if (kind === 'none') return;
+    c.save(); c.fillStyle = { white: '#fff', lines: '#fff', grid: '#fffdf7', cream: '#fff4d6', dots: '#fff4d6', night: '#1d2233' }[kind] || '#fff'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(60,120,200,.25)'; c.fillStyle = 'rgba(120,100,60,.4)'; c.lineWidth = Math.max(1, W / 500); const g = W / 20;
+    if (kind === 'grid'){ for (let i = 1; i < 20; i++){ c.beginPath(); c.moveTo(i * g, 0); c.lineTo(i * g, H); c.moveTo(0, i * g); c.lineTo(W, i * g); c.stroke(); } }
+    if (kind === 'lines'){ for (let i = 2; i < 20; i++){ c.beginPath(); c.moveTo(0, i * g); c.lineTo(W, i * g); c.stroke(); } c.strokeStyle = 'rgba(220,70,70,.35)'; c.beginPath(); c.moveTo(g * 2, 0); c.lineTo(g * 2, H); c.stroke(); }
+    if (kind === 'dots'){ for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++){ c.beginPath(); c.arc(i * g, j * g, W / 330, 0, TAU); c.fill(); } }
+    c.restore();
+  }
+  function compose(dst, layer, kind){ const c = dst.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, dst.width, dst.height); paper(c, kind, dst.width, dst.height); c.drawImage(layer, 0, 0); }
+  function renderItem(it, cv){
+    const full = it.bg !== 'none', bx = full ? 0 : it.bx, by = full ? 0 : it.by, bw = full ? LOG : it.bw, bh = full ? LOG : it.bh;
+    cv.width = IW; cv.height = Math.max(8, Math.round(IW * bh / bw)); cv.classList.toggle('dwp', full);
+    const L = document.createElement('canvas'); L.width = cv.width; L.height = cv.height;
+    replay(L, it.st, cv.width / bw, bx, by); compose(cv, L, it.bg);
+  }
+
+  /* ---------- Slate items ---------- */
+  let items = [], sel = null, loaded = null, lastTap = { id: null, t: 0 };
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(items)); } catch (e) { say('Storage is full, could not save this drawing'); } };
+  const editing = () => editBtn.classList.contains('on');
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const place = (d, it) => { d.style.left = it.x * 100 + '%'; d.style.top = it.y * 100 + '%'; d.style.width = it.s * 100 + '%'; d.style.transform = 'translate(-50%,-50%) rotate(' + it.r + 'deg)'; };
+  function select(id){
+    sel = id; if (id){ const i = items.findIndex(x => x.id === id); if (i >= 0) items.push(items.splice(i, 1)[0]); }
+    board.querySelectorAll('.dwm').forEach(d => { d.classList.toggle('sel', d.dataset.id === sel); d.style.zIndex = 100 + items.findIndex(x => x.id === d.dataset.id); });
+  }
+  function build(it){
+    const d = mk('div', 'dwm'); d.dataset.id = it.id;
+    const w = mk('div', 'dwt0'), cv = mk('canvas'); renderItem(it, cv); w.append(cv);
+    const x = mk('button', 'chX', '×'), h = mk('span', 'chH'); x.type = 'button'; x.setAttribute('aria-label', 'Remove');
+    d.append(w, x, h); place(d, it);
+    x.addEventListener('pointerdown', e => e.stopPropagation());
+    x.addEventListener('click', e => { e.stopPropagation(); items = items.filter(i => i !== it); d.remove(); sel = null; save(); });
+    d.addEventListener('pointerdown', e => {
+      if (!editing() || e.target.closest('.chX,.chH')) return;
+      e.preventDefault(); select(it.id);
+      const r = board.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = it.x, oy = it.y; let moved = false;
+      d.setPointerCapture(e.pointerId);
+      const mv = ev => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) moved = true; it.x = clamp(ox + (ev.clientX - sx) / r.width); it.y = clamp(oy + (ev.clientY - sy) / r.height); place(d, it); };
+      const up = () => {
+        d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); save();
+        if (moved) return; const n = Date.now();
+        if (lastTap.id === it.id && n - lastTap.t < 350){ lastTap = { id: null, t: 0 }; openEditor(it); } else lastTap = { id: it.id, t: n };
+      };
+      d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+      const r = board.getBoundingClientRect(), cx = r.left + it.x * r.width, cy = r.top + it.y * r.height;
+      const a0 = Math.atan2(e.clientY - cy, e.clientX - cx), d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, s0 = it.s, r0 = it.r;
+      const mv = ev => { const dx = ev.clientX - cx, dy = ev.clientY - cy; it.s = clamp(s0 * Math.hypot(dx, dy) / d0, .15, 1); it.r = Math.round(r0 + (Math.atan2(dy, dx) - a0) * 180 / Math.PI); place(d, it); };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    return d;
+  }
+  function draw(){
+    board.querySelectorAll('.dwm').forEach(d => d.remove());
+    items.forEach(it => board.appendChild(build(it)));
+    select(sel && items.some(i => i.id === sel) ? sel : null);
+  }
+  board.addEventListener('pointerdown', e => { if (editing() && !e.target.closest('.dwm')) select(null); });
+  new MutationObserver(() => { if (!editing()) select(null); }).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+  setInterval(() => {
+    if (uid() && loaded !== uid()){ loaded = uid(); try { items = JSON.parse(localStorage.getItem(KEY()) || '[]'); if (!Array.isArray(items)) items = []; } catch (e) { items = []; } sel = null; draw(); }
+    else if (!uid() && loaded){ loaded = null; items = []; draw(); }
+  }, 1000);
+
+  /* ---------- drawing studio ---------- */
+  let dlg, cv, L, P, k = 1, raf = 0, cur = null; const ui = {};
+  const mirror = s => { const m = JSON.parse(JSON.stringify(s)); m.p = m.p.map((v, i) => i % 2 ? v : LOG - v); m.s = (s.s || 0) + 7; return m; };
+  function show(s){
+    if (s){ const pc = P.getContext('2d'); pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, P.width, P.height); pc.drawImage(L, 0, 0); pc.setTransform(k, 0, 0, k, 0, 0); stroke(pc, s, k); if (E.mirror) stroke(pc, mirror(s), k); compose(cv, P, E.paper); }
+    else compose(cv, L, E.paper);
+  }
+  const frame = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; show(cur); }); };
+  function rebuild(){ replay(L, E.st, k, 0, 0); show(); sync(); }
+  function sizeCv(){
+    const side = Math.max(220, Math.min(innerWidth - 20, innerHeight - 340)), px = Math.round(side * Math.min(2, devicePixelRatio || 1));
+    [cv, L, P].forEach(c => { c.width = px; c.height = px; }); cv.style.width = cv.style.height = side + 'px'; k = px / LOG;
+  }
+  function commit(s){
+    if (E.st.length >= MAXS){ say('That is the most strokes one drawing can hold'); show(); return; }
+    const lc = L.getContext('2d');
+    for (const q of (E.mirror && s.t !== 'fill' ? [s, mirror(s)] : [s])){ E.st.push(q); lc.setTransform(k, 0, 0, k, 0, 0); if (q.t === 'fill') flood(lc, q, k, 0, 0); else stroke(lc, q, k); }
+    E.redo = []; show(); sync();
+  }
+  const undo = () => { if (!E.st.length) return; E.redo.push(E.st.pop()); rebuild(); };
+  const redo = () => { if (!E.redo.length) return; E.st.push(E.redo.pop()); rebuild(); };
+  const clear = () => { if (E.st.length && confirm('Clear the whole drawing?')){ E.st = []; E.redo = []; rebuild(); } };
+  function sync(){
+    ui.tools.forEach(([id, b]) => b.classList.toggle('on', id === E.tool));
+    ui.sw.forEach(([c, b]) => b.classList.toggle('on', c === E.col.toLowerCase()));
+    ui.pap.forEach(([id, b]) => b.classList.toggle('on', id === E.paper));
+    ui.mir.classList.toggle('on', E.mirror); ui.fil.classList.toggle('on', E.fillShape);
+    ui.undo.disabled = !E.st.length; ui.redo.disabled = !E.redo.length;
+    const q = ui.dot.firstChild; q.style.width = q.style.height = Math.max(3, Math.min(32, E.size * .6 + 2)) + 'px'; q.style.opacity = E.op / 100; q.style.background = E.tool === 'eraser' ? 'var(--muted)' : E.col;
+    ui.sv.textContent = E.size; ui.ov.textContent = E.op + '%';
+  }
+  function buildEd(){
+    dlg = mk('dialog'); dlg.id = 'dwDlg';
+    const btn = (t, fn, cls) => { const b = mk('button', cls || 'dwb', t); b.type = 'button'; b.onclick = fn; return b; };
+    ui.undo = btn('↶', undo); ui.redo = btn('↷', redo); ui.add = btn('Add', done, 'dwAdd');
+    const top = mk('div', 'dwTop'); top.append(btn('✕', () => dlg.close()), mk('b', 'dwTtl', 'Draw'), mk('i', 'dwSp'), ui.undo, ui.redo, btn('🗑', clear), ui.add);
+    cv = mk('canvas', 'dwCv'); L = document.createElement('canvas'); P = document.createElement('canvas');
+    const wrap = mk('div', 'dwWrap'); wrap.append(cv);
+    const ct = mk('div', 'dwCt');
+    const tr = mk('div', 'dwRow'); ui.tools = TOOLS.map(([id, n, e]) => { const b = mk('button', 'dwt'); b.type = 'button'; b.append(mk('b', '', e), document.createTextNode(n)); b.onclick = () => { E.tool = id; sync(); }; tr.append(b); return [id, b]; });
+    const slider = (lab, min, max, key) => { const w = mk('label', 'dwSl'), i = mk('input'), v = mk('span'); i.type = 'range'; i.min = min; i.max = max; i.value = E[key]; i.oninput = () => { E[key] = +i.value; sync(); }; w.append(mk('span', '', lab), i, v); return [w, v, i]; };
+    const [sw1, sv, si] = slider('Size', 2, 90, 'size'), [sw2, ov] = slider('Opacity', 10, 100, 'op');
+    ui.sv = sv; ui.ov = ov; ui.si = si; ui.dot = mk('div', 'dwDot'); ui.dot.append(mk('i')); sw1.append(ui.dot);
+    const cr = mk('div', 'dwRow'); ui.sw = PAL.map(c => { const b = mk('button', 'dwSw'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', c); b.onclick = () => { E.col = c; if (E.tool === 'eraser') E.tool = 'pen'; sync(); }; cr.append(b); return [c, b]; });
+    const cus = mk('label', 'dwSw dwCus', '＋'), ci = mk('input'); ci.type = 'color'; ci.value = '#111111'; ci.oninput = () => { E.col = ci.value; if (E.tool === 'eraser') E.tool = 'pen'; sync(); }; cus.append(ci); cr.prepend(cus);
+    const pr = mk('div', 'dwRow'); ui.pap = PAP.map(([id, n]) => { const b = mk('button', 'dwc', n); b.type = 'button'; b.onclick = () => { E.paper = id; show(); sync(); }; pr.append(b); return [id, b]; });
+    ui.mir = mk('button', 'dwc', '🪞 Mirror'); ui.mir.type = 'button'; ui.mir.onclick = () => { E.mirror = !E.mirror; sync(); };
+    ui.fil = mk('button', 'dwc', '◼ Fill shapes'); ui.fil.type = 'button'; ui.fil.onclick = () => { E.fillShape = !E.fillShape; sync(); };
+    pr.append(ui.mir, ui.fil);
+    ct.append(tr, sw1, sw2, cr, pr); dlg.append(top, wrap, ct); document.body.appendChild(dlg);
+    const pos = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * LOG), Math.round((e.clientY - r.top) / r.height * LOG)]; };
+    cv.addEventListener('pointerdown', e => {
+      e.preventDefault(); const [x, y] = pos(e);
+      if (E.tool === 'fill'){ commit({ t: 'fill', c: E.col, o: E.op / 100, p: [x, y] }); return; }
+      cv.setPointerCapture(e.pointerId);
+      cur = { t: E.tool, c: E.col, w: E.size, o: E.op / 100, s: Math.floor(Math.random() * 1e6), p: SH[E.tool] ? [x, y, x, y] : [x, y], f: E.fillShape }; frame();
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!cur) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; 
+      for (const ev of (evs.length ? evs : [e])){ const [x, y] = pos(ev); if (SH[cur.t]){ cur.p[2] = x; cur.p[3] = y; } else { const n = cur.p.length; if (Math.hypot(x - cur.p[n - 2], y - cur.p[n - 1]) >= 1.5) cur.p.push(x, y); } }
+      frame();
+    });
+    const end = () => { if (!cur) return; const s = cur; cur = null; if (SH[s.t] && Math.hypot(s.p[2] - s.p[0], s.p[3] - s.p[1]) < 4){ show(); return; } commit(s); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    addEventListener('resize', () => { if (dlg.open){ sizeCv(); rebuild(); } });
+  }
+  function openEditor(it){
+    if (!uid()) return say('Sign in first');
+    if (!it && items.length >= MAXI) return say('A Slate holds up to ' + MAXI + ' drawings');
+    if (!dlg) buildEd();
+    E.st = it ? JSON.parse(JSON.stringify(it.st)) : []; E.redo = []; E.paper = it ? it.bg : 'none'; E.id = it ? it.id : null; cur = null;
+    ui.add.textContent = it ? 'Save' : 'Add'; dlg.showModal(); sizeCv(); rebuild();
+  }
+  function done(){
+    if (!E.st.length) return say('Draw something first');
+    let a = 1e9, b = 1e9, c = -1e9, d = -1e9, mw = 0, fills = false;
+    for (const s of E.st){ if (s.t === 'fill'){ fills = true; continue; } mw = Math.max(mw, s.w || 0); for (let i = 0; i < s.p.length; i += 2){ a = Math.min(a, s.p[i]); c = Math.max(c, s.p[i]); b = Math.min(b, s.p[i + 1]); d = Math.max(d, s.p[i + 1]); } }
+    let g = { st: E.st, bg: E.paper, bx: 0, by: 0, bw: LOG, bh: LOG };
+    if (E.paper === 'none' && !fills && a <= c){
+      const pd = mw * 2.4 + 10, bx = Math.max(0, a - pd), by = Math.max(0, b - pd), bx2 = Math.min(LOG, c + pd), by2 = Math.min(LOG, d + pd);
+      g = { st: E.st, bg: 'none', bx, by, bw: Math.max(60, bx2 - bx), bh: Math.max(60, by2 - by) };
+    }
+    let it = E.id && items.find(i => i.id === E.id);
+    if (it) Object.assign(it, g);
+    else { it = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), x: .5 + (Math.random() - .5) * .14, y: .45 + (Math.random() - .5) * .14, s: .5, r: Math.round((Math.random() - .5) * 8) }, g); items.push(it); }
+    dlg.close(); draw(); select(it.id); save();
+  }
+
+  /* ---------- wire the Draw button in the Create sheet ---------- */
+  function wire(){
+    const og = cat.querySelector('.og'); if (!og) return;
+    [...og.querySelectorAll('.opt')].forEach(b => {
+      if (b.__dw || !/Draw/.test(b.textContent)) return; b.__dw = 1; b.classList.add('live');
+      const sm = b.querySelector('small'); if (sm) sm.textContent = 'Ready';
+      b.onclick = () => { cat.close(); openEditor(null); };
+    });
+  }
+  const og0 = cat.querySelector('.og'); if (og0) new MutationObserver(wire).observe(og0, { childList: true });
+  wire();
+})();
+</script>
+  
 
   
 </body>
