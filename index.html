@@ -20407,9 +20407,8 @@ html body #convos .convo .ub{
 .ga{transform-origin:32px 32px}.wl{transform-origin:30px 32px}.wr{transform-origin:34px 32px}.bs{transform-origin:32px 32px}
 .mo{transform-box:fill-box;transform-origin:center}
 
-/* foil shine on Rare+ charms (the page already sets --p and the duration per charm) */
-@keyframes v4sw{from{transform:translateX(0)}to{transform:translateX(var(--p,40px))}}
-.v4sw{animation:v4sw linear infinite}
+/* no shining foil layer on charms */
+g:has(> g > .v4sw){display:none}
 
 /* taps on the Slate must reach the charm in view mode; editing still works as before */
 #slBoard .v4m{pointer-events:auto}
@@ -20461,6 +20460,7 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }, true);
 })();
 </script>
+
     
 
   
