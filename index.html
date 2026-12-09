@@ -19927,6 +19927,131 @@ console.log('[Absol] Patch 4 ready (in-app pickers).');
   });
 })();
 </script>
+  <style>
+#dcDlg.abSheet{height:auto;max-height:82vh}
+#dcDlg .dcTop{display:flex;align-items:center;gap:14px;padding:14px;border-radius:var(--o-md,22px);background:var(--surface2)}
+#dcDlg .dcNum{flex:none;display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:var(--accent);color:var(--accent-text);font-size:28px;font-weight:800}
+#dcDlg .dcTop b{display:block;font-size:16px}
+#dcDlg .dcTop small{display:block;margin-top:2px;color:var(--muted);font-size:12.5px;line-height:1.35}
+#dcDlg .dcStats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#dcDlg .dcStats div{padding:12px;border-radius:var(--o-md,18px);background:var(--surface2)}
+#dcDlg .dcStats b{display:block;font-size:20px}
+#dcDlg .dcStats small{color:var(--muted);font-size:12px}
+#dcDlg .dcWin{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:10px;padding:16px;border-radius:var(--o-md,22px);background:var(--surface2);text-align:center}
+#dcDlg .dcWin svg{width:96px;height:96px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+#dcDlg .dcWin b{font-size:16px}
+#dcDlg .dcWin small{color:var(--muted);font-size:12.5px}
+</style>
+<script>
+(function(){
+  var say=function(t){try{toast(t)}catch(e){}};
+  function mk(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function pad(n){return n<10?'0'+n:''+n}
+  function ds(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function today(){return ds(new Date())}
+  function yesterday(){var d=new Date();d.setDate(d.getDate()-1);return ds(d)}
+  function CP(){return window.CharmsPage}
+  function uid(){try{return me&&me.id}catch(e){return null}}
+  var RARN=['Free','Normal','Rare','Epic','Legendary'];
+
+  /* ---- streak days: a message or a Slate save counts, once per day ---- */
+  var done=null;try{done=localStorage.getItem('absol.dc.touch')}catch(e){}
+  var inflight=false;
+  function touch(){
+    var u=uid();if(!u||inflight)return;
+    var key=u+':'+today();if(done===key)return;
+    inflight=true;
+    sb.rpc('charm_touch',{p_day:today()}).then(function(r){
+      inflight=false;
+      if(r.error||!r.data)return;
+      done=key;try{localStorage.setItem('absol.dc.touch',key)}catch(e){}
+      var n=r.data['new']||[];
+      if(n.length){var p=CP();if(p){n.forEach(function(k){p.owned.add(k)});try{p.refresh()}catch(e){}}say('Streak reward unlocked. Check your Collection')}
+    },function(){inflight=false});
+  }
+  var HOOK={messages:1,group_messages:1,slates:1},from0=sb.from.bind(sb);
+  sb.from=function(t){
+    var q=from0(t);
+    if(HOOK[t])['insert','upsert'].forEach(function(m){
+      var f=q[m];if(typeof f!=='function')return;
+      q[m]=function(){
+        var b=f.apply(q,arguments);
+        try{var th=b.then;b.then=function(a,c){return th.call(b,function(r){try{if(r&&!r.error)touch()}catch(e){}return a?a(r):r},c)}}catch(e){}
+        return b;
+      };
+    });
+    return q;
+  };
+
+  /* ---- the Daily charm sheet ---- */
+  var dlg=mk('dialog','abSheet');dlg.id='dcDlg';
+  var h2=mk('h2','','Daily charm'),body=mk('div','sbd'),row=mk('div','row');
+  var close=mk('button','ghost','Close'),claim=mk('button','','Claim today’s charm');
+  close.type=claim.type='button';close.onclick=function(){dlg.close()};
+  row.append(close,claim);dlg.append(h2,body,row);document.body.appendChild(dlg);
+  var st=null,win=null,busy=false;
+
+  function paint(){
+    var s=st||{streak:0,best:0,balance:0,can_claim:false,active_today:false,last_active:null};
+    var live=s.last_active&&s.last_active>=yesterday()?s.streak:0;
+    body.replaceChildren();
+    var top=mk('div','dcTop'),t=mk('div');
+    t.append(mk('b','',live===1?'day streak':'day streak'),
+      mk('small','',s.active_today?'You’re active today. Your streak is safe.':'Send a message or edit your Slate today to keep your streak.'));
+    top.append(mk('div','dcNum',String(live)),t);
+    var stats=mk('div','dcStats'),a=mk('div'),b=mk('div');
+    a.append(mk('b','',String(s.balance||0)),mk('small','','Points'));
+    b.append(mk('b','',String(s.best||0)),mk('small','','Best streak'));
+    stats.append(a,b);body.append(top,stats);
+    if(win){
+      var w=mk('div','dcWin'),p=CP(),sl=null;
+      if(win.charm&&p&&p.slots)sl=p.slots.find(function(x){return x.k===win.charm});
+      if(win.charm){
+        if(p&&p.art&&p.art[win.charm]){var f=mk('div');f.innerHTML='<svg viewBox="-7 -7 78 78">'+p.art[win.charm]+'</svg>';w.append(f)}
+        w.append(mk('b','','You found '+(sl?sl.n:'a new charm')+'!'),
+          mk('small','',(sl?RARN[sl.r]+' charm. ':'')+'+'+win.points+' points'));
+      }else{
+        w.append(mk('b','','+'+win.points+' points'),mk('small','','No charm this time. Come back tomorrow.'));
+      }
+      body.append(w);
+    }
+    claim.disabled=busy||!st||!s.can_claim;
+    claim.textContent=!st?'Loading…':s.can_claim?'Claim today’s charm':'Come back tomorrow';
+  }
+  async function load(){
+    var r=await sb.rpc('charm_daily_status',{p_day:today()});
+    if(r.error)throw r.error;st=r.data;
+  }
+  async function open(){
+    win=null;st=null;paint();if(!dlg.open)dlg.showModal();
+    try{await load()}catch(e){say('Couldn’t load Daily charm')}
+    paint();
+  }
+  claim.onclick=async function(){
+    if(busy)return;busy=true;paint();
+    try{
+      var r=await sb.rpc('charm_claim_daily',{p_day:today()});
+      if(r.error)throw r.error;
+      var d=r.data||{};
+      if(d.ok===false)say('You already claimed today');
+      else{win=d;var p=CP();if(d.charm&&p){p.owned.add(d.charm);try{p.refresh()}catch(e){}}}
+      await load();
+    }catch(e){say('Couldn’t claim right now')}
+    busy=false;paint();
+  };
+
+  /* ---- wire the panel option ---- */
+  document.addEventListener('absol:dock-action',function(e){
+    var d=e.detail||{};if(d.panel!=='slate'||d.id!=='daily')return;
+    setTimeout(function(){document.querySelectorAll('.ad-toast').forEach(function(x){if(x.textContent==='Daily charm is coming soon')x.remove()})},0);
+    open();
+  });
+  function unsoon(){document.querySelectorAll('#absTabs .ad-grid button.soon').forEach(function(b){if(/Daily charm/.test(b.textContent))b.classList.remove('soon')})}
+  var nav=document.getElementById('absTabs');
+  if(nav)new MutationObserver(unsoon).observe(nav,{childList:true,subtree:true});
+  unsoon();
+})();
+</script>
   
 </body>
 </html>
