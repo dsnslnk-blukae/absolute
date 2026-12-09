@@ -21288,25 +21288,28 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
 </script>
 <!-- PATCH: Photos > Photo frame with 15 shapes + film strip and border colours. Removes Photo sticker. Paste before </body> -->
 <style>
-#slBoard:has(.stk) .slEmpty{display:none!important}
-.stk{position:absolute;z-index:-1;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.28))}
-#slBoard.edit .stk{pointer-events:auto}
-.stk img{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
-.stk.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:12px}
-.stk.sel .chX,.stk.sel .chH{display:grid}
-#slStkDlg{max-height:80vh}
-#slStkDlg .pxt svg{width:44px;height:44px}
-#slStkDlg .pxg{max-height:46vh;overflow-y:auto}
-.stkCol{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}
-.stkCol button{width:34px;height:34px;padding:0;border-radius:50%!important;background:var(--c)!important;border:2px solid var(--border);box-shadow:none}
-.stkCol button.on{outline:3px solid var(--accent);outline-offset:2px}
-.stkCol button.none{background:repeating-linear-gradient(45deg,var(--surface2) 0 5px,var(--surface) 5px 10px)!important}
-.stkLbl{font-weight:700;font-size:13px;color:var(--muted);margin:6px 0 2px}
+.stk,#slStkDlg{display:none!important}
+#slBoard:has(.pfr) .slEmpty{display:none!important}
+.pfr{position:absolute;z-index:-1;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.28))}
+#slBoard.edit .pfr{pointer-events:auto}
+.pfr img{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
+.pfr.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:12px}
+.pfr.sel .chX,.pfr.sel .chH{display:grid}
+#slFrmDlg{max-height:80vh}
+#slFrmDlg .pxt svg{width:44px;height:44px}
+#slFrmDlg .pxg{max-height:46vh;overflow-y:auto}
+.pfrCol{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}
+.pfrCol button{width:34px;height:34px;padding:0;border-radius:50%!important;background:var(--c)!important;border:2px solid var(--border);box-shadow:none}
+.pfrCol button.on{outline:3px solid var(--accent);outline-offset:2px}
+.pfrCol button.none{background:repeating-linear-gradient(45deg,var(--surface2) 0 5px,var(--surface) 5px 10px)!important}
+.pfrLbl{font-weight:700;font-size:13px;color:var(--muted);margin:6px 0 2px}
 </style>
 <script>
 (function(){
   'use strict';
-  if (window.__slateStk) return; window.__slateStk = true;
+  if (window.__slateFrame15) return; window.__slateFrame15 = true;
+  /* Works whether or not the old Photo sticker patch is still in the file:
+     its stickers move into Photo frame, and anything it draws stays hidden. */
   const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
   if (!board || !editBtn || !window.SlateDock) return;
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -21314,7 +21317,7 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = (a, b) => a + Math.random() * (b - a);
   const editing = () => editBtn.classList.contains('on');
-  const KEY = () => 'absol-slate-stk:' + me.id;
+  const KEY = () => 'absol-slate-frm:' + me.id, OLD = () => 'absol-slate-stk:' + me.id;
   const MAX = 8, PX = 360, PAD = 16, EDGE = 12;
 
   /* Shapes drawn in a 0–100 box */
@@ -21375,7 +21378,7 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
     el.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
   };
   function build(it){
-    const d = mk('div', 'stk'); d.dataset.id = it.id;
+    const d = mk('div', 'pfr'); d.dataset.id = it.id;
     const im = mk('img'); im.src = it.src; im.draggable = false; im.alt = '';
     const xb = mk('button', 'chX', '×'), hb = mk('button', 'chH'); xb.type = hb.type = 'button';
     xb.onpointerdown = e => e.stopPropagation();
@@ -21389,13 +21392,13 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
     return d;
   }
   function draw(){
-    board.querySelectorAll('.stk').forEach(d => d.remove());
+    board.querySelectorAll('.pfr').forEach(d => d.remove());
     items.forEach(it => board.appendChild(build(it)));
     select(sel && items.some(i => i.id === sel) ? sel : null);
   }
   function select(id){
     sel = editing() ? id : null;
-    board.querySelectorAll('.stk').forEach(d => d.classList.toggle('sel', d.dataset.id === sel));
+    board.querySelectorAll('.pfr').forEach(d => d.classList.toggle('sel', d.dataset.id === sel));
   }
   function frac(e){ const r = board.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
   function moveStart(e, d, it){
@@ -21418,14 +21421,14 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
     const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   }
-  board.addEventListener('pointerdown', e => { if (editing() && !e.target.closest('.stk')) select(null); });
+  board.addEventListener('pointerdown', e => { if (editing() && !e.target.closest('.pfr')) select(null); });
   new MutationObserver(() => select(sel)).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
 
   /* ---------- shape picker ---------- */
-  const dlg = mk('dialog'); dlg.id = 'slStkDlg'; dlg.className = 'abSheet';
-  const colRow = mk('div', 'stkCol'), grid = mk('div', 'pxg'), cl = mk('button', 'ghost', 'Close'), row = mk('div', 'row');
+  const dlg = mk('dialog'); dlg.id = 'slFrmDlg'; dlg.className = 'abSheet';
+  const colRow = mk('div', 'pfrCol'), grid = mk('div', 'pxg'), cl = mk('button', 'ghost', 'Close'), row = mk('div', 'row');
   cl.onclick = () => dlg.close(); row.append(cl);
-  dlg.append(mk('h2', '', 'Photo frame'), mk('p', 'hint', 'Pick a border colour and a frame, then choose a photo.'), mk('div', 'stkLbl', 'Border'), colRow, mk('div', 'stkLbl', 'Frame'), grid, row);
+  dlg.append(mk('h2', '', 'Photo frame'), mk('p', 'hint', 'Pick a border colour and a frame, then choose a photo.'), mk('div', 'pfrLbl', 'Border'), colRow, mk('div', 'pfrLbl', 'Frame'), grid, row);
   document.body.appendChild(dlg);
   SH.forEach(([k, n, d]) => {
     const t = mk('button', 'pxt'); t.type = 'button';
@@ -21474,6 +21477,10 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
     if (typeof me !== 'undefined' && me && loadedFor !== me.id){
       loadedFor = me.id;
       try { items = JSON.parse(localStorage.getItem(KEY()) || '[]'); if (!Array.isArray(items)) items = []; } catch (e) { items = []; }
+      try {
+        const old = JSON.parse(localStorage.getItem(OLD()) || '[]');
+        if (Array.isArray(old) && old.length){ items = items.concat(old.filter(o => o && o.src && !items.some(i => i.id === o.id))); if (save()) localStorage.removeItem(OLD()); }
+      } catch (e) {}
       draw();
     }
   }, 1000);
@@ -21487,6 +21494,7 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   }).observe(cat, { childList: true, subtree: true });
 })();
 </script>
+    
 
   
 </body>
