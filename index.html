@@ -20460,21 +20460,22 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }, true);
 })();
 </script>
-<!-- ===== ABSOL FIX v2 · Slate photos: "image failed to decode" =====
-     Replaces the earlier "slate-photo-fix-patch". Remove that block (and the diagnostic block), then paste this
-     at the VERY bottom of index.html, below every other patch, just before </body>.
-     The Slate loads your photo through a temporary blob link, which your browser refuses.
-     This converts the photo to a clean JPEG and hands the Slate a data link instead. -->
+<!-- ===== ABSOL FIX v3 · Slate photos (fix + step report) =====
+     Replaces v2. Remove the v2 block, then paste this at the VERY bottom of index.html, before </body>.
+     If a photo still fails, the message ends with a short report in [brackets]. Send me that text. -->
 <script>
 (function(){
   'use strict';
-  if (window.__slPhotoFix2) return; window.__slPhotoFix2 = 1;
+  if (window.__slPhotoFix3) return; window.__slPhotoFix3 = 1;
 
-  const links = new WeakMap();                 /* File -> data: link */
+  let dbg = '';
+  const links = new WeakMap();
   const realCreate = URL.createObjectURL;
   URL.createObjectURL = function(o){ const d = links.get(o); return d || realCreate.apply(this, arguments); };
 
-  const toData = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+  const msg = e => e instanceof Error ? e.name + ': ' + e.message : (e && e.type ? 'event ' + e.type : String(e));
+  const toData = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('read failed')); r.readAsDataURL(f); });
+  const loads = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img error')); i.src = src; });
 
   async function clean(file){
     let bmp;
@@ -20490,33 +20491,44 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
     return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
   }
 
-  const slateShown = () => { const b = document.getElementById('slBoard'); return !!(b && b.offsetParent !== null); };
+  const shown = () => { const b = document.getElementById('slBoard'); return !!(b && b.getClientRects().length); };
   const realClick = HTMLInputElement.prototype.click;
 
-  /* only the Slate's own photo picker: a loose image input opened while the Slate is on screen */
   HTMLInputElement.prototype.click = function(){
     const el = this;
-    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix2 && typeof el.onchange === 'function' && slateShown()){
-      el.__slFix2 = 1;
+    if (el.type === 'file') dbg = '';
+    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix3 && typeof el.onchange === 'function' && shown()){
+      el.__slFix3 = 1; dbg = 'fix on';
       const orig = el.onchange;
       el.onchange = async function(ev){
         const f = el.files && el.files[0];
         if (f){
+          dbg = 'type ' + (f.type || '?') + ', ' + Math.round(f.size / 1024) + ' KB';
           let use = f;
-          if (window.createImageBitmap){ try { use = await clean(f); } catch (e) { console.warn('[slate photo fix] using original file', e); } }
+          try { use = await clean(f); dbg += ', convert ok'; } catch (e) { dbg += ', convert fail (' + msg(e) + ')'; }
           try {
-            links.set(use, await toData(use));
+            const d = await toData(use); links.set(use, d); dbg += ', data ok';
+            try { await loads(d); dbg += ', img ok'; } catch (e) { dbg += ', img fail'; }
             const dt = new DataTransfer(); dt.items.add(use);
             Object.defineProperty(el, 'files', { value: dt.files, configurable: true });
-          } catch (e) { console.warn('[slate photo fix] could not prepare photo', e); }
+          } catch (e) { dbg += ', data fail (' + msg(e) + ')'; }
         }
         return orig.call(el, ev);
       };
     }
     return realClick.apply(el, arguments);
   };
+
+  const ot = window.toast;
+  if (typeof ot === 'function'){
+    window.toast = function(t){
+      if (/Could not read that photo/.test(String(t))) t = t + ' [' + (dbg || 'fix not active') + ']';
+      return ot.call(this, t);
+    };
+  }
 })();
 </script>
+
 
     
 
