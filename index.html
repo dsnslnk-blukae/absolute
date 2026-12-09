@@ -20052,6 +20052,214 @@ console.log('[Absol] Patch 4 ready (in-app pickers).');
   unsoon();
 })();
 </script>
+<style>
+#fcDlg.abSheet{height:min(86vh,680px)}
+#fcDlg .fcTabs{display:flex;gap:6px;margin-bottom:10px;flex:none}
+#fcDlg .fcTabs button{flex:1;padding:9px 6px;border-radius:99px;background:var(--surface2);color:var(--muted);font-size:13px;font-weight:700}
+#fcDlg .fcTabs button.on{background:var(--accent);color:var(--accent-text)}
+#fcDlg .fcTabs i{font-style:normal;margin-left:5px;opacity:.85}
+#fcDlg .fcCard{display:flex;flex-direction:column;gap:10px;padding:12px;margin-bottom:8px;border-radius:var(--o-md,20px);background:var(--surface2)}
+#fcDlg .fcCard.old{opacity:.6}
+#fcDlg .fcHead{display:flex;align-items:center;gap:12px}
+#fcDlg .fcArt{flex:none;display:grid;place-items:center;width:54px;height:54px;font-weight:800;color:var(--accent)}
+#fcDlg .fcArt svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+#fcDlg .fcHead b{display:block;font-size:15px}
+#fcDlg .fcHead small{display:block;color:var(--muted);font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+#fcDlg .fcBtns{display:flex;gap:8px}
+#fcDlg .fcBtns button{flex:1}
+#fcDlg .fcSec{margin:12px 0 6px;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+#fcDlg .fcPeople{display:flex;gap:6px;flex-wrap:wrap}
+#fcDlg .fcPeople button{padding:8px 13px;border-radius:99px;background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
+#fcDlg .fcPeople button.on{background:var(--accent);color:var(--accent-text)}
+#fcDlg .fcGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#fcDlg .fcTile{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:var(--o-md,18px);background:var(--surface2);color:var(--text);font-size:12px;font-weight:700;border:2px solid transparent}
+#fcDlg .fcTile.on{border-color:var(--accent)}
+#fcDlg .fcTile.no{opacity:.45}
+#fcDlg .fcTile small{color:var(--muted);font-weight:700}
+#fcDlg .fcTile .fcArt{width:48px;height:48px}
+#fcDlg input.fcNote{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:var(--o-md,18px);border:0;outline:0;background:var(--surface2);color:var(--text);font:inherit;font-size:14px}
+#fcDlg .fcEmpty{padding:22px 8px;text-align:center;color:var(--muted);font-size:13.5px;line-height:1.4}
+#fcDlg .fcSendBtn{width:100%;margin-top:12px}
+</style>
+<script>
+(function(){
+  var say=function(t){try{toast(t)}catch(e){}};
+  function mk(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function CP(){return window.CharmsPage}
+  function uid(){try{return me&&me.id}catch(e){return null}}
+  function nm(id,fb){try{return profiles[id]?dname(id):(fb||'Someone')}catch(e){return fb||'Someone'}}
+  var RARN=['Free','Normal','Rare','Epic','Legendary'],COST={1:10,2:25,3:60};
+  var STATUS={accepted:'Accepted',declined:'Declined',cancelled:'Cancelled',expired:'Expired'};
+  var ERR={not_friend:'You can only gift people you’ve chatted with',unavailable:'This person can’t receive gifts right now',
+    not_owned:'You don’t own that charm',not_giftable:'That charm can’t be gifted',they_have_it:'They already have this charm',
+    too_many:'You have too many pending gifts',rate_limited:'Slow down a little and try again later',
+    already_sent:'You already sent this charm to them',not_enough_points:'Not enough points. Claim your Daily charm to earn more',
+    bad_note:'Keep the note under 140 characters',bad_target:'Pick someone else'};
+  var RERR={already_owned:'You already have this charm, so the gift was declined',not_pending:'That gift was already answered',
+    unavailable:'You can’t accept this right now',not_found:'That gift is no longer available',permission_denied:'You can’t do that'};
+  function left(iso){var d=(new Date(iso)-Date.now())/86400000;return d<=1?'expires today':'expires in '+Math.floor(d)+'d'}
+
+  var dlg=mk('dialog','abSheet');dlg.id='fcDlg';
+  var h2=mk('h2','','Friends’ charms');
+  var hint=mk('p','hint','Gift a charm to someone you’ve chatted with. Gifts cost points and expire after 7 days.');
+  var tabsEl=mk('div','fcTabs'),body=mk('div','sbd'),row=mk('div','row'),close=mk('button','ghost','Close');
+  close.type='button';close.onclick=function(){dlg.close()};row.append(close);
+  dlg.append(h2,hint,tabsEl,body,row);document.body.appendChild(dlg);
+
+  var tab='in',rows=[],friends=[],mine=new Set(),bal=0,pick={to:null,key:null,note:''},busy=false,loaded=false;
+
+  function artEl(k,name){
+    var a=mk('div','fcArt'),p=CP();
+    if(p&&p.art&&p.art[k])a.innerHTML='<svg viewBox="-7 -7 78 78">'+p.art[k]+'</svg>';
+    else a.textContent=(name||'?').charAt(0);
+    return a;
+  }
+  async function loadList(){var r=await sb.rpc('charm_gift_list');if(r.error)throw r.error;rows=r.data||[];loaded=true}
+  async function loadSend(){
+    var res=await Promise.all([sb.rpc('charm_gift_friends'),sb.rpc('my_charms'),sb.from('charm_points').select('balance').maybeSingle()]);
+    friends=res[0].data||[];mine=new Set(res[1].data||[]);bal=(res[2].data&&res[2].data.balance)||0;
+  }
+  async function refresh(){try{await loadList();if(tab==='send')await loadSend()}catch(e){}render()}
+
+  function count(dir){return rows.filter(function(g){return g.direction===dir&&g.status==='pending'}).length}
+  function renderTabs(){
+    tabsEl.replaceChildren();
+    [['in','Received'],['send','Send'],['out','Sent']].forEach(function(t){
+      var b=mk('button',tab===t[0]?'on':'',t[1]);b.type='button';
+      var n=t[0]==='send'?0:count(t[0]);if(n)b.append(mk('i','',String(n)));
+      b.onclick=async function(){
+        tab=t[0];render();
+        try{if(tab==='send')await loadSend();else await loadList()}catch(e){say('Couldn’t load gifts')}
+        render();
+        if(tab==='in')sb.rpc('charm_gift_mark_seen').then(function(){},function(){});
+      };
+      tabsEl.append(b);
+    });
+  }
+  async function respond(id,action){
+    if(busy)return;busy=true;
+    try{
+      var r=await sb.rpc('charm_gift_respond',{p_id:id,p_action:action});
+      if(r.error)throw r.error;
+      var d=r.data||{};
+      if(d.ok===false)say(RERR[d.error]||'Something went wrong');
+      else if(action==='accept'){
+        say('Charm added to your Collection');
+        var p=CP();if(p&&d.charm){p.owned.add(d.charm);try{p.refresh()}catch(e){}}
+      }else say(action==='decline'?'Gift declined':'Gift cancelled. Your points were returned');
+      await loadList();
+    }catch(e){say('Something went wrong')}
+    busy=false;render();
+  }
+  function card(g){
+    var c=mk('div','fcCard'+(g.status==='pending'?'':' old')),h=mk('div','fcHead'),t=mk('div');
+    var inn=g.direction==='in';
+    t.append(mk('b','',g.charm_name),
+      mk('small','',(inn?'From ':'To ')+nm(g.peer_id,g.peer_username)+' · '+RARN[g.rarity]+' · '+(g.status==='pending'?left(g.expires_at):STATUS[g.status])));
+    if(g.note)t.append(mk('small','','“'+g.note+'”'));
+    h.append(artEl(g.charm_key,g.charm_name),t);c.append(h);
+    if(g.status==='pending'){
+      var bs=mk('div','fcBtns');
+      if(inn){
+        var no=mk('button','ghost','Decline'),yes=mk('button','','Accept');
+        no.type=yes.type='button';no.onclick=function(){respond(g.id,'decline')};yes.onclick=function(){respond(g.id,'accept')};
+        bs.append(no,yes);
+      }else{
+        var cx=mk('button','ghost','Cancel gift');cx.type='button';cx.onclick=function(){respond(g.id,'cancel')};bs.append(cx);
+      }
+      c.append(bs);
+    }
+    body.append(c);
+  }
+  function renderList(dir){
+    var items=rows.filter(function(g){return g.direction===dir});
+    if(!loaded){body.append(mk('div','fcEmpty','Loading…'));return}
+    if(!items.length){body.append(mk('div','fcEmpty',dir==='in'?'No gifts yet. When a friend sends you a charm, it shows up here.':'You haven’t sent any gifts yet. Tap Send to gift a charm.'));return}
+    items.filter(function(g){return g.status==='pending'}).concat(items.filter(function(g){return g.status!=='pending'})).forEach(card);
+  }
+  async function send(){
+    if(busy||!pick.to||!pick.key)return;busy=true;render();
+    try{
+      var r=await sb.rpc('charm_gift_send',{p_to:pick.to,p_key:pick.key,p_note:pick.note||null});
+      if(r.error)throw r.error;
+      var d=r.data||{};
+      if(d.ok===false)say(ERR[d.error]||'Couldn’t send the gift');
+      else{say('Gift sent. It waits until they accept');pick={to:pick.to,key:null,note:''};await loadList();await loadSend();tab='out'}
+    }catch(e){say('Couldn’t send the gift')}
+    busy=false;render();
+  }
+  function renderSend(){
+    var p=CP(),slots=(p&&p.slots)||[];
+    var gift=slots.filter(function(s){return COST[s.r]&&mine.has(s.k)});
+    body.append(mk('div','fcSec','To'));
+    if(!friends.length)body.append(mk('div','fcEmpty','Gifts go to people you’ve chatted with. Start a chat first.'));
+    else{
+      var pe=mk('div','fcPeople');
+      friends.forEach(function(f){
+        var b=mk('button',pick.to===f.id?'on':'',nm(f.id,f.username));b.type='button';
+        b.onclick=function(){pick.to=f.id;render()};pe.append(b);
+      });
+      body.append(pe);
+    }
+    body.append(mk('div','fcSec','Charm · you have '+bal+' points'));
+    if(!gift.length)body.append(mk('div','fcEmpty','You don’t own a giftable charm yet. Normal, Rare and Epic charms can be gifted.'));
+    else{
+      var g=mk('div','fcGrid');
+      gift.forEach(function(s){
+        var b=mk('button','fcTile'+(pick.key===s.k?' on':'')+(bal<COST[s.r]?' no':''));b.type='button';
+        b.append(artEl(s.k,s.n),mk('span','',s.n),mk('small','',RARN[s.r]+' · '+COST[s.r]+' pts'));
+        b.onclick=function(){pick.key=s.k;render()};g.append(b);
+      });
+      body.append(g);
+    }
+    body.append(mk('div','fcSec','Note (optional)'));
+    var inp=mk('input','fcNote');inp.type='text';inp.maxLength=140;inp.placeholder='Say something nice';inp.value=pick.note;
+    inp.oninput=function(){pick.note=inp.value};body.append(inp);
+    var sb2=mk('button','fcSendBtn',busy?'Sending…':'Send gift');sb2.type='button';
+    sb2.disabled=busy||!pick.to||!pick.key;sb2.onclick=send;body.append(sb2);
+  }
+  function render(){
+    renderTabs();body.replaceChildren();
+    if(tab==='send')renderSend();else renderList(tab);
+  }
+  async function open(){
+    tab='in';loaded=false;render();if(!dlg.open)dlg.showModal();
+    try{await loadList()}catch(e){say('Couldn’t load gifts')}
+    render();sb.rpc('charm_gift_mark_seen').then(function(){},function(){});
+  }
+
+  /* ---- live updates and a one-time "gifts waiting" nudge ---- */
+  var chan=null,chanUid=null,nudged=false;
+  function start(){
+    var u=uid();
+    if(!u){if(chan){try{sb.removeChannel(chan)}catch(e){}chan=null;chanUid=null}return}
+    if(chanUid===u)return;chanUid=u;
+    if(chan){try{sb.removeChannel(chan)}catch(e){}}
+    chan=sb.channel('fc-gifts-'+u)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'charm_gifts',filter:'to_user=eq.'+u},function(){say('A friend sent you a charm gift');if(dlg.open)refresh()})
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'charm_gifts',filter:'from_user=eq.'+u},function(p){
+        if(p.new&&p.new.status==='accepted')say('Your charm gift was accepted');if(dlg.open)refresh()})
+      .subscribe();
+    sb.rpc('charm_gift_list').then(function(r){
+      if(r.error||nudged)return;
+      var n=(r.data||[]).filter(function(g){return g.direction==='in'&&g.status==='pending'}).length;
+      if(n){nudged=true;say('You have '+n+' charm gift'+(n>1?'s':'')+' waiting')}
+    },function(){});
+  }
+  setInterval(function(){try{start()}catch(e){}},1500);
+
+  /* ---- wire the panel option ---- */
+  document.addEventListener('absol:dock-action',function(e){
+    var d=e.detail||{};if(d.panel!=='slate'||d.id!=='friends')return;
+    setTimeout(function(){document.querySelectorAll('.ad-toast').forEach(function(x){if(/^Friends.{0,2} charms is coming soon$/.test(x.textContent))x.remove()})},0);
+    open();
+  });
+  function unsoon(){document.querySelectorAll('#absTabs .ad-grid button.soon').forEach(function(b){if(/Friends.{0,2} charms/.test(b.textContent))b.classList.remove('soon')})}
+  var nav=document.getElementById('absTabs');
+  if(nav)new MutationObserver(unsoon).observe(nav,{childList:true,subtree:true});
+  unsoon();
+})();
+</script>
   
 </body>
 </html>
