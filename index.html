@@ -20507,6 +20507,31 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   };
 })();
 </script>
+<!-- ===== ABSOL DIAGNOSTIC · what is really failing when a Slate photo "could not be read" =====
+     Paste at the VERY bottom of index.html, below every other patch (keep the earlier photo fix too), before </body>.
+     Then add a photo to the Slate again. The message will now end with the real reason, e.g.
+     "Could not read that photo - TypeError: ...". Send me that text. Remove this block afterwards. -->
+<script>
+(function(){
+  'use strict';
+  if (window.__slPhotoDiag) return; window.__slPhotoDiag = 1;
+  let last = null;
+  const oc = Promise.prototype.catch;
+  Promise.prototype.catch = function(fn){
+    if (typeof fn !== 'function') return oc.call(this, fn);
+    return oc.call(this, function(e){ last = e; return fn.apply(this, arguments); });
+  };
+  const why = e => e instanceof Error ? (e.name + ': ' + e.message)
+    : (e && e.type ? 'image failed to decode (' + e.type + ')' : String(e));
+  const ot = window.toast;
+  if (typeof ot === 'function'){
+    window.toast = function(t){
+      if (/Could not read that photo/.test(String(t)) && last) t = t + ' - ' + why(last);
+      return ot.call(this, t);
+    };
+  }
+})();
+</script>
 
     
 
