@@ -20460,6 +20460,53 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }, true);
 })();
 </script>
+<!-- ===== ABSOL FIX · Slate photos: "Could not read that photo" =====
+     Paste at the VERY bottom of index.html, below every other patch, just before </body>.
+     The Slate's own photo reader fails on some files (iPhone HEIC, huge or rotated photos).
+     This hands it a clean, upright JPEG first, using the same decoder your profile photo uses. -->
+<script>
+(function(){
+  'use strict';
+  if (window.__slPhotoFix) return; window.__slPhotoFix = 1;
+
+  async function clean(file){
+    let bmp;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) { bmp = await createImageBitmap(file); }
+    const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9));
+    if (!blob) throw new Error('encode failed');
+    return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+  }
+
+  const slateEditing = () => { const b = document.getElementById('slEdit'); return !!(b && b.classList.contains('on')); };
+  const realClick = HTMLInputElement.prototype.click;
+
+  /* only the Slate's own photo picker: a loose image input opened while Slate edit is on */
+  HTMLInputElement.prototype.click = function(){
+    const el = this;
+    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix && slateEditing() && typeof el.onchange === 'function' && window.createImageBitmap){
+      el.__slFix = 1;
+      const orig = el.onchange;
+      el.onchange = async function(ev){
+        const f = el.files && el.files[0];
+        if (f){
+          try {
+            const dt = new DataTransfer(); dt.items.add(await clean(f));
+            Object.defineProperty(el, 'files', { value: dt.files, configurable: true });
+          } catch (e) { console.warn('[slate photo fix] could not pre-convert, using the original file', e); }
+        }
+        return orig.call(el, ev);
+      };
+    }
+    return realClick.apply(el, arguments);
+  };
+})();
+</script>
 
     
 
