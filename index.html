@@ -20460,37 +20460,36 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }, true);
 })();
 </script>
-<!-- ===== ABSOL FIX v4 · Slate photos (adds iPhone/Samsung HEIC support) =====
-     Replaces v3. Remove the v3 block, then paste this at the VERY bottom of index.html, before </body>.
+<!-- ===== ABSOL FIX v5 · Slate photos (HEIC support, newer converter) =====
+     Replaces v4. Remove the v4 block, then paste this at the VERY bottom of index.html, before </body>.
      Your browser cannot open HEIC photos. When it meets one, this loads a small HEIC converter
      (only then, one time) and turns the photo into a normal JPEG before the Slate uses it. -->
 <script>
 (function(){
   'use strict';
-  if (window.__slPhotoFix4) return; window.__slPhotoFix4 = 1;
+  if (window.__slPhotoFix5) return; window.__slPhotoFix5 = 1;
 
   let dbg = '';
   const links = new WeakMap();
   const realCreate = URL.createObjectURL;
   URL.createObjectURL = function(o){ const d = links.get(o); return d || realCreate.apply(this, arguments); };
 
-  const msg = e => e instanceof Error ? e.name + ': ' + e.message : (e && e.type ? 'event ' + e.type : String(e));
+  const msg = e => e instanceof Error ? e.name + ': ' + e.message : (e && e.message ? e.message : (e && e.type ? 'event ' + e.type : (function(){ try { return JSON.stringify(e); } catch (x) { return String(e); } })()));
   const toData = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error || new Error('read failed')); r.readAsDataURL(f); });
   const isHeic = f => /hei[cf]/i.test(f.type || '') || /\.hei[cf]$/i.test(f.name || '');
 
   let heicP = null;
   const loadHeic = () => heicP || (heicP = new Promise((ok, no) => {
-    if (window.heic2any) return ok(window.heic2any);
+    if (window.HeicTo) return ok(window.HeicTo);
     const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js';
-    s.onload = () => window.heic2any ? ok(window.heic2any) : no(new Error('converter missing'));
+    s.src = 'https://cdn.jsdelivr.net/npm/heic-to@1.5.2/dist/iife/heic-to.js';
+    s.onload = () => window.HeicTo ? ok(window.HeicTo) : no(new Error('converter missing'));
     s.onerror = () => { heicP = null; no(new Error('could not load the HEIC converter (check your connection)')); };
     document.head.appendChild(s);
   }));
   async function fromHeic(file){
     const h = await loadHeic();
-    let out = await h({ blob: file, toType: 'image/jpeg', quality: .9 });
-    if (Array.isArray(out)) out = out[0];
+    const out = await h({ blob: file, type: 'image/jpeg', quality: 0.9 });
     return new File([out], 'photo.jpg', { type: 'image/jpeg' });
   }
 
@@ -20514,8 +20513,8 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   HTMLInputElement.prototype.click = function(){
     const el = this;
     if (el.type === 'file') dbg = '';
-    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix4 && typeof el.onchange === 'function' && shown()){
-      el.__slFix4 = 1; dbg = 'fix on';
+    if (el.type === 'file' && /^image\//.test(el.accept || '') && !el.isConnected && !el.__slFix5 && typeof el.onchange === 'function' && shown()){
+      el.__slFix5 = 1; dbg = 'fix on';
       const orig = el.onchange;
       el.onchange = async function(ev){
         const f = el.files && el.files[0];
