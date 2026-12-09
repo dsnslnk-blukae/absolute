@@ -20395,6 +20395,72 @@ html body #convos .convo .ub{
   try { if (typeof renderList === 'function') renderList(); } catch (e) {}
 })();
 </script>
+<!-- ===== ABSOL PATCH · Legendary charm tap animations (restored, re-render proof) =====
+     Paste at the VERY bottom of index.html, below every other patch, just before </body>.
+     Tap a charm: Treasure chest opens and closes (about 1.8 s), Trophy, Angel wings, Fireworks,
+     Galaxy, Eclipse and the sparkles also play. Works on the Slate (view mode), Charms page and pickers. -->
+<style id="chTapAnimCss">
+/* poses the animation needs (kept here so no later patch can wipe them) */
+.tb,.v4tw{transform-box:fill-box;transform-origin:center}
+.lid{transform-box:fill-box;transform-origin:0 100%}
+.gl,.cn{opacity:0}.cn{transform:translateY(8px)}
+.ga{transform-origin:32px 32px}.wl{transform-origin:30px 32px}.wr{transform-origin:34px 32px}.bs{transform-origin:32px 32px}
+.mo{transform-box:fill-box;transform-origin:center}
+
+/* foil shine on Rare+ charms (the page already sets --p and the duration per charm) */
+@keyframes v4sw{from{transform:translateX(0)}to{transform:translateX(var(--p,40px))}}
+.v4sw{animation:v4sw linear infinite}
+
+/* taps on the Slate must reach the charm in view mode; editing still works as before */
+#slBoard .v4m{pointer-events:auto}
+
+/* ---- tap animations: only run while the svg has .v4play ---- */
+@keyframes v4Lid{0%{transform:rotate(0)}22%{transform:rotate(-52deg)}72%{transform:rotate(-52deg)}100%{transform:rotate(0)}}
+@keyframes v4Coin{0%{opacity:0;transform:translateY(8px)}25%{opacity:1;transform:translateY(-2px)}70%{opacity:1;transform:translateY(-2px)}100%{opacity:0;transform:translateY(8px)}}
+@keyframes v4Glow{0%{opacity:0}25%{opacity:.9}70%{opacity:.9}100%{opacity:0}}
+@keyframes v4Trophy{0%{transform:scale(1) rotate(0)}20%{transform:scale(1.14) rotate(-8deg)}40%{transform:scale(1.14) rotate(8deg)}60%{transform:scale(1.1) rotate(-5deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes v4WingL{0%,100%{transform:rotate(0)}25%{transform:rotate(-16deg)}50%{transform:rotate(4deg)}75%{transform:rotate(-16deg)}}
+@keyframes v4WingR{0%,100%{transform:rotate(0)}25%{transform:rotate(16deg)}50%{transform:rotate(-4deg)}75%{transform:rotate(16deg)}}
+@keyframes v4Burst{0%{transform:scale(1) rotate(0)}40%{transform:scale(1.28) rotate(14deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes v4Spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes v4Moon{0%,100%{transform:translateX(0)}35%,65%{transform:translateX(7px)}}
+@keyframes v4Twinkle{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.7) rotate(45deg)}}
+
+svg.v4play .lid{animation:v4Lid 1.8s ease-in-out 1}
+svg.v4play .cn{animation:v4Coin 1.8s ease-in-out 1 both}
+svg.v4play .cn circle:nth-child(1){animation:v4Coin 1.8s ease-in-out .05s 1 both}
+svg.v4play .gl{animation:v4Glow 1.8s ease-in-out 1 both}
+svg.v4play .tb{animation:v4Trophy 1.6s ease-in-out 1}
+svg.v4play .wl{animation:v4WingL 1.6s ease-in-out 1}
+svg.v4play .wr{animation:v4WingR 1.6s ease-in-out 1}
+svg.v4play .bs{animation:v4Burst 1.5s ease-out 1}
+svg.v4play .ga{animation:v4Spin 1.8s ease-in-out 1}
+svg.v4play .mo{animation:v4Moon 1.8s ease-in-out 1}
+svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__chTapAnim) return; window.__chTapAnim = 1;
+  const HOLD = 1900;                      /* ms an animation is allowed to run before it resets */
+  const SEL = '.v4m, .tw, #chPgDlg .th, #chPgDlg .sb, #charmDlg .cho';
+  const busy = new WeakSet();
+
+  /* delegated on document: survives every re-render, so nothing can "deactivate" it */
+  document.addEventListener('click', e => {
+    const box = e.target.closest && e.target.closest(SEL);
+    if (!box) return;
+    const edit = document.getElementById('slEdit');
+    if (edit && edit.classList.contains('on') && box.closest('#slBoard')) return;   /* editing the Slate: no animation */
+    const svg = box.querySelector('svg.chs, svg');
+    if (!svg || busy.has(svg)) return;
+    if (!svg.querySelector('.lid,.tb,.wl,.wr,.bs,.ga,.mo,.v4tw')) return;           /* nothing animated in this charm */
+    busy.add(svg);
+    svg.classList.add('v4play');
+    setTimeout(() => { svg.classList.remove('v4play'); busy.delete(svg); }, HOLD);
+  }, true);
+})();
+</script>
     
 
   
