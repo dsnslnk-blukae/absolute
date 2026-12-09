@@ -21286,6 +21286,207 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   SlateDock.register('photos.cutout', () => { if (items.length >= MAX) return say('A Slate holds up to ' + MAX + ' photo stickers'); dlg.showModal(); });
 })();
 </script>
+<!-- PATCH: Photos > Photo frame with 15 shapes + film strip and border colours. Removes Photo sticker. Paste before </body> -->
+<style>
+#slBoard:has(.stk) .slEmpty{display:none!important}
+.stk{position:absolute;z-index:-1;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.28))}
+#slBoard.edit .stk{pointer-events:auto}
+.stk img{display:block;width:100%;height:auto;pointer-events:none;-webkit-user-drag:none}
+.stk.sel{outline:1.5px dashed var(--accent);outline-offset:4px;border-radius:12px}
+.stk.sel .chX,.stk.sel .chH{display:grid}
+#slStkDlg{max-height:80vh}
+#slStkDlg .pxt svg{width:44px;height:44px}
+#slStkDlg .pxg{max-height:46vh;overflow-y:auto}
+.stkCol{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}
+.stkCol button{width:34px;height:34px;padding:0;border-radius:50%!important;background:var(--c)!important;border:2px solid var(--border);box-shadow:none}
+.stkCol button.on{outline:3px solid var(--accent);outline-offset:2px}
+.stkCol button.none{background:repeating-linear-gradient(45deg,var(--surface2) 0 5px,var(--surface) 5px 10px)!important}
+.stkLbl{font-weight:700;font-size:13px;color:var(--muted);margin:6px 0 2px}
+</style>
+<script>
+(function(){
+  'use strict';
+  if (window.__slateStk) return; window.__slateStk = true;
+  const board = document.getElementById('slBoard'), editBtn = document.getElementById('slEdit');
+  if (!board || !editBtn || !window.SlateDock) return;
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const say = t => { try { toast(t); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const editing = () => editBtn.classList.contains('on');
+  const KEY = () => 'absol-slate-stk:' + me.id;
+  const MAX = 8, PX = 360, PAD = 16, EDGE = 12;
+
+  /* Shapes drawn in a 0–100 box */
+  function flower(n, R, r){
+    const pt = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return (50 + R * Math.cos(a)).toFixed(2) + ' ' + (50 + R * Math.sin(a)).toFixed(2); };
+    let d = 'M' + pt(0); for (let i = 1; i <= n; i++) d += 'A' + r + ' ' + r + ' 0 1 1 ' + pt(i); return d + 'Z';
+  }
+  function burst(n, R, r){
+    let d = ''; for (let i = 0; i < n * 2; i++){ const a = -Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (50 + q * Math.cos(a)).toFixed(2) + ' ' + (50 + q * Math.sin(a)).toFixed(2); }
+    return d + 'Z';
+  }
+  const SH = [
+    ['circle', 'Circle', 'M50 4a46 46 0 1 1 0 92a46 46 0 1 1 0-92z'],
+    ['heart', 'Heart', 'M50 90C20 68 4 52 4 32A23 23 0 0 1 50 20A23 23 0 0 1 96 32C96 52 80 68 50 90z'],
+    ['star', 'Star', 'M50 4L61.8 35.4L95.1 36.9L69 57.6L77.9 89.6L50 71L22.1 89.6L31 57.6L4.9 36.9L38.2 35.4Z'],
+    ['cloud', 'Cloud', 'M28 82C14 82 5 72 5 60C5 48 15 40 26 41C28 26 39 17 52 17C66 17 77 27 79 41C90 41 96 50 96 61C96 72 88 82 76 82Z'],
+    ['blob', 'Blob', 'M52 6C74 6 94 22 92 46C90 70 78 94 50 94C24 94 6 76 8 50C10 24 30 6 52 6Z'],
+    ['square', 'Rounded', 'M24 6H76A18 18 0 0 1 94 24V76A18 18 0 0 1 76 94H24A18 18 0 0 1 6 76V24A18 18 0 0 1 24 6Z'],
+    ['hex', 'Hexagon', 'M50 4L90 27V73L50 96L10 73V27Z'],
+    ['diamond', 'Diamond', 'M50 4L94 50L50 96L6 50Z'],
+    ['flower', 'Flower', flower(8, 30, 13)],
+    ['burst', 'Burst', burst(12, 46, 37)],
+    ['moon', 'Moon', 'M96 54A46 46 0 1 1 46 4A35.8 35.8 0 0 0 96 54Z'],
+    ['bubble', 'Speech', 'M20 8H80A14 14 0 0 1 94 22V62A14 14 0 0 1 80 76H44L24 94V76H20A14 14 0 0 1 6 62V22A14 14 0 0 1 20 8Z'],
+    ['arch', 'Arch', 'M10 94V48A40 40 0 0 1 90 48V94Z'],
+    ['oval', 'Oval', 'M50 14C78 14 96 30 96 50C96 70 78 86 50 86C22 86 4 70 4 50C4 30 22 14 50 14Z'],
+    ['leaf', 'Leaf', 'M10 90C10 40 40 10 90 10C90 60 60 90 10 90Z']
+  ];
+  /* Border colours ('none' = no edge). The last pick is remembered. */
+  const COLS = [['#ffffff', 'White'], ['#1f1f24', 'Black'], ['#ffb3cc', 'Pink'], ['#ffe27a', 'Yellow'], ['#a8e6c3', 'Mint'], ['#b9dcff', 'Sky'], ['#cdbfff', 'Lavender'], ['#f5c04a', 'Gold'], ['#ef5350', 'Red'], ['none', 'No border']];
+  const CK = 'absol-stk-edge';
+  let edge = '#ffffff'; try { edge = localStorage.getItem(CK) || edge; } catch (e) {}
+
+  let items = [], sel = null, loadedFor = null;
+  const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(items)); return true; } catch (e) { return false; } };
+
+  /* ---------- make the sticker image: photo cut to shape with a white edge ---------- */
+  async function cut(file, d, col){
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const c = mk('canvas'); c.width = c.height = PX;
+      const x = c.getContext('2d'), sc = (PX - 2 * PAD) / 100, p = new Path2D(d);
+      x.translate(PAD, PAD); x.scale(sc, sc);
+      if (col !== 'none'){ x.lineJoin = 'round'; x.lineWidth = 2 * EDGE / sc; x.strokeStyle = x.fillStyle = col; x.stroke(p); x.fill(p); }
+      x.clip(p);
+      const s = Math.min(img.naturalWidth, img.naturalHeight);
+      x.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 100, 100);
+      let out = c.toDataURL('image/webp', .82);
+      if (out.indexOf('data:image/webp') !== 0) out = c.toDataURL('image/png');
+      return out;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  /* ---------- board layer ---------- */
+  const place = (el, it) => {
+    el.style.left = it.x * 100 + '%'; el.style.top = it.y * 100 + '%'; el.style.width = it.s * 100 + '%';
+    el.style.transform = 'translate(-50%,-50%) rotate(' + (it.r || 0) + 'deg)';
+  };
+  function build(it){
+    const d = mk('div', 'stk'); d.dataset.id = it.id;
+    const im = mk('img'); im.src = it.src; im.draggable = false; im.alt = '';
+    const xb = mk('button', 'chX', '×'), hb = mk('button', 'chH'); xb.type = hb.type = 'button';
+    xb.onpointerdown = e => e.stopPropagation();
+    xb.onclick = e => { e.stopPropagation(); items = items.filter(i => i.id !== it.id); sel = null; draw(); save(); };
+    hb.onpointerdown = e => scaleStart(e, it, d);
+    d.append(im, xb, hb); place(d, it);
+    d.addEventListener('pointerdown', e => {
+      if (!editing() || e.target.closest('.chX,.chH')) return;
+      select(it.id); moveStart(e, d, it);
+    });
+    return d;
+  }
+  function draw(){
+    board.querySelectorAll('.stk').forEach(d => d.remove());
+    items.forEach(it => board.appendChild(build(it)));
+    select(sel && items.some(i => i.id === sel) ? sel : null);
+  }
+  function select(id){
+    sel = editing() ? id : null;
+    board.querySelectorAll('.stk').forEach(d => d.classList.toggle('sel', d.dataset.id === sel));
+  }
+  function frac(e){ const r = board.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+  function moveStart(e, d, it){
+    e.preventDefault(); const p0 = frac(e), x0 = it.x, y0 = it.y;
+    try { d.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => { const p = frac(ev); it.x = clamp(x0 + p[0] - p0[0], .03, .97); it.y = clamp(y0 + p[1] - p0[1], .05, .97); place(d, it); };
+    const up = () => { d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); save(); };
+    d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
+  }
+  function scaleStart(e, it, d){
+    e.preventDefault(); e.stopPropagation();
+    const h = e.currentTarget, rc = d.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2;
+    const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1, a0 = Math.atan2(e.clientY - cy, e.clientX - cx), s0 = it.s, r0 = it.r || 0;
+    try { h.setPointerCapture(e.pointerId); } catch (er) {}
+    const mv = ev => {
+      it.s = clamp(s0 * Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0, .1, .9);
+      it.r = Math.round(r0 + (Math.atan2(ev.clientY - cy, ev.clientX - cx) - a0) * 180 / Math.PI);
+      place(d, it);
+    };
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  }
+  board.addEventListener('pointerdown', e => { if (editing() && !e.target.closest('.stk')) select(null); });
+  new MutationObserver(() => select(sel)).observe(editBtn, { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- shape picker ---------- */
+  const dlg = mk('dialog'); dlg.id = 'slStkDlg'; dlg.className = 'abSheet';
+  const colRow = mk('div', 'stkCol'), grid = mk('div', 'pxg'), cl = mk('button', 'ghost', 'Close'), row = mk('div', 'row');
+  cl.onclick = () => dlg.close(); row.append(cl);
+  dlg.append(mk('h2', '', 'Photo frame'), mk('p', 'hint', 'Pick a border colour and a frame, then choose a photo.'), mk('div', 'stkLbl', 'Border'), colRow, mk('div', 'stkLbl', 'Frame'), grid, row);
+  document.body.appendChild(dlg);
+  SH.forEach(([k, n, d]) => {
+    const t = mk('button', 'pxt'); t.type = 'button';
+    t.insertAdjacentHTML('beforeend', '<svg viewBox="-6 -6 112 112"><path d="' + d + '" fill="var(--accent)" stroke-width="6" stroke-linejoin="round"/></svg>');
+    t.append(document.createTextNode(n));
+    t.onclick = () => { dlg.close(); pick(d); };
+    grid.append(t);
+  });
+  function paintCols(){
+    [].forEach.call(colRow.children, b => b.classList.toggle('on', b.dataset.c === edge));
+    grid.querySelectorAll('path').forEach(p => p.setAttribute('stroke', edge === 'none' ? 'transparent' : edge));
+  }
+  COLS.forEach(([c, n]) => {
+    const b = mk('button', c === 'none' ? 'none' : ''); b.type = 'button'; b.dataset.c = c; b.title = n; b.setAttribute('aria-label', n);
+    if (c !== 'none') b.style.setProperty('--c', c);
+    b.onclick = () => { edge = c; try { localStorage.setItem(CK, c); } catch (e) {} paintCols(); };
+    colRow.append(b);
+  });
+  /* Film strip has no shape, so it keeps using the app's own film frame */
+  const film = mk('button', 'pxt'); film.type = 'button';
+  film.append(mk('b', '', '🎞️'), document.createTextNode('Film strip'));
+  film.onclick = () => {
+    dlg.close();
+    const o = [].find.call(document.querySelectorAll('#slPhotoDlg .pxt'), b => /Film strip/.test(b.textContent));
+    if (o) o.click(); else say('Film strip isn’t ready yet');
+  };
+  grid.append(film);
+  paintCols();
+  function pick(d){
+    if (items.length >= MAX) return say('A Slate holds up to ' + MAX + ' framed photos');
+    const f = mk('input'); f.type = 'file'; f.accept = 'image/*';
+    f.onchange = () => {
+      const file = f.files && f.files[0]; if (!file) return;
+      cut(file, d, edge).then(src => {
+        const it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), src, x: rnd(.4, .6), y: rnd(.35, .55), s: .36, r: Math.round(rnd(-10, 10)) };
+        items.push(it);
+        if (!save()){ items.pop(); return say('Not enough storage space for that'); }
+        draw(); select(it.id); say('Photo added');
+      }).catch(() => say('Could not read that photo'));
+    };
+    f.click();
+  }
+
+  /* ---------- load per account ---------- */
+  setInterval(() => {
+    if (typeof me !== 'undefined' && me && loadedFor !== me.id){
+      loadedFor = me.id;
+      try { items = JSON.parse(localStorage.getItem(KEY()) || '[]'); if (!Array.isArray(items)) items = []; } catch (e) { items = []; }
+      draw();
+    }
+  }, 1000);
+
+  SlateDock.register('photos.frame', () => dlg.showModal());
+
+  /* Remove the Photo sticker tile from Photos */
+  const cat = document.getElementById('slCatDlg');
+  if (cat) new MutationObserver(() => {
+    cat.querySelectorAll('.opt').forEach(b => { if (/Photo sticker/.test(b.textContent)) b.remove(); });
+  }).observe(cat, { childList: true, subtree: true });
+})();
+</script>
 
   
 </body>
