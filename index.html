@@ -20345,6 +20345,44 @@ html body #absBoot .cv .cb.t{height:36px;width:60px;border-radius:20px 20px 20px
   };
 })();
 </script>
+<!-- ===== Absol patch: newest chat on top (only pinned stay above) + clearer unread badge =====
+     Paste at the very end of index.html (just before </body>). -->
+<style>
+/* unread badge: the generic ".convo span" rule was turning its number muted blue */
+html body #convos .convo .ub{
+  display:grid;place-items:center;min-width:26px;height:26px;padding:0 8px;box-sizing:border-box;
+  border-radius:13px;background:var(--accent);color:var(--accent-text)!important;opacity:1!important;
+  font-size:13px;font-weight:800;line-height:1;text-shadow:none;overflow:visible;
+  box-shadow:0 0 0 2px var(--surface)
+}
+</style>
+<script>
+(function(){
+  if (window.__absRecencyOrder) return; window.__absRecencyOrder = true;
+  /* Chat list order = pinned first, then most recent message. Favorites no longer
+     jump above newer chats (they keep their star). Every ordering of the chat list in
+     the app goes through Array.sort with a comparator that reads "favorite"/".fav";
+     for those sorts only, the favorite flag is ignored, so all of them agree again. */
+  var nativeSort = Array.prototype.sort;
+  Array.prototype.sort = function(cmp){
+    if (typeof cmp !== 'function' || this.length < 2) return nativeSort.apply(this, arguments);
+    var src, a0 = this[0];
+    try { src = Function.prototype.toString.call(cmp); } catch (e) { return nativeSort.apply(this, arguments); }
+    if (!a0 || typeof a0 !== 'object' || !a0.kind || !a0.id || !/favorite|\.fav\b/.test(src)) return nativeSort.apply(this, arguments);
+    var saved = [];
+    try {
+      this.forEach(function(o){ if (o && 'fav' in o) o.fav = 0; });
+      [typeof settings !== 'undefined' ? settings : null, typeof gset !== 'undefined' ? gset : null].forEach(function(map){
+        if (!map) return;
+        Object.keys(map).forEach(function(k){ var v = map[k]; if (v && v.favorite){ saved.push(v); v.favorite = false; } });
+      });
+    } catch (e) {}
+    try { return nativeSort.apply(this, arguments); }
+    finally { saved.forEach(function(v){ v.favorite = true; }); }
+  };
+  try { if (typeof renderList === 'function') renderList(); } catch (e) {}
+})();
+</script>
 
   
 </body>
