@@ -20551,7 +20551,87 @@ svg.v4play .v4tw{animation:v4Twinkle 1.2s ease-in-out 2}
   }
 })();
 </script>
-
+<style>
+.bub.d-pill{border-radius:99cqw;padding:6cqw 11cqw}
+.bub.d-pill::after{left:16cqw;width:5cqw;height:5cqw;bottom:-2cqw}
+.bub.d-think{border-radius:50%;padding:11cqw 13cqw}
+.bub.d-think::after{left:13cqw;bottom:-7cqw;width:7cqw;height:7cqw;border-radius:50%;transform:none}
+.bub.d-think::before{content:"";position:absolute;z-index:-1;left:7cqw;bottom:-12cqw;width:4cqw;height:4cqw;border-radius:50%;background:var(--bb)}
+.bub.d-shout{aspect-ratio:1.25;padding:14cqw 15cqw;border-radius:0;clip-path:polygon(50% 0%,59% 11%,72% 5%,75% 19%,89% 19%,86% 33%,99% 39%,90% 50%,99% 61%,86% 67%,89% 81%,75% 81%,72% 95%,59% 89%,50% 100%,41% 89%,28% 95%,25% 81%,11% 81%,14% 67%,1% 61%,10% 50%,1% 39%,14% 33%,11% 19%,25% 19%,28% 5%,41% 11%)}
+.bub.d-shout::after,.bub.d-banner::after,.bub.d-heart::after{display:none}
+.bub.d-comic{border-radius:3cqw;border:1.2cqw solid var(--bf);box-shadow:2cqw 2cqw 0 var(--bf)}
+.bub.d-comic::after{border:solid var(--bf);border-width:0 1.2cqw 1.2cqw 0;border-radius:0;bottom:-4cqw}
+.bub.d-sharp{border-radius:1cqw}
+.bub.d-sharp::after{border-radius:0}
+.bub.d-banner{border-radius:0;padding:6cqw 13cqw;clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)}
+.bub.d-heart{aspect-ratio:1.1;padding:20cqw 18cqw 24cqw;font-size:8cqw;border-radius:0;clip-path:polygon(50% 30%,53% 21%,60% 14%,70% 9%,82% 10%,93% 17%,99% 28%,99% 40%,93% 52%,82% 63%,70% 73%,60% 83%,53% 91%,50% 97%,47% 91%,40% 83%,30% 73%,18% 63%,7% 52%,1% 40%,1% 28%,7% 17%,18% 10%,30% 9%,40% 14%,47% 21%)}
+#bubDlg .bdLine{display:flex;flex:none;margin:0 0 8px}
+#bubDlg .bdLine input{flex:1;min-width:0;width:auto}
+.bdp{display:flex;flex-direction:column;gap:16px;padding:14px 10px 10px;background:var(--surface2);color:inherit;box-shadow:none;text-align:center;border-radius:var(--o-md,18px)!important}
+.bdp .cq{container-type:inline-size;width:100%}
+.bdp small{font-size:11px;font-weight:700;color:var(--muted)}
+.bdp.on{outline:2px solid var(--accent);outline-offset:-2px}
+</style>
+<script>
+(function(){
+  'use strict';
+  const dlg = document.getElementById('bubDlg'), board = document.getElementById('slBoard'), open = document.getElementById('bubbleOpen');
+  if (!dlg || !board || !open || dlg.__bd) return; dlg.__bd = 1;
+  const DES = [['', 'Speech'], ['pill', 'Pill'], ['think', 'Thought'], ['shout', 'Shout'], ['comic', 'Comic'], ['sharp', 'Sharp'], ['banner', 'Banner'], ['heart', 'Heart']];
+  const COL = ['a', 'y', 'p', 'm', 's', 'l', 'o', 'w'];
+  let des = '', col = 'y', typed = false;
+  const oInp = dlg.querySelector('input'), oLine = oInp.closest('.nc-line');
+  oLine.style.display = 'none';
+  dlg.querySelectorAll('.cht,.bgrid,:scope > .row').forEach(n => n.remove());
+  const hint = dlg.querySelector(':scope > .hint'); if (hint) hint.textContent = 'Type, then pick a design and colour';
+  const inp = el('input', { placeholder: 'Type your words', maxLength: 60, autocomplete: 'off' });
+  const grid = el('div', { className: 'bgrid' });
+  const sw = el('div', { className: 'nsw', style: 'flex:none;flex-wrap:wrap;margin:10px 0 0' }, ...COL.map(c => {
+    const b = el('button', { type: 'button', className: 'nsb b-' + c, onclick: () => { col = c; paint(); } });
+    b.style.background = 'var(--bb)'; b.setAttribute('aria-label', 'Colour'); return b;
+  }));
+  function paint(){
+    const t = inp.value.trim() || 'Your words';
+    grid.replaceChildren(...DES.map(([d, n]) => {
+      const b = el('button', { type: 'button', className: 'bdp' + (d === des ? ' on' : ''), onclick: () => { des = d; paint(); } });
+      const w = el('div', { className: 'cq' }), x = el('div', { className: 'bub b-' + col + (d ? ' d-' + d : '') });
+      x.textContent = t; w.append(x); b.append(w, el('small', { textContent: n })); return b;
+    }));
+    [...sw.children].forEach((b, i) => b.classList.toggle('on', COL[i] === col));
+  }
+  const MK = () => 'absol-slate-bd:' + (typeof me !== 'undefined' && me ? me.id : '');
+  const get = () => { try { return JSON.parse(localStorage.getItem(MK()) || '{}'); } catch { return {}; } };
+  function apply(){
+    const m = get();
+    board.querySelectorAll('.txm').forEach(d => {
+      const b = d.querySelector('.bub'), v = b && m[d.dataset.id]; if (!v) return;
+      [...b.classList].forEach(x => { if (/^[bd]-/.test(x)) b.classList.remove(x); });
+      b.classList.add('b-' + v.c); if (v.d) b.classList.add('d-' + v.d);
+    });
+  }
+  function add(){
+    const t = inp.value.trim(); if (!t) return toast('Type your words first');
+    let c = col, d = des;
+    if (!typed){
+      const s = board.querySelector('.txm.sel .bub');
+      if (s && s.textContent === t){ const k = [...s.classList]; c = (k.find(x => /^b-/.test(x)) || 'b-y').slice(2); d = (k.find(x => /^d-/.test(x)) || '').slice(2); }
+    }
+    const before = new Set([...board.querySelectorAll('.txm')].map(x => x.dataset.id));
+    oInp.value = t; oInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const nu = [...board.querySelectorAll('.txm')].find(x => !before.has(x.dataset.id)); if (!nu) return;
+    const m = get(); m[nu.dataset.id] = { c, d };
+    try { localStorage.setItem(MK(), JSON.stringify(m)); } catch {}
+    apply();
+  }
+  inp.addEventListener('input', () => { typed = true; paint(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+  open.addEventListener('click', () => { typed = false; inp.value = ''; paint(); });
+  oLine.before(el('div', { className: 'bdLine' }, inp), grid, sw);
+  dlg.append(el('div', { className: 'row' }, el('button', { className: 'ghost', textContent: 'Close', onclick: () => dlg.close() }), el('button', { textContent: 'Add bubble', onclick: add })));
+  new MutationObserver(apply).observe(board, { childList: true });
+  paint(); apply();
+})();
+</script>
 
 
     
