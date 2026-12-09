@@ -19387,7 +19387,152 @@ console.log('[Absol] Notes patch 2C ready.');
   } catch (e) {}
 })();
 </script>
+<!-- ===== Calls panel · Patch 1 (Favorites, Missed, Call number, New contact). Paste at the very end, just before </body> ===== -->
+<style id="abs-cp1-style">
+.cp-row{display:flex;align-items:center;gap:10px;padding:7px 0}
+.cp-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-act{display:flex;gap:6px;flex:none}
+.cp-act .iconbtn{width:38px;height:38px;border-radius:14px;display:flex;align-items:center;justify-content:center;border:0}
+.cp-act .iconbtn svg{width:20px;height:20px}
+.cp-h{margin:16px 0 2px;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.cp-p{margin:0 0 6px;color:var(--muted);font-size:13px}
+.cp-pill{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px;background:var(--surface2);color:var(--accent);font-weight:700;font-size:14px}
+.cp-pill svg{width:18px;height:18px}
+.cp-line{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cp-fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 12px 4px;padding:6px 6px 6px 14px;border-radius:var(--o-md,16px);background:var(--surface2);color:var(--text);font-size:13px;font-weight:700}
+.cp-fbar button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--accent);color:var(--accent-text);display:flex;align-items:center;justify-content:center}
+.cp-fbar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.cp-empty{padding:28px 16px;text-align:center;color:var(--muted)}
+</style>
+<script>
+(function(){
+var G = function(id){ return document.getElementById(id); };
+var P = {
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',
+  video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.5l5-3v9l-5-3"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+  star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>'
+};
+var svg = function(k, fill){ return '<svg viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + P[k] + '</svg>'; };
+function kill(){ requestAnimationFrame(function(){ [].forEach.call(document.querySelectorAll('.ad-toast'), function(n){ n.remove(); }); }); }
+function ibtn(k, label, fn, fill){ var b = el('button', { type: 'button', className: 'iconbtn' }); b.innerHTML = svg(k, fill); b.setAttribute('aria-label', label); b.onclick = fn; return b; }
+function pill(k, text, fn){ var b = el('button', { type: 'button', className: 'cp-pill' }); b.innerHTML = svg(k); b.append(text); b.onclick = fn; return b; }
+function startCall(dlg, id, video){ if (dlg) dlg.close(); if (window.AbsolCall) window.AbsolCall.start(id, video); else toast('Calls aren’t ready yet'); }
 
+/* ---------- 1. swap "Shared slates" for "Favorites" in the Calls panel ---------- */
+var sw = 0;
+function swap(){
+  [].forEach.call(document.querySelectorAll('#absTabs .ad-grid > button'), function(b){
+    var lab = b.children[1]; if (!lab || lab.textContent.trim() !== 'Shared slates') return;
+    b.children[0].innerHTML = '<svg class="i" viewBox="0 0 24 24">' + P.star + '</svg>';
+    lab.textContent = 'Favorites';
+  });
+}
+new MutationObserver(function(){ clearTimeout(sw); sw = setTimeout(swap, 30); }).observe(document.body, { childList: true, subtree: true });
+swap();
+
+/* ---------- 2. Favorites ---------- */
+var fdlg = el('dialog', { id: 'absCpFav' }); document.body.appendChild(fdlg);
+function person(id, btns){
+  return el('div', { className: 'cp-row' }, avatar((profiles[id] || {}).username), el('div', { className: 'cp-nm' }, el('b', { textContent: dname(id) })), el('div', { className: 'cp-act' }, btns));
+}
+function peers(){
+  var s = {}; try { chatIds().forEach(function(i){ s[i] = 1; }); } catch (e) {}
+  Object.keys(settings || {}).forEach(function(i){ s[i] = 1; });
+  return Object.keys(s).filter(function(i){ return i !== me.id && profiles[i] && !st(i).blocked; })
+    .sort(function(a, b){ return dname(a).localeCompare(dname(b)); });
+}
+function setFav(id, v){ return setSetting(id, { favorite: v }).then(function(ok){ if (ok){ try { renderList(); } catch (e) {} paintFav(); } }); }
+function paintFav(){
+  var all = peers(), fav = all.filter(function(i){ return st(i).favorite; }), rest = all.filter(function(i){ return !st(i).favorite; });
+  var kids = [el('h2', { textContent: 'Favorites' })];
+  if (fav.length){
+    fav.forEach(function(id){
+      kids.push(person(id, [ibtn('star', 'Remove from favorites', function(){ setFav(id, false); }, true), ibtn('phone', 'Voice call', function(){ startCall(fdlg, id, false); }), ibtn('video', 'Video call', function(){ startCall(fdlg, id, true); })]));
+    });
+  } else kids.push(el('div', { className: 'cp-empty', textContent: 'No favorites yet. Add people below for one-tap calling.' }));
+  if (rest.length){
+    kids.push(el('div', { className: 'cp-h', textContent: 'Add from your chats' }));
+    rest.forEach(function(id){ kids.push(person(id, [ibtn('star', 'Add to favorites', function(){ setFav(id, true); })])); });
+  }
+  kids.push(el('div', { className: 'row', style: 'margin-top:12px' }, el('button', { className: 'ghost', textContent: 'Close', onclick: function(){ fdlg.close(); } })));
+  fdlg.replaceChildren.apply(fdlg, kids);
+}
+function openFav(){ paintFav(); if (!fdlg.open) fdlg.showModal(); }
+
+/* ---------- 3. Call number / New contact (by username) ---------- */
+var ddlg = el('dialog', { id: 'absCpDial' }); document.body.appendChild(ddlg);
+async function findUser(raw, msg){
+  var u = (raw || '').trim().toLowerCase().replace(/^@/, '');
+  msg.textContent = '';
+  if (!u){ msg.textContent = 'Enter a username'; return null; }
+  if (u === me.username){ msg.textContent = 'That’s you'; return null; }
+  var r = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+  if (!r.data){ msg.textContent = 'User not found'; return null; }
+  profiles[r.data.id] = r.data; return r.data;
+}
+function openDial(mode){
+  var call = mode === 'call';
+  var inp = el('input', { placeholder: 'Their username', autocapitalize: 'off', autocomplete: 'off' });
+  var msg = el('div', { className: 'hint', style: 'color:var(--danger);margin-top:8px;min-height:1em' });
+  var res = el('div');
+  var kids = [el('h2', { textContent: call ? 'Call number' : 'New contact' }),
+    el('p', { className: 'cp-p', textContent: call ? 'Absol uses usernames instead of phone numbers.' : 'Find someone by their exact username.' }), inp];
+  if (call){
+    kids.push(el('div', { className: 'cp-line' },
+      pill('phone', 'Voice', async function(){ var u = await findUser(inp.value, msg); if (u) startCall(ddlg, u.id, false); }),
+      pill('video', 'Video', async function(){ var u = await findUser(inp.value, msg); if (u) startCall(ddlg, u.id, true); })));
+  } else {
+    var find = async function(){
+      res.replaceChildren(); var u = await findUser(inp.value, msg); if (!u) return;
+      res.replaceChildren(person(u.id, [ibtn('chat', 'Message', function(){ ddlg.close(); openChat(u.id); }), ibtn('phone', 'Voice call', function(){ startCall(ddlg, u.id, false); }), ibtn('video', 'Video call', function(){ startCall(ddlg, u.id, true); })]));
+    };
+    kids.push(el('div', { className: 'cp-line' }, pill('chat', 'Find', find)));
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') find(); });
+  }
+  if (call) inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') kids[3].children[0].click(); });
+  kids.push(msg, res, el('div', { className: 'row', style: 'margin-top:12px' }, el('button', { className: 'ghost', textContent: 'Cancel', onclick: function(){ ddlg.close(); } })));
+  ddlg.replaceChildren.apply(ddlg, kids); ddlg.showModal(); setTimeout(function(){ inp.focus(); }, 80);
+}
+
+/* ---------- 4. Missed filter on the call list ---------- */
+var M = false, ob = null;
+function callList(){ var c = G('cardCalls'); return c && c.children[1] ? c.children[1] : null; }
+function applyMissed(){
+  var list = callList(); if (!list) return;
+  if (ob) ob.disconnect();
+  var old = list.querySelector('.cp-fbar'); if (old) old.remove();
+  var old2 = list.querySelector('.cp-empty'); if (old2) old2.remove();
+  var rows = [].slice.call(list.querySelectorAll(':scope > .callrow'));
+  if (!M || !rows.length){ rows.forEach(function(r){ r.style.display = ''; }); }
+  else {
+    var n = 0;
+    rows.forEach(function(r){ var miss = !!r.querySelector('.miss'); r.style.display = miss ? '' : 'none'; if (miss) n++; });
+    var bar = el('div', { className: 'cp-fbar' }, el('span', { textContent: n ? 'Missed · ' + n : 'No missed calls' }));
+    var x = el('button', { type: 'button' }); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; x.setAttribute('aria-label', 'Clear filter');
+    x.onclick = function(){ M = false; applyMissed(); };
+    bar.append(x); list.insertBefore(bar, list.firstChild);
+  }
+  if (ob) ob.observe(list, { childList: true });
+}
+function toggleMissed(){
+  var list = callList(); if (!list) return;
+  if (!ob) ob = new MutationObserver(function(){ if (M) applyMissed(); });
+  M = !M; applyMissed();
+  if (M && list.scrollTo) list.scrollTo(0, 0);
+}
+
+/* ---------- wiring ---------- */
+document.addEventListener('absol:dock-action', function(e){
+  var d = e.detail || {}; if (d.panel !== 'calls') return;
+  if (d.id === 'shared'){ openFav(); kill(); }          /* the old "Shared slates" slot is now Favorites */
+  else if (d.id === 'number'){ openDial('call'); kill(); }
+  else if (d.id === 'contact'){ openDial('contact'); kill(); }
+  else if (d.id === 'missed'){ toggleMissed(); kill(); }
+});
+console.log('[Absol] Calls panel patch 1 ready.');
+})();
+</script>
   
 </body>
 </html>
