@@ -21709,7 +21709,19 @@ canvas.dwCv{touch-action:none;border-radius:var(--o-md,14px);background:var(--su
   }, 1000);
 })();
 </script>
-   
+ <!-- FIX: Text sheet colour rows + Text icon in Create -->
+<style>
+#slTxDlg .sw{width:auto;height:auto;border-radius:0;padding:0;flex:initial;transition:none;background:none!important;display:flex;flex-wrap:wrap;gap:9px}
+#slTxDlg .sw::after{content:none!important;display:none!important}
+</style>
+<script>
+(function(){
+  var cat = document.getElementById('slCatDlg'); if (!cat) return;
+  var ic = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px;stroke-width:1.7"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>';
+  function fix(){ [].forEach.call(cat.querySelectorAll('.slTxOpt>b'), function(b){ if (!b.querySelector('svg')) b.innerHTML = ic; }); }
+  new MutationObserver(fix).observe(cat, { childList: true, subtree: true }); fix();
+})();
+  </script>  
 
   
 </body>
