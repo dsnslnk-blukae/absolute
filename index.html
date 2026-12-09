@@ -19706,7 +19706,84 @@ document.addEventListener('absol:dock-action', function(e){
 console.log('[Absol] Calls panel patch 2 ready.');
 })();
 </script>
+<!-- ===== Patch 3 · Calls dialogs in the app's own sheet design + no auto keyboard. Paste at the very end, after Patches 1 and 2, just before </body> ===== -->
+<style id="abs-cp3-style">
+html body dialog.abSheet[id^="absCp"]{height:auto!important;max-height:min(86vh,640px)!important;max-height:min(86dvh,640px)!important}
+html body dialog.abSheet[id^="absCp"]>*{flex:none}
+dialog[id^="absCp"] .cp-p{margin:0 0 10px;color:var(--muted);font-size:13px;line-height:1.4}
+dialog[id^="absCp"] input,dialog[id^="absCp"] select{width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--o-md,14px);background:var(--surface2);color:var(--text);font:inherit;font-size:15px}
+dialog[id^="absCp"] .cp-h{margin:16px 0 2px;font-size:13px;font-weight:800;color:var(--accent);text-transform:none;letter-spacing:0}
+dialog[id^="absCp"] .cp-row{margin-top:8px;padding:8px 8px 8px 10px;border-radius:18px;background:var(--surface2)}
+dialog[id^="absCp"] .cp-act .iconbtn{background:var(--surface);color:var(--accent)}
+dialog[id^="absCp"] .cp-line{gap:8px;margin-top:12px}
+dialog[id^="absCp"] .cp-pill{flex:1 1 0;justify-content:center;padding:12px 16px;background:var(--accent);color:var(--accent-text)}
+dialog[id^="absCp"] .cp-empty{padding:22px 12px;border-radius:18px;background:var(--surface2)}
+dialog[id^="absCp"] .cp-big{font-size:20px;margin:2px 0 4px}
+</style>
+<script>
+(function(){
+if (window.__cp3) return; window.__cp3 = 1;
 
+/* ---------- 1. Calls dialogs use the app's own sheet design (rounded sheet, X at the top right) ---------- */
+var IDS = ['absCpFav', 'absCpDial', 'absCpLink', 'absCpSched', 'absCpIncoming', 'absCpRemind'];
+function tidy(d){
+  [].forEach.call(d.querySelectorAll(':scope>.row>button.ghost'), function(b){ if (/^cancel$/i.test(b.textContent.trim())) b.textContent = 'Close'; });
+  [].forEach.call(d.children, function(c){ if (c.tagName === 'P' && c.classList.contains('cp-p')) c.classList.add('hint'); });
+}
+function upgrade(){
+  var kick = false;
+  IDS.forEach(function(id){
+    var d = document.getElementById(id); if (!d) return;
+    if (!d.classList.contains('abSheet')){ d.classList.add('abSheet'); kick = true; }
+    if (!d.__cp3){ d.__cp3 = 1; new MutationObserver(function(){ tidy(d); }).observe(d, { childList: true }); }
+    tidy(d);
+  });
+  if (kick){ var t = document.createElement('i'); t.hidden = true; document.body.appendChild(t); t.remove(); }  /* wakes the Slate X-button scanner */
+}
+upgrade(); setTimeout(upgrade, 600);
+
+/* ---------- 2. No automatic keyboard: it opens only after you tap an input yourself ---------- */
+var tapEl = null, tapT = 0, lastBlur = 0;
+var coarse = function(){ try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
+function isText(e){
+  if (!e || !e.tagName) return false;
+  if (e.tagName === 'TEXTAREA') return true;
+  if (e.tagName === 'INPUT') return /^(text|search|email|password|tel|url|number)$/.test(e.type);
+  return !!e.isContentEditable;
+}
+document.addEventListener('pointerdown', function(e){ tapEl = e.target; tapT = Date.now(); }, true);
+document.addEventListener('focusout', function(e){ if (isText(e.target)) lastBlur = Date.now(); }, true);
+function allowed(el){
+  if (isText(document.activeElement)) return true;                 /* keyboard is already open */
+  if (Date.now() - lastBlur < 700) return true;                    /* e.g. tapping Send keeps the keyboard up */
+  if (tapEl && Date.now() - tapT < 800){                           /* you tapped this very input (or its label) */
+    if (el.contains(tapEl)) return true;
+    var lb = tapEl.closest && tapEl.closest('label'); if (lb && lb.contains(el)) return true;
+  }
+  return false;
+}
+var nativeFocus = HTMLElement.prototype.focus;
+HTMLElement.prototype.focus = function(){
+  if (coarse() && isText(this) && !allowed(this)) return;
+  return nativeFocus.apply(this, arguments);
+};
+['showModal', 'show'].forEach(function(m){
+  var orig = HTMLDialogElement.prototype[m]; if (!orig) return;
+  HTMLDialogElement.prototype[m] = function(){
+    var r = orig.apply(this, arguments);
+    if (coarse()){
+      var a = document.activeElement;
+      if (a && a !== this && this.contains(a) && isText(a)){
+        a.blur();
+        try { this.setAttribute('tabindex', '-1'); nativeFocus.call(this, { preventScroll: true }); } catch (e) {}
+      }
+    }
+    return r;
+  };
+});
+console.log('[Absol] Patch 3 ready (sheet dialogs, no auto keyboard).');
+})();
+</script>
   
 </body>
 </html>
