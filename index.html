@@ -19370,7 +19370,23 @@ run();
 console.log('[Absol] Notes patch 2C ready.');
 })();
 </script>
-
+<script>
+/* Patch: ask about an ended merged Slate only once per device */
+(function(){
+  var K = 'mg-arch-asked', LK = 'absol-mg-arch-asked';
+  try {
+    var P = Storage.prototype, get = P.getItem, set = P.setItem;
+    P.getItem = function(k){
+      if (this === window.sessionStorage && k === K) return get.call(window.localStorage, LK);
+      return get.apply(this, arguments);
+    };
+    P.setItem = function(k, v){
+      if (this === window.sessionStorage && k === K) return set.call(window.localStorage, LK, v);
+      return set.apply(this, arguments);
+    };
+  } catch (e) {}
+})();
+</script>
 
   
 </body>
