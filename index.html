@@ -19533,6 +19533,180 @@ document.addEventListener('absol:dock-action', function(e){
 console.log('[Absol] Calls panel patch 1 ready.');
 })();
 </script>
+ <!-- ===== Calls panel · Patch 2 (Call link + Schedule). Paste at the very end, after Patch 1, just before </body> ===== -->
+<style id="abs-cp2-style">
+.cp-input{width:100%;box-sizing:border-box;margin-top:8px}
+.cp-ro{font-size:13px;color:var(--text)}
+.cp-sub{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.cp-due{color:var(--danger)}
+.cp-big{font-size:17px;font-weight:800;margin:4px 0 2px}
+</style>
+<script>
+(function(){
+var P = {
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',
+  video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.5l5-3v9l-5-3"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
+  share:'<circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.3 10.8l7.4-3.6M8.3 13.2l7.4 3.6"/>'
+};
+var svg = function(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + P[k] + '</svg>'; };
+function kill(){ requestAnimationFrame(function(){ [].forEach.call(document.querySelectorAll('.ad-toast'), function(n){ n.remove(); }); }); }
+function ibtn(k, label, fn){ var b = el('button', { type: 'button', className: 'iconbtn' }); b.innerHTML = svg(k); b.setAttribute('aria-label', label); b.onclick = fn; return b; }
+function pill(k, text, fn){ var b = el('button', { type: 'button', className: 'cp-pill' }); b.innerHTML = svg(k); b.append(text); b.onclick = fn; return b; }
+function ready(){ return typeof me !== 'undefined' && me; }
+function startCall(dlg, id, video){ if (dlg && dlg.open) dlg.close(); if (window.AbsolCall) window.AbsolCall.start(id, video); else toast('Calls aren’t ready yet'); }
+function nameOf(id, fallback){ return profiles[id] ? dname(id) : (fallback || 'Unknown'); }
+function when(t){ return new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+function person(id, nm, btns){ return el('div', { className: 'cp-row' }, avatar((profiles[id] || {}).username || nm), el('div', { className: 'cp-nm' }, el('b', { textContent: nameOf(id, nm) })), el('div', { className: 'cp-act' }, btns)); }
+async function findUser(raw, msg){
+  var u = (raw || '').trim().toLowerCase().replace(/^@/, ''); msg.textContent = '';
+  if (!u){ msg.textContent = 'Enter a username'; return null; }
+  if (u === me.username){ msg.textContent = 'That’s you'; return null; }
+  var r = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+  if (!r.data){ msg.textContent = 'User not found'; return null; }
+  profiles[r.data.id] = r.data; return r.data;
+}
+function peers(){
+  var s = {}; try { chatIds().forEach(function(i){ s[i] = 1; }); } catch (e) {}
+  Object.keys(settings || {}).forEach(function(i){ s[i] = 1; });
+  return Object.keys(s).filter(function(i){ return i !== me.id && profiles[i] && !st(i).blocked; })
+    .sort(function(a, b){ return (st(b).favorite ? 1 : 0) - (st(a).favorite ? 1 : 0) || dname(a).localeCompare(dname(b)); });
+}
+
+/* ================= CALL LINK ================= */
+function myLink(){ return location.origin + location.pathname + '?call=' + encodeURIComponent(me.username); }
+var ldlg = el('dialog', { id: 'absCpLink' }); document.body.appendChild(ldlg);
+function openLink(){
+  var url = myLink(), inp = el('input', { className: 'cp-input', value: url, readOnly: true });
+  inp.onfocus = function(){ inp.select(); };
+  var copy = function(){
+    var done = function(){ toast('Link copied'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function(){ inp.select(); document.execCommand('copy'); done(); });
+    else { inp.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Press and hold to copy'); } }
+  };
+  var line = el('div', { className: 'cp-line' }, pill('copy', 'Copy link', copy));
+  if (navigator.share) line.append(pill('share', 'Share', function(){ navigator.share({ title: 'Call me on Absol', text: 'Call me on Absol', url: url }).catch(function(){}); }));
+  ldlg.replaceChildren(el('h2', { textContent: 'Call link' }),
+    el('p', { className: 'cp-p', textContent: 'Share this link. Anyone who opens it and is signed in to Absol gets a button to call you.' }),
+    inp, line,
+    el('p', { className: 'cp-p', style: 'margin-top:12px', textContent: 'The link only contains your username. Calls from people you blocked are still refused.' }),
+    el('div', { className: 'row', style: 'margin-top:8px' }, el('button', { className: 'ghost', textContent: 'Close', onclick: function(){ ldlg.close(); } })));
+  ldlg.showModal();
+}
+
+/* opening someone's link: remember it, wait until signed in, then offer the call */
+var PK = 'abs-pending-call';
+try {
+  var qs = new URLSearchParams(location.search), who = qs.get('call');
+  if (who){ sessionStorage.setItem(PK, who); qs.delete('call'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); }
+} catch (e) {}
+var cdlg = el('dialog', { id: 'absCpIncoming' }); document.body.appendChild(cdlg);
+var waitN = 0, waitT = setInterval(async function(){
+  var who; try { who = sessionStorage.getItem(PK); } catch (e) {}
+  if (!who || ++waitN > 1200){ clearInterval(waitT); return; }
+  var appUp = [].some.call(document.querySelectorAll('#app > section'), function(s){ return !s.hidden && s.id !== 'auth'; });
+  if (!ready() || !appUp || !window.AbsolCall) return;
+  clearInterval(waitT); try { sessionStorage.removeItem(PK); } catch (e) {}
+  var msg = el('div'); var u = await findUser(who, msg);
+  if (!u) return toast(msg.textContent === 'That’s you' ? 'That’s your own call link' : 'That call link isn’t valid');
+  cdlg.replaceChildren(el('h2', { textContent: 'Call ' + dname(u.id) + '?' }),
+    el('p', { className: 'cp-p', textContent: 'You opened a call link.' }),
+    el('div', { className: 'cp-line' }, pill('phone', 'Voice', function(){ startCall(cdlg, u.id, false); }), pill('video', 'Video', function(){ startCall(cdlg, u.id, true); })),
+    el('div', { className: 'row', style: 'margin-top:12px' }, el('button', { className: 'ghost', textContent: 'Not now', onclick: function(){ cdlg.close(); } })));
+  cdlg.showModal();
+}, 500);
+
+/* ================= SCHEDULE ================= */
+var KEY = function(){ return 'absol-sched:' + me.id; };
+function load(){ var a = []; try { a = JSON.parse(localStorage.getItem(KEY()) || '[]'); } catch (e) {} return a.sort(function(x, y){ return x.t - y.t; }); }
+function save(a){ try { localStorage.setItem(KEY(), JSON.stringify(a.slice(0, 50))); } catch (e) { toast('Couldn’t save on this device'); } }
+function loc(d){ var p = function(n){ return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function ics(x){
+  var u = function(t){ return new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }, nm = nameOf(x.peer, x.nm);
+  var txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Absol//Calls//EN', 'BEGIN:VEVENT', 'UID:' + x.id + '@absol', 'DTSTAMP:' + u(Date.now()), 'DTSTART:' + u(x.t), 'DTEND:' + u(x.t + 15 * 60000),
+    'SUMMARY:Absol ' + (x.video ? 'video' : 'voice') + ' call with ' + nm, 'BEGIN:VALARM', 'TRIGGER:-PT5M', 'ACTION:DISPLAY', 'DESCRIPTION:Call ' + nm + ' on Absol', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = 'absol-call.ics';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+var sdlg = el('dialog', { id: 'absCpSched' }); document.body.appendChild(sdlg);
+function openSched(){
+  var ids = peers(), sel = el('select', { className: 'cp-input' }), other = el('input', { className: 'cp-input', placeholder: 'Their username', autocapitalize: 'off', hidden: true });
+  ids.forEach(function(id){ sel.append(el('option', { value: id, textContent: (st(id).favorite ? '★ ' : '') + dname(id) })); });
+  sel.append(el('option', { value: '', textContent: 'Someone else…' }));
+  var sync = function(){ other.hidden = sel.value !== ''; }; sel.onchange = sync; sync();
+  var d0 = new Date(Date.now() + 3600000); d0.setMinutes(Math.ceil(d0.getMinutes() / 5) * 5, 0, 0);
+  var dt = el('input', { className: 'cp-input', type: 'datetime-local', value: loc(d0), min: loc(new Date()) });
+  var kind = el('select', { className: 'cp-input' }, el('option', { value: 'v', textContent: 'Voice call' }), el('option', { value: 'x', textContent: 'Video call' }));
+  var msg = el('div', { className: 'hint', style: 'color:var(--danger);margin-top:8px;min-height:1em' });
+  var list = el('div');
+  function paint(){
+    var a = load(); list.replaceChildren();
+    if (!a.length) return;
+    list.append(el('div', { className: 'cp-h', textContent: 'Upcoming' }));
+    a.forEach(function(x){
+      var late = x.t <= Date.now();
+      var row = el('div', { className: 'cp-row' }, avatar((profiles[x.peer] || {}).username || x.nm),
+        el('div', { className: 'cp-nm' }, el('b', { textContent: nameOf(x.peer, x.nm) }), el('span', { className: 'cp-sub' + (late ? ' cp-due' : ''), textContent: (x.video ? 'Video · ' : 'Voice · ') + when(x.t) })),
+        el('div', { className: 'cp-act' },
+          ibtn('cal', 'Add to calendar', function(){ ics(x); }),
+          ibtn(x.video ? 'video' : 'phone', 'Call now', function(){ save(load().filter(function(y){ return y.id !== x.id; })); startCall(sdlg, x.peer, !!x.video); }),
+          ibtn('trash', 'Delete', function(){ save(load().filter(function(y){ return y.id !== x.id; })); paint(); })));
+      list.append(row);
+    });
+  }
+  var add = async function(){
+    msg.textContent = ''; var t = +new Date(dt.value);
+    if (!t || t < Date.now() + 30000){ msg.textContent = 'Pick a time in the future'; return; }
+    var id = sel.value, nm;
+    if (!id){ var u = await findUser(other.value, msg); if (!u) return; id = u.id; }
+    nm = nameOf(id);
+    var a = load(); a.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), peer: id, nm: nm, t: t, video: kind.value === 'x' });
+    save(a); toast('Scheduled for ' + when(t)); try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(function(){}); } catch (e) {}
+    other.value = ''; paint();
+  };
+  sdlg.replaceChildren(el('h2', { textContent: 'Schedule a call' }),
+    el('p', { className: 'cp-p', textContent: 'Absol reminds you when it’s time. Reminders work while Absol is open on this device; they aren’t sent to the other person.' }),
+    sel, other, dt, kind, el('div', { className: 'cp-line' }, pill('cal', 'Schedule', add)), msg, list,
+    el('div', { className: 'row', style: 'margin-top:12px' }, el('button', { className: 'ghost', textContent: 'Close', onclick: function(){ sdlg.close(); } })));
+  paint(); sdlg.showModal();
+}
+
+/* reminder pop-up when a scheduled call is due */
+var rdlg = el('dialog', { id: 'absCpRemind' }); document.body.appendChild(rdlg);
+var busy = false;
+function tick(){
+  if (busy || !ready()) return;
+  var a = load(), now = Date.now(), due = a.filter(function(x){ return x.t <= now; })[0];
+  if (!due) return;
+  if (now - due.t > 6 * 3600000){ save(a.filter(function(x){ return x !== due; })); return; }
+  if (window.AbsolCall && window.AbsolCall.cur && window.AbsolCall.cur()) return;
+  busy = true;
+  var handled = false, nm = nameOf(due.peer, due.nm);
+  var drop = function(){ save(load().filter(function(y){ return y.id !== due.id; })); };
+  try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification('Scheduled call', { body: 'Time to call ' + nm }); } catch (e) {}
+  rdlg.replaceChildren(el('h2', { textContent: 'Time for your call' }),
+    el('div', { className: 'cp-big', textContent: nm }), el('p', { className: 'cp-p', textContent: (due.video ? 'Video' : 'Voice') + ' call scheduled for ' + when(due.t) }),
+    el('div', { className: 'cp-line' },
+      pill(due.video ? 'video' : 'phone', 'Call now', function(){ handled = true; drop(); startCall(rdlg, due.peer, !!due.video); }),
+      pill('cal', 'In 10 min', function(){ handled = true; var b = load(); b.forEach(function(y){ if (y.id === due.id) y.t = Date.now() + 600000; }); save(b); rdlg.close(); })),
+    el('div', { className: 'row', style: 'margin-top:12px' }, el('button', { className: 'ghost', textContent: 'Dismiss', onclick: function(){ handled = true; drop(); rdlg.close(); } })));
+  rdlg.onclose = function(){ if (!handled) drop(); busy = false; };
+  rdlg.showModal();
+}
+setInterval(tick, 15000); setTimeout(tick, 4000);
+
+/* ---------- wiring ---------- */
+document.addEventListener('absol:dock-action', function(e){
+  var d = e.detail || {}; if (d.panel !== 'calls' || !ready()) return;
+  if (d.id === 'link'){ openLink(); kill(); }
+  else if (d.id === 'schedule'){ openSched(); kill(); }
+});
+console.log('[Absol] Calls panel patch 2 ready.');
+})();
+</script>
+
   
 </body>
 </html>
