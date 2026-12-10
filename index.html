@@ -21327,6 +21327,101 @@ html body:has(#absTabs[style*="height"]) .fab{opacity:0;pointer-events:none}
   });
 })();
 </script>
+ <!-- Absol unify patch 1 (design tokens, dialogs, close buttons, type, radius, forms). Paste at the very end, just above </body>. Keeps your palette, layouts, avatar shapes and all logic. No observers, no animation changes. -->
+<style id="abs-unify">
+:root{
+  /* radius scale */
+  --r-xs:8px;--r-sm:12px;--r-md:16px;--r-lg:20px;--r-xl:24px;--r-dlg:30px;--r-srf:34px;
+  /* type scale + weights */
+  --fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-17:17px;--fs-19:19px;--fs-24:24px;
+  --fw-reg:400;--fw-med:500;--fw-semi:600;--fw-bold:700;
+  /* spacing */
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--sp-10:40px;
+  /* components */
+  --h-btn:44px;--h-btn-sm:36px;--h-input:48px;--h-close:40px;--ic-sm:16px;--ic-md:20px;--ic-lg:24px;
+  --dlg-shadow:0 18px 44px -10px rgba(0,0,0,.6);--dur-fast:120ms;--dur:200ms;
+  /* the organic corner family, retuned onto the same scale (avatar and bubble shapes untouched) */
+  --o-sm:11px 12px 11px 13px/12px 11px 13px 11px;--o-md:15px 17px 15px 18px/16px 15px 18px 16px;
+  --o-lg:23px 26px 23px 27px/25px 23px 27px 24px;--o-xl:33px 35px 33px 36px/34px 33px 36px 34px;
+  --r:var(--r-sm);--rs:var(--r-sm);--rm:var(--r-md);--pc-sm:var(--r-md);--pc-md:var(--r-lg);
+}
+/* ---------- generated: every off-scale font size, heavy weight and radius snapped to the tokens ---------- */
+:root:root body :is(.b small,.tag,.tk,.fwdl,#msgs .b small,#msgs .att .as,#msgs .fwdl.out,#msgs .rq.out b,.vm .vt,#msgs .cl .clt span,.vm .vspeed,.abs-action .abs-label,#absActionHint,.abs-dialog .abs-option small,.abs-dialog .abs-reminder-row button,.abs-delete-info small,#slCatDlg .opt small,.lkt small,#slTools button,#slLP button,.shSw small,.tpSw,.cdSw,.ssAct button small,#chPgDlg .th em,#chPgDlg .rp,#chPgDlg .cl,.poll .ps,#chPgDlg .sn .sp,#absTabs button,.mgChip,.mgSec .who,.mgSec .lock,.mgCenter span,.mgMenu button small,.mgMenu button i,.mgCard .ba small,.mgPickGrid button small,.mgH .tag,.mgTl small,.mgChr .c small,#absActionDock .abs-action .abs-label,#cardCalls>:first-child:not([hidden]) .chip,#mgHist2 .h2Tabs button i,#mgHist2 .h2Day){font-size:var(--fs-11)!important}
+:root:root body :is(#mgHist2 .hMore .ba small,#mgHist2 .h2tag,.af-t .af-sz,.nt-m,.nt-lbl,#absNotes .nt-sec,.bdp small,.dwt){font-size:var(--fs-11)!important}
+:root:root body :is(.pn span,.gname,.ritem,.sres small,.lres small,.ub,.rq b,#rbar b,#ebar b,.att .as,.att .chip,.mrow>small,#msgs .rq.out,#panicUI .pe,.auth-divider,#msgs .cl .chip,#gSetup .gs-mail small,#gSetup .gs-sl,.schrow .tx span,#absSelectHead button,.abs-dialog .abs-sub,.abs-dialog .abs-option,.abs-dialog .abs-reminder-row,.abs-dialog .abs-empty,#newGroup .nc-tx small,.lcard .lct span,#lkDlg .lkb,#slTools .chips button,#funDlg .fh small,#msgs .att.fun .as,#msgs .att.fun .fq,.shLbl,.tpLbl,.cdLbl,.ssLbl,.ssTg small,.ssRow .tx span,#chPgDlg summary small,#chPgDlg summary .ct,#chPgDlg .tx small,#chat #attSheet .grid>.act,.poll .po em,#chPgDlg .sgt small,#chPgDlg .sgc,#chPgDlg .sb .ck){font-size:var(--fs-12)!important}
+:root:root body :is(#chPgDlg .sn .st small,.mgMid small,#mgReqDlg .mgForm label,.mgChatNote,#mgScreen .mgTop .ttl small,#mgScreen .mgInfo,#mgScreen .mgSeg button,.mgMini .mgNone,.mgCard .stale,#mgPermDlg .sec,#mgTwoDlg .two small,#mgScreen .mgInfo .mgIA,.mgxDlg .chips button,.mgxDlg .sec,.mgH .meta,.mgH .act button,.mgMs small,.mgMs button,.mgChr .c button,#mgPubScreen .top .ttl small,#mgHist2 .h2Chips button,#mgHist2 .hRow .hTx small,#mgHist2 .hMore .when,#mgHist2 .h2Del small,#mgHist2 .h2Back .sec,#mgHist2 .h2Sum small,#absTabs .ad-grid button>span.abs-nb,#absFiles .af-chips.t .af-chip,.af-mon,.af-tx span,#afSOpt .afs-t span,.nt-sec,.nt-more,.ne-lc,.ne-lb input,.ne-ft,.nm-it .nm-t small,.nm-chip,.ns-btn,.cp-h,.cp-sub,#dcDlg .dcStats small,#fcDlg .fcSec,.dwSl){font-size:var(--fs-12)!important}
+:root:root body :is(.sec,.dlabel,.act,.shead .r,.rq,#rbar span,#ebar span,#recH,#gSetup .gs-mail b,#gSetup .gs-h,#gSetup .gs-note,.rxc,.schrow .tx b,.vm.absol-audio-expanded .vt,#absSelectHead .abs-count,.abs-dialog .abs-group-row,.abs-delete-info b,.nc-help,.nc-t,#lkDlg .lku,#lkDlg .lkw,.chH,.pxE,.pxt,#funDlg p,.shChip,.shSw,.tpCh,.cdCh,.ssPrev small,.ssChip,.ssNote,#chPgDlg .fl .chip,#chPgDlg .sum,#chPgDlg .v4add,#delAllDlg .dq,#chPgDlg .sgn,#mgReqDlg .mgTab,.mgQuote,.mgAct button,.mgPick,#mgScreen .mgBanner,.mgCard .act button,#mgPermDlg .mgSeg3 button,.mgxDlg p.n){font-size:var(--fs-13)!important}
+:root:root body :is(.mgTl,#mgPubScreen .veil,#mgPubScreen .hint,#bubDlg>.hint,#mgBubDlg>.hint,#mgHist2 .h2Tabs button,#mgHist2 .h2Act button,#mgHist2 .h2Del button,#mgHist2 .h2Back p,.ad-toast,.ad-fbar,#absArchive .aa-n,#absArchive .aa-sel,#absArchive .aa-sel button,#absArchive .aa-top h1,#absArchive .aa-top .aa-n,#absFiles .af-n,#absFiles .af-chip,.af-more,#afSOpt .afs-t b,.nt-n,.nt-chip,.nt-p,.nt-cl,.nt-sht,.cp-p,.cp-fbar,.cp-ro,dialog[id^="absCp"] .cp-p,dialog[id^="absCp"] .cp-h,#dcDlg .dcTop small,#dcDlg .dcWin small,#fcDlg .fcTabs button,#fcDlg .fcHead small,#fcDlg .fcPeople button,#fcDlg .fcWhy,#convos .convo .ub,.dwc,.pfrLbl,#slTxDlg .lb){font-size:var(--fs-13)!important}
+:root:root body :is(#err,.convo span,.hint,.banner,#toast,.searchpill,.srow .r,.smore,.menu button,#msgs .b,#msgs .att b,#recBar,.pcard p,#panicUI p,.auth-signup,#msgs .cl .clt b,#gSetup .gs-s,#gSetup .gs-err,.nc-label,#newGroup .nc-tx b,.lcard .lct b,#lkDlg .lkk,#absBoot .bs,.slEmpty,#slDock .dk,#slCatDlg .opt,.lkt,#list #slDock .dk,#msgs .att.fun b,.shH,.tpE,.tpH,.cdE,.cdH,.ssTg,.ssIn,.ssAct button,.ssRow .ck,#ssPickBar,#chPgDlg summary,#chPgDlg .tx b,.poll .pq,.poll .po,#delAllDlg p,#chPgDlg .sgt b){font-size:var(--fs-14)!important}
+:root:root body :is(#chPgDlg .sn .st b,.mgEmpty,#mgPeerDlg p,.mgChatNote .x,#mgScreen .mgRowB button,.mgSnack,.mgCard p,#mgPermDlg label.ck,.mgxDlg label.ck,.mgMs b,#mgPubScreen .zc button,#bubDlg .nc-line input,#mgBubDlg .nc-line input,#bubDlg .nc-line button,#mgBubDlg .nc-line button,#mgHist2 .hRow .hTx b,#mgHist2 .h2Empty,#mgHist2 .h2Sum,#absTabs .ad-grid button,#absArchive .aa-dock button,#absFiles .af-search input,.af-tx b,#afView .afv-b button,.nt-search input,.nt-dock button,.nm-it,#nsBar .nsn,.cp-pill,#fcDlg input.fcNote,#fcDlg .fcEmpty,.dwAdd,#slTxDlg .ch button){font-size:var(--fs-14)!important}
+:root:root body :is(#composer input,#lkDlg .lkn b,.slBar b,.chX,#slDock .dk b,.pxe,.pxd,#msgs .att.fun .fa,.tpIn,.cdIn,.mgMid b,#mgScreen .mgTop .ttl b,#mgPubScreen .top .ttl b,#mgHist2 .h2Go,.nt-t,.nt-sh button,.ne-body,.ne-li input,.ne-add,dialog[id^="absCp"] input,dialog[id^="absCp"] select,dialog[id^="absCp"] .cp-pickbtn,dialog#absCpPick .cp-opt,#dcDlg .dcTop b,#dcDlg .dcWin b,#fcDlg .fcHead b,.dwCus){font-size:var(--fs-16)!important}
+:root:root body :is(dialog h2,.abs-dialog h2,.shX,.tpX,.cdX,#chPgDlg h2,.cp-big,.dwTop .dwTtl){font-size:var(--fs-17)!important}
+:root:root body :is(header h1,#sendBtn,.brand,#gSetup .gs-t,.abs-action .abs-ico,#lkDlg .lkt,.mvfx span,#slTools button b,#slLP button b,#funDlg .fh h2,.cdRm,dialog.abSheet>h2,#mgScreen .iconbtn,#mgScreen .mgIc,#mgPubScreen .ib,#mgHist2 .hRow .hCh,.ne-body h2,.nm-it .nm-i,dialog[id^="absCp"] .cp-big,#dcDlg .dcStats b,.dwb,.dwt b){font-size:var(--fs-19)!important}
+:root:root body :is(.brand,dialog h2,#lockUI .lkb,#gSetup .gs-t,.ub,.nc-label,#lkDlg .lkt,#convos .convo.unr .tx b,.note,.bub,#funDlg .row button,#msgs .att.fun .fa,.cdTitle,.cdCnt,.cdBig,.cdWord,#chPgDlg .sum,#chPgDlg summary,#chPgDlg .th em,#chPgDlg .rp,#chPgDlg .v4add,.poll .po em,dialog.abSheet>h2,#chPgDlg .sgn,#chPgDlg .sgc,#chPgDlg .sb .ck,#chPgDlg .sn .sp,.mgChip,.mgChatNote b,.mgSec .who,.mgCenter span,.mgMenu button i,.mgSnack button,#mgPermDlg .sec,.mgxDlg .sec,.mgH .tag,.mgMs button,#mgHist2 .h2Tabs button,#mgHist2 .h2Day,#mgHist2 .h2Act button,#mgHist2 .h2tag,#mgHist2 .h2Del button,#mgHist2 .h2Back .sec,#mgHist2 .h2Go,#absTabs .ad-grid button>span.abs-nb){font-weight:var(--fw-bold)!important}
+:root:root body :is(.af-mon,.nt-sec,.nt-t,.nt-sht,.ne-title input,#absNotes .nt-sec,.nm-ov button,#nsBar .nsn,.ns-btn,.cp-h,.cp-big,dialog[id^="absCp"] .cp-h,#dcDlg .dcNum,#fcDlg .fcArt,#fcDlg .fcSec,#convos .convo .ub,.dwTop .dwTtl,.dwAdd){font-weight:var(--fw-bold)!important}
+:root:root body :is(.scard,#absTabs,#list.sled #slDock,#cardChats>#absActionDock.on,#cardCalls>:first-child:not([hidden]),#absArchive .aa-dock,.nt-dock){border-radius:var(--r-dlg)!important;corner-shape:squircle}
+:root:root body :is(button,input,textarea,#toast,.iconbtn,.chip,select,#sendBtn,.sres,.lres,#lVid,#cReq,#plusBtn,.vm.absol-audio-expanded,.absol-audio-file.absol-audio-expanded,.abs-dialog,.convo.abs-picked,#slDock .dk,#slCatDlg .opt,.lkt,.pxt,#slTools,#slLP,#attSheet .act,#funDlg .row button,#msgs .att.fun,.shPrev,.tpPrev,.cdPrev,.ssPrev,.ssAct button,#ssPickBar,#chPgDlg details,#chPgDlg .cl,#delAllDlg .dgem,#chPgDlg .sgh,#slGrip,.mgCenter,.mgSnack,#mgPubScreen .veil.c,#mgPubScreen .hint,#absArchive .aa-dock button,#absFiles .af-search,#absFiles .af-search input,#afView .afv-b button){border-radius:var(--r-lg)!important;corner-shape:squircle}
+:root:root body :is(.nt-search,.nt-search input,.nt-dock button,#absNotes .nt-card,#absNotes .nt-chip,.nm-ov button,dialog[id^="absCp"] .cp-row,dialog[id^="absCp"] .cp-empty,#slTxDlg .txp){border-radius:var(--r-lg)!important;corner-shape:squircle}
+:root:root body :is(.b,.dcard,.act,.att .ai,.mm img,.cb,#msgs .b.me,#msgs .b.them,#googleLoginBtn,.abs-action,.abs-delete-info,#lkDlg .lkt,#absBoot .cb,.lkSw,#slTools button,#slLP button,.att.glow,#attSheet .act>span,#funDlg textarea,#funDlg input,#msgs .att.fun .ai,.shChip,.shSw,.tpIn,.tpCh,.tpSw,.cdIn,.cdCh,.cdSw,.ssChip,.ssTg,.ssTg i,.ssIn,.ssRow,#ssView img,#chat #attSheet .act>span,#chPgDlg .mr,.mgRow,#mgScreen .mgBanner,#mgScreen .mgRowB button,#mgScreen .mgSeg,.mgMenu,.mgCard,#mgPermDlg .mgSeg3,.mgPickGrid button){border-radius:var(--r-md)!important;corner-shape:squircle}
+:root:root body :is(.mgCov,.mgMs,.mgChr .c,#mgPubScreen .zc button,#mgHist2 .h2Tabs,#mgHist2 .hRow,#mgHist2 .h2Del,#mgHist2 .h2Sum,#mgHist2 .h2Go,#absArchive .aa-sel button,#absFiles .af-chip,.af-ic,#afSw,.nt-chip,.ne-lc,.ne-lb input,.ne-tb button,.nm-it,.cp-act .iconbtn,dialog#absCpPick .cp-opt,#slTxDlg textarea,#slTxDlg .ch button){border-radius:var(--r-md)!important;corner-shape:squircle}
+:root:root body :is(.fp,.b.me,.b.them,.ub,.rq,.mgrid .mm img,#msgs .mm img,#msgs .att .ai,#msgs .rq.out,#msgs .cl,#msgs .cl .cli,.rxc,.menu .rxb,.absol-expand-btn,#absSelectHead button,.abs-dialog .abs-option,.abs-dialog input[type="datetime-local"],.abs-delete-icon,#msgs a.lnk.lcard,.lcard .lci,#slEdit,.chm.sel,.pxm.sel,.shm.sel,.tpm.sel,.cdm.sel,.cdEmo,.ssPrev img,#ssPickBar button,.v4m.sel,.poll .po,#delAllDlg .dq,#mgReqDlg .mgTab,.mgAct button,#mgScreen .iconbtn,#mgScreen .mgIc,#mgScreen .mgSeg button,.mgMini,.mgCard .act button,#mgPermDlg .mgSeg3 button,#mgPermDlg select,.mgRow .mgCov,.mgH .act button,.mgMs button,.mgGly button){border-radius:var(--r-sm)!important;corner-shape:squircle}
+:root:root body :is(#mgPubScreen .ib,#mgHist2 .h2Tabs button,#mgHist2 .hRow .hTh .mgMini,#mgHist2 .h2Act button,#mgHist2 .h2More,#mgHist2 .h2Del .mgMini,#mgHist2 .h2Del button,#mgHist2 .h2Back input[type=datetime-local],#absTabs .ad-grid button>span.abs-nb,.af-t,.nt-lbl,.nm-it .nm-i,.ns-btn,#convos .convo .ub,.dwm.sel,.pfr.sel){border-radius:var(--r-sm)!important;corner-shape:squircle}
+:root:root body :is(dialog,.card,#attSheet,#funDlg){border-radius:var(--r-srf)!important;corner-shape:squircle}
+:root:root body :is(.searchpill,#composer input,.menu,.convo,.banner,.dbio,.dacts button,#ldPop div,#absActionDock,#slDock,#absTabs button,#list.sled #slDock .dk,#absActionDock .abs-action,#cardCalls>:first-child:not([hidden]) .chip,#absTabs .ad-ind){border-radius:var(--r-xl)!important;corner-shape:squircle}
+:root:root body :is(.tag,mark,.menu button,.dots i,#panicUI button,.vm .vspeed,.att.fun .fbar,.tpSq,.tpSw i,.cdSw i,#chPgDlg .bar,#chPgDlg .bar i,#chPgDlg .th em,.mgChr .c small,.af-t .af-sz,#afView .afv-m img,#afView .afv-m video,.nt-cl i,.ne-cb,.nm-ov img,.nm-ov video,.slTx.sel){border-radius:var(--r-xs)!important;corner-shape:squircle}
+/* ---------- explicit roles (win over the generated snapping above) ---------- */
+:root:root:root:root body :is(dialog,.abs-dialog,#attSheet,#bkDlg,#bubDlg,#cdDlg,#chPgDlg,#charmDlg,#cnDlg,#dcDlg,#delAllDlg,#dwDlg,#fcDlg,#funDlg,#leaveDlg,#lkDlg,#mgApprDlg,#mgBubDlg,#mgCharmDlg,#mgNoteDlg,#mgPeerDlg,#mgPermDlg,#mgReqDlg,#mgTwoDlg,#mxDlg,#newDlg,#nickDlg,#noteDlg,#pickDlg,#pwDlg,#repDlg,#roomDlg,#rsDlg,#schDlg,#slCatDlg,#slDecDlg,#slFrmDlg,#slLookDlg,#slPhotoDlg,#slShareDlg,#slStkDlg,#slTplDlg,#slTxDlg,#ssDlg,#tpDlg,#tpSendDlg,#verDlg){width:min(calc(100vw - 2*var(--sp-4)),400px)!important;max-width:none;padding:var(--sp-5)!important;background:var(--surface)!important;color:var(--text);border:1px solid var(--border)!important;border-radius:var(--r-dlg)!important;corner-shape:squircle;box-shadow:var(--dlg-shadow)!important}
+:root:root:root:root body dialog:not(.abSheet),:root:root:root:root body .abs-dialog{max-height:calc(100dvh - 2*var(--sp-4) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))!important;overflow-y:auto}
+:root:root:root:root body dialog::backdrop{background:rgba(8,5,16,.6)}
+:root:root:root:root body :is(dialog,.abs-dialog) :is(h2,h3.t){font-size:var(--fs-19)!important;font-weight:var(--fw-semi)!important;line-height:1.25;margin:0 0 var(--sp-3)!important}
+:root:root:root:root body dialog:has(.abs-x) h2{padding-right:52px}
+:root:root:root:root body dialog :is(.hint,.abs-sub,.sub){font-size:var(--fs-13)!important;font-weight:400;line-height:1.45;color:var(--muted);margin:0 0 var(--sp-3)}
+:root:root:root:root body dialog :is(input,textarea,select):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]){min-height:var(--h-input);padding:var(--sp-3) 14px;font-size:16px!important;border:1px solid var(--border)!important;border-radius:var(--r-sm)!important;corner-shape:squircle;background:var(--bg)!important;color:var(--text)}
+:root:root:root:root body dialog textarea{min-height:96px}
+:root:root:root:root body dialog :is(input,textarea,select)::placeholder{color:var(--muted);opacity:.8}
+:root:root:root:root body :is(dialog,.sbody,.dbody) :is(input,textarea,select):focus-visible{outline:0;border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+:root:root:root:root body dialog :is(.row,.dact,.r){gap:var(--sp-3)}
+:root:root:root:root body dialog .row>button{min-height:var(--h-btn);padding:0 var(--sp-4);font-size:var(--fs-14)!important;font-weight:var(--fw-semi)!important;border-radius:var(--r-sm)!important;corner-shape:squircle}
+:root:root:root:root body dialog .row>button.ghost,:root:root:root:root body dialog .row>button.alt{background:transparent!important;color:var(--accent)!important;box-shadow:inset 0 0 0 1px var(--border)}
+:root:root:root:root body dialog .row>button:is(.danger,.red){color:var(--danger)!important}
+:root:root:root:root body :is(button,.chip,.act,input,textarea,select,summary,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root:root:root:root body button:active:not(:disabled){opacity:.86}
+:root:root:root:root body button:disabled,:root:root:root:root body button[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+:root:root:root:root body .abs-x{position:absolute;top:var(--sp-3);right:var(--sp-3);z-index:2;width:var(--h-close);height:var(--h-close);min-height:0;padding:0!important;display:grid;place-items:center;font-size:0!important;line-height:0;background:var(--surface2)!important;color:var(--text)!important;border:0!important;border-radius:var(--r-sm)!important;corner-shape:squircle;box-shadow:none}
+:root:root:root:root body .abs-x::after{content:"";position:absolute;inset:-2px}
+:root:root:root:root body .abs-x svg{width:var(--ic-md);height:var(--ic-md);pointer-events:none}
+:root:root:root:root body :is(.sec,.dlabel){font-size:var(--fs-12)!important;font-weight:var(--fw-med)!important;letter-spacing:.06em!important;text-transform:uppercase;color:var(--muted);margin-bottom:var(--sp-2)}
+:root:root:root:root body :is(.brand,#auth h1){font-size:var(--fs-24)!important;font-weight:var(--fw-bold)!important}
+:root:root:root:root body header h1{font-size:var(--fs-17)!important;font-weight:var(--fw-semi)!important}
+:root:root:root:root body .menu{border-radius:var(--r-md)!important;corner-shape:squircle}
+:root:root:root:root body .menu button{font-size:var(--fs-14)!important;padding:var(--sp-3) var(--sp-4)}
+:root:root:root:root body #toast{font-size:var(--fs-14)!important;padding:var(--sp-3) var(--sp-4)}
+:root:root:root:root body :is(.scard,.dcard,.gs-card){padding:var(--sp-4);border-radius:var(--r-lg)!important;corner-shape:squircle}
+body:has(dialog[open]){overflow:hidden}
+</style>
+<script>
+(function(){
+  'use strict';
+  /* No observers: each dialog is tidied once, at the moment it opens. */
+  var X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var GLYPH=/^(×|✕|✖|x|X)$/;
+  function tidy(d){
+    if(!d||d.dataset.u)return; d.dataset.u='1';
+    var kids=d.children;
+    for(var i=0;i<kids.length;i++){
+      var b=kids[i];
+      if(b.tagName==='BUTTON'&&!b.querySelector('svg')&&GLYPH.test(b.textContent.trim())){
+        b.classList.add('abs-x');b.type='button';b.setAttribute('aria-label','Close');b.innerHTML=X;break;
+      }
+    }
+  }
+  ['showModal','show'].forEach(function(n){
+    var o=HTMLDialogElement.prototype[n]; if(!o)return;
+    HTMLDialogElement.prototype[n]=function(){ try{tidy(this);}catch(e){} return o.apply(this,arguments); };
+  });
+})();
+</script>
   
+ 
 </body>
 </html>
