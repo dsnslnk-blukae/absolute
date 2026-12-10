@@ -21327,16 +21327,18 @@ html body:has(#absTabs[style*="height"]) .fab{opacity:0;pointer-events:none}
   });
 })();
 </script>
-<!-- Absol Slate tiles: no "Ready" label, name beside the icon. CSS only. Paste at the very end, just above </body> -->
+<!-- Absol Slate tiles v2: no "Ready" label, name centred beside the icon. CSS only. Replaces the earlier tiles patch. Paste at the very end, just above </body> -->
 <style id="abs-slate-tiles">
-/* icon and name on one line; "Soon" (if present) sits under the name */
-html body #slCatDlg .opt{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;row-gap:2px;padding:14px 14px;min-height:64px;line-height:1.2;text-align:left}
-html body #slCatDlg .opt>b{grid-column:1;grid-row:1 / span 2;align-self:center}
-html body #slCatDlg .opt>small{grid-column:2;font-size:11px;line-height:1.1}
-/* remove "Ready" on every working tile; keep "Soon", and keep Requests' "N new" count */
+html body #slCatDlg .opt{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center;column-gap:12px;row-gap:0;padding:14px;min-height:64px;line-height:1.2;text-align:left}
+html body #slCatDlg .opt>b{grid-column:1;grid-row:1;align-self:center}
+/* only tiles that also show a tag ("Soon", or Requests' "N new") let the icon span two lines */
+html body #slCatDlg .opt:not(.live)>b,html body #slCatDlg .opt.mgReqOpt>b{grid-row:1 / span 2}
+html body #slCatDlg .opt>small{grid-column:2;grid-row:2;margin-top:3px;font-size:11px;line-height:1.1}
+/* remove "Ready"; keep "Soon" and Requests' "N new" */
 html body #slCatDlg .opt.live>small{display:none}
 html body #slCatDlg .opt.live.mgReqOpt>small.mgNew{display:block}
 </style>
+
 
   
  
