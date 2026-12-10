@@ -1638,6 +1638,9 @@ const SUPABASE_URL = 'https://zfgsjxbyidodvcqiesof.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_k8g6t0PXk_Qlk-Q9WcFS7Q_N29jfVVK';
 const EMAIL_DOMAIN = 'chatuser.app';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+/* columns everyone may read; private ones come only from my_profile() / contact_phone() */
+const PCOLS = 'id,username,public_key,created_at,bio,display_name,show_online,hide_photo_unsaved,read_receipts,group_add';
+const myProfile = async () => { const r = await sb.rpc('my_profile'); return { data: r.data && r.data.id ? r.data : null, error: r.error }; };
 const $ = id => document.getElementById(id);
 let me = null, profiles = {}, msgs = [], current = null, channel = null;
 const b64 = u => nacl.util.encodeBase64(u);
@@ -1696,7 +1699,8 @@ async function start(){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return show('auth');
   const uid = session.user.id;
-  let { data: prof } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+  let { data: prof, error: profErr } = await myProfile();
+  if (profErr) throw profErr;
   let skStr = localStorage.getItem('sk:' + uid);
   let fresh = false;
   if (prof && !skStr){
@@ -1748,7 +1752,7 @@ async function logout(){
 async function loadProfiles(ids, force){
   const need = [...new Set(ids)].filter(id => id && (force || !profiles[id]));
   if (!need.length) return;
-  const { data } = await sb.from('profiles').select('*').in('id', need);
+  const { data } = await sb.from('profiles').select(PCOLS).in('id', need);
   (data || []).forEach(p => profiles[p.id] = p);
   await loadPhotos(need);
 }
@@ -1887,9 +1891,9 @@ async function newChat(){
   const u = $('newUser').value.trim().toLowerCase();
   if (!u) return;
   if (u === me.username) return toast('That’s you');
-  const { data } = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+  const { data } = await sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle();
   if (!data) return toast('User not found');
-  profiles[data.id] = data;
+  profiles[data.id] = Object.assign({}, profiles[data.id], data);
   $('newDlg').close(); $('newUser').value = '';
   openChat(data.id);
 }
@@ -2301,7 +2305,8 @@ function fillDetails(){
   $('detAv').replaceChildren(avatar(p.username, 'big'));
   $('detName').textContent = dname(current);
   $('detUser').textContent = '@' + (p.username || '');
-  $('detPhone').textContent = p.phone ? '{{phone}} ' + p.phone : '';
+  $('detPhone').textContent = '';
+  { const pid = current; sb.rpc('contact_phone', { p_id: pid }).then(r => { if (pid === current && r.data) $('detPhone').textContent = '{{phone}} ' + r.data; }); }
   setSw($('swLock'), !!f.locked); setSw($('swBlock'), !!f.blocked);
   renderMedia();
 }
@@ -2621,10 +2626,10 @@ function pickMembers(title, exclude, withName, label){
     chatIds().filter(id => !exclude.has(id)).forEach(id => addRow(id, false));
     $('pickAdd').onclick = async () => {
       const u = $('pickUser').value.trim().toLowerCase(); if (!u) return;
-      const { data } = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+      const { data } = await sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle();
       if (!data) return $('pickMsg').textContent = 'User not found';
       if (exclude.has(data.id) || data.id === me.id) return $('pickMsg').textContent = 'That person is already in the group';
-      profiles[data.id] = data; addRow(data.id, true); $('pickUser').value = ''; $('pickMsg').textContent = '';
+      profiles[data.id] = Object.assign({}, profiles[data.id], data); addRow(data.id, true); $('pickUser').value = ''; $('pickMsg').textContent = '';
     };
     $('pickGo').onclick = () => {
       const ids = Object.keys(rows).filter(id => rows[id].checked), name = $('pickName').value.trim();
@@ -2978,7 +2983,7 @@ applyTheme(localStorage.getItem('absol-theme') || 'lavender');
       return !profiles[id];
     });
     if (!need.length) return;
-    const { data } = await sb.from('profiles').select('*').in('id', need);
+    const { data } = await sb.from('profiles').select(PCOLS).in('id', need);
     (data || []).forEach(p => profiles[p.id] = p);
     queuePhotos(need);
   };
@@ -3412,9 +3417,9 @@ applyTheme(localStorage.getItem('absol-theme') || 'lavender');
   async function byName(v){
     const u = inp.value.trim().toLowerCase(); if (!u) return;
     if (u === me.username){ msg.textContent = 'That’s you'; return; }
-    const { data } = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+    const { data } = await sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle();
     if (!data){ msg.textContent = 'User not found'; return; }
-    profiles[data.id] = data; go(data.id, v);
+    profiles[data.id] = Object.assign({}, profiles[data.id], data); go(data.id, v);
   }
   function openPicker(){
     msg.textContent = ''; inp.value = ''; plist.textContent = '';
@@ -7438,16 +7443,17 @@ googleBtn.addEventListener('click', async function () {
 <script>
 (function(){
   async function serverHas(){
-    const { data } = await sb.from('profiles').select('key_backup').eq('id', me.id).maybeSingle();
+    const { data } = await myProfile();
     return !!(data && data.key_backup);
   }
   async function saveV(secret){
     if (b64(nacl.box.keyPair.fromSecretKey(me.sk).publicKey) !== me.pk)
       throw new Error('The key on this device doesn’t match your account. Don’t back up from here.');
     const json = await makeBackup(secret);
-    const { data, error } = await sb.from('profiles').update({ key_backup: json }).eq('id', me.id).select('key_backup');
+    const { error } = await sb.from('profiles').update({ key_backup: json }).eq('id', me.id);
     if (error) throw error;
-    if (!data || !data.length || !data[0].key_backup)
+    const saved = (await myProfile()).data;
+    if (!saved || saved.key_backup !== json)
       throw new Error('The database accepted nothing. Check the update permission on the profiles table.');
     me.backedUp = true; $('banner').hidden = true;
     if (profiles[me.id]) profiles[me.id].key_backup = json;
@@ -18932,9 +18938,9 @@ async function findUser(raw, msg){
   msg.textContent = '';
   if (!u){ msg.textContent = 'Enter a username'; return null; }
   if (u === me.username){ msg.textContent = 'That’s you'; return null; }
-  var r = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+  var r = await sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle();
   if (!r.data){ msg.textContent = 'User not found'; return null; }
-  profiles[r.data.id] = r.data; return r.data;
+  profiles[r.data.id] = Object.assign({}, profiles[r.data.id], r.data); return r.data;
 }
 function openDial(mode){
   var call = mode === 'call';
@@ -19029,9 +19035,9 @@ async function findUser(raw, msg){
   var u = (raw || '').trim().toLowerCase().replace(/^@/, ''); msg.textContent = '';
   if (!u){ msg.textContent = 'Enter a username'; return null; }
   if (u === me.username){ msg.textContent = 'That’s you'; return null; }
-  var r = await sb.from('profiles').select('*').eq('username', u).maybeSingle();
+  var r = await sb.from('profiles').select(PCOLS).eq('username', u).maybeSingle();
   if (!r.data){ msg.textContent = 'User not found'; return null; }
-  profiles[r.data.id] = r.data; return r.data;
+  profiles[r.data.id] = Object.assign({}, profiles[r.data.id], r.data); return r.data;
 }
 function peers(){
   var s = {}; try { chatIds().forEach(function(i){ s[i] = 1; }); } catch (e) {}
