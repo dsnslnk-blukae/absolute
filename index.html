@@ -21353,7 +21353,141 @@ html body #slCatDlg .opt>small{grid-column:2;grid-row:2;margin-top:3px;font-size
 html body #slCatDlg .opt.live>small{display:none}
 html body #slCatDlg .opt.live.mgReqOpt>small.mgNew{display:block}
 </style>
+<script>
+/* ===== LIVE ENGINE PART 1 START ===== */
+(function(){
+  if (window.__liveEngine) return; window.__liveEngine = 1;
+  const EVERY = 1000, T = s => s ? +new Date(s) : 0, S = x => String(x);
+  const appOn = () => !!(me && [...document.querySelectorAll('#app > section')].some(s => !s.hidden && s.id !== 'auth'));
 
+  /* reuse the app's own realtime handlers: replay a row into them */
+  function fire(table, ev, row, old){
+    const p = { schema: 'public', table, eventType: ev, errors: null,
+      new: ev === 'DELETE' ? {} : row, old: ev === 'DELETE' ? (old || row) : (old || {}) };
+    try {
+      sb.getChannels().forEach(ch => ((ch.bindings || {}).postgres_changes || []).forEach(b => {
+        const f = b.filter || {};
+        if (f.table !== table || !b.callback || !(f.event === '*' || f.event === ev)) return;
+        try { const r = b.callback(p); if (r && r.catch) r.catch(() => {}); } catch (e) { console.warn('[live]', table, e); }
+      }));
+    } catch (e) {}
+  }
+
+  /* never notify twice for the same message (poll + realtime) */
+  const seenN = new Set(), _n = notifyIncoming;
+  notifyIncoming = function(m){ if (m && m.id != null){ if (seenN.has(S(m.id))) return; seenN.add(S(m.id)); if (seenN.size > 800) seenN.delete(seenN.values().next().value); } return _n(m); };
+
+  const changed = (a, b) => ['ciphertext', 'nonce', 'edited_at', 'deleted_at'].some(k => (a[k] || null) !== (b[k] || null));
+
+  async function dms(){
+    const hasPend = msgs.some(m => m.pending && m.sender_id === me.id);
+    const qs = [sb.from('messages').select('*').order('created_at', { ascending: false }).limit(40)];
+    const cur = (!curGroup && current && !$('chat').hidden) ? current : null;
+    if (cur) qs.push(sb.from('messages').select('*')
+      .or(`and(sender_id.eq.${me.id},recipient_id.eq.${cur}),and(sender_id.eq.${cur},recipient_id.eq.${me.id})`)
+      .order('created_at', { ascending: false }).limit(60));
+    const res = await Promise.all(qs);
+    if (res.some(r => r.error)) throw res.find(r => r.error).error;
+    const seen = new Map(); res.forEach(r => (r.data || []).forEach(x => seen.set(S(x.id), x)));
+    for (const x of [...seen.values()].sort((a, b) => T(a.created_at) - T(b.created_at))){
+      const loc = msgs.find(m => S(m.id) === S(x.id));
+      if (!loc){ if (x.sender_id === me.id && hasPend) continue; fire('messages', 'INSERT', x); }
+      else if (changed(loc, x)) fire('messages', 'UPDATE', x);
+    }
+    if (cur){ /* messages deleted on the other side */
+      const win = res[1].data || [], full = win.length >= 60;
+      const floor = win.length ? T(win[win.length - 1].created_at) : 0, ids = new Set(win.map(x => S(x.id)));
+      msgs.slice().forEach(m => {
+        if (m.pending || otherId(m) !== cur || ids.has(S(m.id))) return;
+        if (!full || T(m.created_at) > floor) fire('messages', 'DELETE', { id: m.id });
+      });
+    }
+  }
+
+  async function groupsLive(){
+    if (!Object.keys(groups).length) return;
+    const qs = [sb.from('group_messages').select('*').order('created_at', { ascending: false }).limit(40)];
+    if (curGroup) qs.push(sb.from('group_messages').select('*').eq('group_id', curGroup).order('created_at', { ascending: false }).limit(60));
+    const res = await Promise.all(qs);
+    if (res.some(r => r.error)) throw res.find(r => r.error).error;
+    const seen = new Map(); res.forEach(r => (r.data || []).forEach(x => seen.set(S(x.id), x)));
+    const hasPend = gmsgs.some(m => m.pending && m.sender_id === me.id);
+    for (const x of [...seen.values()].sort((a, b) => T(a.created_at) - T(b.created_at))){
+      const loc = gmsgs.find(m => S(m.id) === S(x.id));
+      if (!loc){ if (x.sender_id === me.id && hasPend) continue; fire('group_messages', 'INSERT', x); }
+      else if (changed(loc, x)) fire('group_messages', 'UPDATE', x);
+    }
+    if (curGroup){
+      const win = res[1].data || [], full = win.length >= 60;
+      const floor = win.length ? T(win[win.length - 1].created_at) : 0, ids = new Set(win.map(x => S(x.id)));
+      gmsgs.slice().forEach(m => {
+        if (m.pending || m.group_id !== curGroup || ids.has(S(m.id))) return;
+        if (!full || T(m.created_at) > floor) fire('group_messages', 'DELETE', { id: m.id });
+      });
+    }
+  }
+
+  window.__LE = { fire, T, S, appOn, dms, groupsLive };
+})();
+/* ===== LIVE ENGINE PART 1 END ===== */
+</script>
+  <script>
+/* ===== LIVE ENGINE PART 2 START ===== */
+(function(){
+  if (!window.__LE || window.__LE2) return; window.__LE2 = 1;
+  const { fire, T, S, appOn, dms, groupsLive } = window.__LE, EVERY = 1000;
+  let busy = false, slow = 0, rcSeen = null, gSig = '', gTick = 0, uid = null;
+
+  async function receipts(){ /* read / delivered ticks */
+    const { data, error } = await sb.from('chat_receipts').select('*');
+    if (error) throw error;
+    const first = !rcSeen; if (first) rcSeen = new Map();
+    (data || []).forEach(r => {
+      const k = r.user_id + '|' + r.peer_id, v = (r.delivered_at || '') + '|' + (r.read_at || '');
+      if (rcSeen.get(k) !== v){ rcSeen.set(k, v); fire('chat_receipts', first ? 'INSERT' : 'UPDATE', r); }
+    });
+  }
+
+  async function reactions(){ /* reactions on the open chat */
+    if ($('chat').hidden || !(current || curGroup)) return;
+    const grp = !!curGroup, list = (grp ? gmsgs : msgs).filter(m => !m.pending && (grp ? m.group_id === curGroup : otherId(m) === current));
+    const ids = list.slice(-60).map(m => S(m.id)); if (!ids.length) return;
+    const { data, error } = await sb.from('message_reactions').select('*').eq('kind', grp ? 'group' : 'dm').in('message_id', ids);
+    if (error) throw error;
+    const cur = new Map((data || []).map(r => [r.message_id + '|' + r.user_id, r]));
+    const prev = reactions.prev || (reactions.prev = new Map());
+    const scope = grp ? 'g' + curGroup : 'd' + current;
+    if (reactions.scope !== scope){ reactions.scope = scope; prev.clear(); cur.forEach((r, k) => prev.set(k, r.emoji)); return; }
+    cur.forEach((r, k) => { if (prev.get(k) !== r.emoji){ prev.set(k, r.emoji); fire('message_reactions', 'INSERT', r); } });
+    [...prev.keys()].forEach(k => { if (!cur.has(k)){ const [mid, u] = k.split('|'); prev.delete(k); fire('message_reactions', 'DELETE', { kind: grp ? 'group' : 'dm', message_id: mid, user_id: u }); } });
+  }
+
+  async function groupInfo(){ /* groups / members, every ~5 s */
+    const [g, m] = await Promise.all([sb.from('groups').select('*'), sb.from('group_members').select('group_id,user_id,is_admin')]);
+    if (g.error || m.error) return;
+    const sig = JSON.stringify([(g.data || []).map(x => [x.id, x.name, x.epoch, x.needs_rotate, x.updated_at || '']).sort(),
+      (m.data || []).map(x => [x.group_id, x.user_id, x.is_admin]).sort()]);
+    if (gSig && sig !== gSig) fire('groups', 'UPDATE', {});
+    gSig = sig;
+  }
+
+  async function tick(){
+    if (busy || !appOn() || document.hidden) return;
+    if (uid !== me.id){ uid = me.id; rcSeen = null; gSig = ''; reactions.scope = null; }
+    if (slow > 0){ slow--; return; }
+    busy = true;
+    try {
+      await Promise.all([dms(), receipts(), groupsLive(), reactions()]);
+      if (++gTick % 5 === 0) await groupInfo();
+      slow = 0;
+    } catch (e) { console.warn('[live]', e && e.message || e); slow = Math.min(slow + 3, 15); }
+    busy = false;
+  }
+  setInterval(tick, EVERY);
+  ['visibilitychange', 'focus', 'pageshow', 'online'].forEach(n => window.addEventListener(n, () => { slow = 0; setTimeout(tick, 50); }, true));
+})();
+/* ===== LIVE ENGINE PART 2 END ===== */
+  </script>
 
   
  
