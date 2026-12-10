@@ -21600,6 +21600,36 @@ html body #details .dtPill .x{background:none;border:0;color:var(--muted);font-s
 })();
 /* ===== GROUP READ RECEIPTS END ===== */
   </script>
- 
+<style>
+/* ===== KEYBOARD FIT START ===== */
+html.vvfit body #app{position:fixed;top:var(--vvt,0px);left:0;right:0;bottom:auto;height:var(--vvh,100%);margin:0 auto}
+html.vvfit.kbd body #app{padding-bottom:0}
+/* ===== KEYBOARD FIT END ===== */
+</style>
+<script>
+(function(){
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement; let raf = 0;
+  root.classList.add('vvfit');
+  function fit(){
+    raf = 0;
+    const box = document.getElementById('msgs');
+    const wasEnd = !!box && box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+    root.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+    root.style.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
+    root.classList.toggle('kbd', window.innerHeight - vv.height > 120);
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+    if (box && wasEnd && !document.getElementById('chat').hidden) box.scrollTop = box.scrollHeight;
+  }
+  const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  vv.addEventListener('resize', queue); vv.addEventListener('scroll', queue);
+  window.addEventListener('orientationchange', () => setTimeout(queue, 300));
+  document.addEventListener('focusin', () => { queue(); setTimeout(queue, 250); setTimeout(queue, 600); });
+  fit();
+  const inp = document.getElementById('msgInput');
+  if (inp){ inp.setAttribute('autocomplete', 'off'); inp.setAttribute('enterkeyhint', 'send'); }
+})();
+</script>
+  
 </body>
 </html>
