@@ -21488,8 +21488,118 @@ html body #slCatDlg .opt.live.mgReqOpt>small.mgNew{display:block}
 })();
 /* ===== LIVE ENGINE PART 2 END ===== */
   </script>
+<style>
+/* ===== DOT + SLATE PILL START ===== */
+:root[data-mode="light"]{--dot-sent:#ffffff}
+#msgs .b.me > .tk.dot:not(.read):not(.pend){background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.16)}
+#msgs .mgChatNote{display:none!important}
+html body #details .dtPill{display:flex;align-items:center;justify-content:center;gap:10px;padding:13px 18px;border-radius:99px;background:var(--surface2);color:var(--text);font-size:15px;font-weight:600;text-align:center;cursor:pointer;box-shadow:var(--o-sh-1,none)}
+html body #details .dtPill b{color:var(--accent);font-weight:800}
+html body #details .dtPill:active{transform:scale(.98)}
+html body #details .dtPill .x{background:none;border:0;color:var(--muted);font-size:16px;line-height:1;padding:0 2px;cursor:pointer}
+/* ===== DOT + SLATE PILL END ===== */
+</style>
+<script>
+(function(){
+  const D = id => document.getElementById(id);
+  function sync(){
+    const det = D('details'), head = D('mediaHead'); if (!det || !head) return;
+    let pill = D('dtSlatePill');
+    const src = det.hidden ? null : document.querySelector('#msgs .mgChatNote');
+    if (!src){ if (pill) pill.remove(); return; }
+    const card = head.parentElement;
+    if (!pill){ pill = document.createElement('div'); pill.id = 'dtSlatePill'; pill.className = 'dtPill'; card.parentElement.insertBefore(pill, card); }
+    const c = src.cloneNode(true), hasX = !!c.querySelector('.x'); c.querySelectorAll('.x').forEach(x => x.remove());
+    const key = c.innerHTML + '|' + hasX;
+    if (pill.dataset.k !== key){
+      pill.dataset.k = key; pill.replaceChildren(...c.childNodes);
+      if (hasX){
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Dismiss');
+        x.onclick = e => { e.stopPropagation(); const o = document.querySelector('#msgs .mgChatNote .x'); if (o) o.click(); pill.remove(); };
+        pill.append(x);
+      }
+    }
+    pill.onclick = () => { const o = document.querySelector('#msgs .mgChatNote'); if (o) o.click(); };
+  }
+  const _od = openDetails;
+  openDetails = function(id){
+    const r = _od.apply(this, arguments);
+    try { renderMsgs(); } catch (e) {}
+    try { sync(); } catch (e) {}
+    return r;
+  };
+  setInterval(() => { try { sync(); } catch (e) {} }, 500);
+})();
+</script>
+  <script>
+/* ===== GROUP READ RECEIPTS START ===== */
+(function(){
+  const T = s => s ? +new Date(s) : 0, S = x => String(x);
+  let GR = {}, ok = true, retry = 0, inited = null, ch = null, pend = null;
+  const appOn = () => !!(me && [...document.querySelectorAll('#app > section')].some(s => !s.hidden && s.id !== 'auth'));
+  const recOn = () => (profiles[me.id] || {}).read_receipts !== false;
+  const open = () => !!(me && curGroup && !$('chat').hidden);
+  const setRow = r => { (GR[S(r.group_id)] = GR[S(r.group_id)] || {})[r.user_id] = r.read_at; };
 
-  
+  async function load(gid){
+    let q = sb.from('group_reads').select('*'); if (gid) q = q.eq('group_id', gid);
+    const { data, error } = await q;
+    if (error){ ok = false; retry = Date.now() + 30000; console.warn('[group receipts]', error.message); return; }
+    ok = true; (data || []).forEach(setRow); paint();
+  }
+  function state(m){
+    if (m.pending) return 'pend';
+    if (!recOn()) return 'sent';
+    const rows = GR[S(m.group_id)] || {}, c = T(m.created_at);
+    const others = (gmembers[m.group_id] || []).filter(x => x.user_id !== me.id && (profiles[x.user_id] || {}).read_receipts !== false);
+    if (!others.length) return 'sent';
+    return others.every(x => T(rows[x.user_id]) >= c) ? 'read' : 'sent';
+  }
+  function paint(){
+    if (!open()) return;
+    $('msgs').querySelectorAll(':scope > .b.me').forEach(b => {
+      const m = gmsgs.find(x => S(x.id) === b.dataset.mid); if (!m) return;
+      let t = b.querySelector(':scope > .tk');
+      if (!t){
+        t = document.createElement('span'); b.append(t); b.classList.add('hd');
+        let p = b.previousElementSibling; while (p && p.classList.contains('out')){ p.classList.add('hd'); p = p.previousElementSibling; }
+      }
+      t.className = 'tk dot ' + state(m);
+    });
+  }
+  function mark(){
+    if (!open() || document.hidden || !recOn() || !ok) return;
+    const gid = curGroup; clearTimeout(pend);
+    pend = setTimeout(async () => {
+      if (curGroup !== gid || !me) return;
+      const { error } = await sb.rpc('mark_group_read', { p_group: gid });
+      if (error) console.warn('[group receipts]', error.message);
+    }, 400);
+  }
+
+  const _rm = renderMsgs;
+  renderMsgs = function(){ const r = _rm.apply(this, arguments); try { paint(); } catch (e) { console.warn('[group dots]', e); } return r; };
+  const _og = openGroup;
+  openGroup = function(){ const r = _og.apply(this, arguments); try { mark(); load(curGroup); } catch (e) {} return r; };
+  const _gm = onGroupMsg;
+  onGroupMsg = async function(m){ await _gm(m); if (me && curGroup === m.group_id && m.sender_id !== me.id) mark(); };
+  ['visibilitychange', 'focus'].forEach(n => window.addEventListener(n, () => { if (open() && !document.hidden){ mark(); if (ok) load(curGroup); } }, true));
+
+  function start(){
+    inited = me.id; GR = {}; ok = true; load();
+    if (ch) sb.removeChannel(ch);
+    ch = sb.channel('group-reads-' + me.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_reads' }, p => { if (p.new && p.new.group_id != null){ setRow(p.new); paint(); } })
+      .subscribe();
+  }
+  setInterval(() => {
+    if (appOn() && inited !== me.id) start();
+    else if (!me && inited){ inited = null; GR = {}; if (ch){ sb.removeChannel(ch); ch = null; } }
+    if (open() && !document.hidden && (ok || Date.now() > retry)) load(curGroup);
+  }, 1000);
+})();
+/* ===== GROUP READ RECEIPTS END ===== */
+  </script>
  
 </body>
 </html>
