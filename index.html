@@ -21752,6 +21752,128 @@ html body:has(#absTabs[style*="height"]) .fab{opacity:0;pointer-events:none}
   try { if (!document.getElementById('chat').hidden) renderMsgs(); } catch {}
 })();
 </script>
+<!-- Merged Slate step 1: text, checklist, countdown, mood, decor. Paste just above </body> -->
+<style>
+.mx{font-size:3.2cqw;font-weight:700;line-height:1.3;word-break:break-word;text-align:left}
+.mgBoard{container-type:inline-size}
+.mx-card{background:#fff;color:#222;border-radius:3cqw;padding:2.5cqw;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.mx-text{text-align:center;font-size:5cqw;font-weight:800;white-space:pre-wrap}
+.mx-tick{display:block;width:100%;background:none;color:inherit;font:inherit;text-align:left;padding:.6cqw 0;border:0;pointer-events:auto}
+.mx-big{font-size:8cqw;text-align:center}
+.mx-tape{height:5cqw;background:rgba(255,226,122,.75)}
+.mx-pin,.mx-clip{font-size:9cqw;text-align:center}
+.mx-string{height:6cqw;border-bottom:.8cqw dashed #e0707c;border-radius:50%}
+#mxDlg textarea,#mxDlg input{width:100%;margin:6px 0}
+#mxDlg .mxg{flex:1;min-height:0;overflow-y:auto}
+#mxDlg .mxg>button{margin:4px;background:var(--surface2);color:var(--text)}
+#mxDlg .mxx{position:absolute;top:10px;right:10px;background:var(--surface2);color:var(--text);padding:6px 12px}
+</style>
+<script>
+(function(){
+  'use strict';
+  const M = window.SlateMergeScreen, board = document.querySelector('#mgScreen .mgBoard'), bar = document.querySelector('#mgScreen .mgBar');
+  if (!M || !board || !bar) return console.warn('[merged step 1] merged Slate not found');
+  const KINDS = ['text','check','count','mood','decor'];
+  const MOODS = [['😞','Rough'],['😕','Low'],['😐','Okay'],['🙂','Good'],['😄','Great']];
+  const COLS = ['#1f1f24','#ffffff','#ef5350','#42a5f5','#66bb6a','#ab47bc'];
+  const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
+
+  function view(kind, d, it){
+    const w = mk('div', 'mx');
+    if (kind === 'text'){ w.classList.add('mx-text'); w.textContent = d.txt || ''; w.style.color = COLS.includes(d.col) ? d.col : '#fff'; w.style.textShadow = '0 1px 3px ' + (d.col === '#1f1f24' ? '#fff' : '#000'); }
+    else if (kind === 'check'){
+      w.classList.add('mx-card'); w.append(mk('div', '', d.title || 'Checklist'));
+      (d.list || []).slice(0, 8).forEach((row, i) => {
+        const b = mk('button', 'mx-tick', (row.on ? '☑ ' : '☐ ') + row.t);
+        b.addEventListener('pointerdown', e => e.stopPropagation());
+        b.onclick = e => { e.stopPropagation(); if (it) save(it, { ...it.data, list: it.data.list.map((r, n) => n === i ? { ...r, on: !r.on } : r) }); };
+        w.append(b);
+      });
+    }
+    else if (kind === 'count'){
+      const n = Math.round((new Date(d.date + 'T00:00') - new Date().setHours(0,0,0,0)) / 864e5);
+      w.classList.add('mx-card'); w.append(mk('div', 'mx-big', String(Math.abs(n) || '🎉')), mk('div', '', (n > 0 ? 'days to ' : n < 0 ? 'days since ' : 'Today: ') + (d.title || '')));
+    }
+    else if (kind === 'mood'){ const m = MOODS[d.m] || MOODS[2]; w.classList.add('mx-card'); w.append(mk('div', 'mx-big', m[0]), mk('div', '', m[1])); }
+    else { const k = ['tape','pin','clip','string'].includes(d.d) ? d.d : 'tape'; w.classList.add('mx-' + k); w.textContent = k === 'pin' ? '📍' : k === 'clip' ? '📎' : ''; }
+    return w;
+  }
+  function decorate(){
+    const V = M.current(); if (!V) return;
+    board.querySelectorAll('.txm[data-key]').forEach(e => {
+      const it = V.items.get(e.dataset.key), tw = e.querySelector('.tw');
+      if (it && tw && !tw.dataset.mx && KINDS.includes(it.kind)){ tw.dataset.mx = '1'; tw.replaceChildren(view(it.kind, it.data, it)); }
+    });
+  }
+  new MutationObserver(decorate).observe(board, { childList: true, subtree: true });
+
+  function save(it, data){
+    const pm = M.perms(it.region); if (!pm || !pm.edit) return toast('You can’t edit here');
+    const prev = it.data; it.data = data; M.redraw();
+    M.send({ region: it.region, id: it.id, op: 'upsert', kind: it.kind, data, prev, it, baseRev: () => it.rev });
+  }
+  function create(kind, extra){
+    const V = M.current(); if (!V) return;
+    const mine = V.me.side, region = V.addTo === 'center' ? 'center' : V.addTo === 'partner' ? (mine === 'left' ? 'right' : 'left') : mine;
+    const pm = M.perms(region); if (!pm || !pm.add) return toast('You can’t add to that side');
+    const data = { ...extra, x: region === 'left' ? .25 : region === 'right' ? .75 : .5, y: +(.4 + Math.random() * .2).toFixed(3), s: region === 'center' ? .24 : .34, r: 0 };
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const it = { region, id, kind, data, hidden: region !== 'center' && region !== mine, rev: 0, seq: (V.since || 0) + 1000000, created_by: V.me.user_id, updated_by: V.me.user_id, updated_at: new Date().toISOString(), deleted: false };
+    M.setLocal(it); M.send({ region, id, op: 'upsert', kind, data, baseRev: 0, it });
+  }
+
+  const dlg = mk('dialog', 'abSheet'); dlg.id = 'mxDlg'; document.body.append(dlg);
+  function open(title, ...kids){
+    const x = mk('button', 'mxx', '✕'); x.onclick = () => dlg.close();
+    const g = mk('div', 'mxg'); g.tabIndex = -1; g.autofocus = true; g.append(...kids);
+    dlg.replaceChildren(mk('h2', '', title), x, g); if (!dlg.open) dlg.showModal();
+  }
+  function form(kind, it){
+    const d = it ? it.data : {};
+    const done = extra => { dlg.close(); it ? save(it, { ...it.data, ...extra }) : create(kind, extra); };
+    if (kind === 'mood') return open('Mood', ...MOODS.map((m, i) => { const b = mk('button', '', m[0] + ' ' + m[1]); b.onclick = () => done({ m: i, txt: 'Mood: ' + m[1] }); return b; }));
+    if (kind === 'decor') return open('Decor', ...['tape','pin','clip','string'].map(k => { const b = mk('button', '', k[0].toUpperCase() + k.slice(1)); b.onclick = () => done({ d: k, txt: 'Decor' }); return b; }));
+    const main = mk(kind === 'count' ? 'input' : 'textarea'), extra = mk('input'), go = mk('button', '', it ? 'Save' : 'Add');
+    if (kind === 'text'){ main.placeholder = 'Your text'; main.maxLength = 100; main.value = d.txt || ''; extra.type = 'color'; extra.value = d.col || '#ffffff'; }
+    if (kind === 'check'){ main.placeholder = 'One task per line (up to 8)'; main.rows = 6; main.value = (d.list || []).map(r => r.t).join('\n'); extra.placeholder = 'Title'; extra.maxLength = 40; extra.value = d.title || ''; }
+    if (kind === 'count'){ main.placeholder = 'What are you counting to?'; main.maxLength = 40; main.value = d.title || ''; extra.type = 'date'; extra.value = d.date || ''; }
+    let col = d.col || '#ffffff';
+    const sw = COLS.map(c => { const b = mk('button', '', col === c ? '✓' : '●'); b.style.color = c; b.onclick = () => { col = c; sw.forEach(s => s.textContent = s === b ? '✓' : '●'); }; return b; });
+    go.onclick = () => {
+      const v = main.value.trim();
+      if (kind === 'text'){ if (v) done({ txt: v, col }); }
+      else if (kind === 'check'){
+        const list = v.split('\n').map(t => t.trim().slice(0, 60)).filter(Boolean).slice(0, 8).map(t => ({ t, on: !!(d.list || []).find(r => r.t === t && r.on) }));
+        if (list.length) done({ title: extra.value.trim(), list, txt: 'Checklist' });
+      } else if (extra.value) done({ title: v, date: extra.value, txt: 'Countdown' });
+      else toast('Pick a date');
+    };
+    open(kind === 'text' ? 'Text' : kind === 'check' ? 'Checklist' : 'Countdown', main, ...(kind === 'text' ? sw : [extra]), go);
+  }
+
+  /* "More" button in the edit toolbar */
+  new MutationObserver(() => {
+    const V = M.current(), row = bar.querySelector('.mgRowB');
+    if (!V || !V.edit || !row || row.querySelector('.mx-more')) return;
+    const b = mk('button', 'alt mx-more', '➕ More');
+    b.onclick = () => open('Add', ...[['text','Text'],['check','Checklist'],['count','Countdown'],['mood','Mood'],['decor','Decor']].map(([k, n]) => { const o = mk('button', '', n); o.onclick = () => form(k); return o; }));
+    row.append(b);
+  }).observe(bar, { childList: true, subtree: true });
+
+  /* double-tap on a new item opens its own editor, not the bubble or note one */
+  let tapped = 0;
+  board.addEventListener('pointerup', e => { if (e.target.closest('.txm')) tapped = Date.now(); }, true);
+  ['mgNoteDlg','mgBubDlg'].forEach(id => {
+    const d = document.getElementById(id); if (!d) return;
+    const orig = d.showModal.bind(d);
+    d.showModal = () => {
+      const V = M.current(), it = V && V.sel && V.items.get(V.sel);
+      if (it && KINDS.includes(it.kind) && Date.now() - tapped < 100) return form(it.kind, it);
+      orig();
+    };
+  });
+})();
+</script>
 
   
 </body>
