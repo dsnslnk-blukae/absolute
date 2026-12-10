@@ -6143,6 +6143,15 @@ googleBtn.addEventListener('click', async function () {
     if (me && appVisible() && rxInit !== me.id){ rxInit = me.id; loadRx().then(() => { redraw(); liveRx(); }); }
     else if (!me && rxInit){ rxInit = null; rx = {}; if (rxCh){ sb.removeChannel(rxCh); rxCh = null; } }
   }, 1000);
+  /* live events can be missed (phone asleep, weak signal), so re-read reactions on return */
+  const freshRx = () => { if (me && rxInit === me.id) loadRx().then(redraw); };
+  const _ocRx = openChat;
+  openChat = async function(id){ await _ocRx(id); freshRx(); };
+  const _ogRx = openGroup;
+  openGroup = function(gid){ const r = _ogRx(gid); freshRx(); return r; };
+  const wakeRx = () => { if (!document.hidden && me && rxInit === me.id){ liveRx(); freshRx(); } };
+  document.addEventListener('visibilitychange', wakeRx);
+  window.addEventListener('online', wakeRx);
   const pad = n => String(n).padStart(2, '0');
   const toLocal = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   async function encryptFor(target, text){
