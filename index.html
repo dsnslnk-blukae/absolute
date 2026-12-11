@@ -21630,6 +21630,61 @@ html.vvfit.kbd body #app{padding-bottom:0}
   if (inp){ inp.setAttribute('autocomplete', 'off'); inp.setAttribute('enterkeyhint', 'send'); }
 })();
 </script>
+  <script>
+/* Absol: Olm loader, step 2 (nothing uses it yet) */
+(function(){
+  const PKG = '@dtelecom/vodozemac-wasm', VER = '0.3.0';
+  const BASE = 'https://cdn.jsdelivr.net/npm/' + PKG + '@' + VER + '/';
+  const say = t => { try { window.toast && toast(t); } catch {} };
+  async function listFiles(){
+    const urls = [
+      'https://data.jsdelivr.com/v1/packages/npm/' + PKG + '@' + VER + '?structure=flat',
+      'https://data.jsdelivr.com/v1/package/npm/' + PKG + '@' + VER + '/flat'
+    ];
+    for (const u of urls){
+      try {
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j && j.files) return j.files.map(f => f.name);
+      } catch {}
+    }
+    throw new Error('file list unavailable');
+  }
+  window.OlmReady = (async () => {
+    try {
+      const names = await listFiles();
+      const web = names.filter(n => n.startsWith('/pkg-web/'));
+      const wasm = web.find(n => n.endsWith('.wasm'));
+      const js = web.filter(n => n.endsWith('.js') && !n.endsWith('_bg.js') && !n.includes('.min.'));
+      if (!wasm || !js.length) throw new Error('browser build not found');
+      const stem = wasm.replace(/_bg\.wasm$/, '').replace(/\.wasm$/, '');
+      const entry = js.find(n => n.replace(/\.js$/, '') === stem) || js[0];
+      const mod = await import(BASE + entry.slice(1));
+      const init = mod.default || mod.init;
+      try { await init({ module_or_path: BASE + wasm.slice(1) }); }
+      catch { await init(BASE + wasm.slice(1)); }
+      const A = mod.Account;
+      const acc = typeof A.new === 'function' ? A.new() : new A();
+      window.OlmInfo = {
+        files: web,
+        account: Object.getOwnPropertyNames(A.prototype),
+        session: mod.Session ? Object.getOwnPropertyNames(mod.Session.prototype) : [],
+        statics: Object.getOwnPropertyNames(mod.Session || {})
+      };
+      if (acc.free) acc.free();
+      window.Olm = mod;
+      console.log('Olm ready', window.OlmInfo);
+      say('Olm ready ✓');
+      return mod;
+    } catch (e) {
+      console.error('Olm load failed', e);
+      say('Olm failed: ' + (e && e.message || e));
+      return null;
+    }
+  })();
+})();
+  </script>
   
 </body>
 </html>
