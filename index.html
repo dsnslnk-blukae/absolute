@@ -21839,58 +21839,33 @@ html.vvfit.kbd body #app{padding-bottom:0}
 })();
   </script>
 <script>
-/* Absol: Olm API adapter, step 4a-fix (finds the working call forms) */
-(function(){
-  const J = v => typeof v === 'string' ? JSON.parse(v) : v;
-  const say = t => { try { window.toast && toast(t); } catch {} };
-  const free = o => { try { o && o.free && o.free(); } catch {} };
-  const txt = o => o instanceof Uint8Array ? new TextDecoder().decode(o) : typeof o === 'string' ? o : String(o);
-  const nm = o => { o = J(o); return { type: o.type, body: o.body }; };
-  window.OlmReady.then(mod => {
-    if (!mod) return;
-    const Acc = mod.Account.prototype, Ses = mod.Session.prototype;
-    const oInb = Acc.createInboundSession, oDec = Ses.decrypt;
-    const INB = [
-      (a, id, m) => oInb.call(a, id, m.body),
-      (a, id, m) => oInb.call(a, m.body, id),
-      (a, id, m) => oInb.call(a, id, JSON.stringify(m)),
-      (a, id, m) => oInb.call(a, id, m)
-    ];
-    const DEC = [
-      (s, m) => oDec.call(s, m.type, m.body),
-      (s, m) => oDec.call(s, m),
-      (s, m) => oDec.call(s, JSON.stringify(m)),
-      (s, m) => oDec.call(s, m.body, m.type),
-      (s, m) => oDec.call(s, m.body)
-    ];
-    const errs = [];
-    for (let i = 0; i < INB.length; i++) for (let d = 0; d < DEC.length; d++){
-      const junk = [];
-      try {
-        const A = new mod.Account(), B = new mod.Account(); junk.push(A, B);
-        B.generateOneTimeKeys(1);
-        const idA = J(A.identityKeys()), idB = J(B.identityKeys());
-        const ok = J(B.oneTimeKeys()), k = Object.values(ok.curve25519 || ok)[0];
-        const sA = A.createOutboundSession(idB.curve25519, k); junk.push(sA);
-        const r = INB[i](B, idA.curve25519, nm(sA.encrypt('hello')));
-        const p1 = txt(typeof r.plaintext === 'function' ? r.plaintext() : r.plaintext);
-        const sB = r.takeSession(); junk.push(sB);
-        const p2 = txt(DEC[d](sA, nm(sB.encrypt('hi back'))));
-        if (p1 !== 'hello' || p2 !== 'hi back') throw new Error('wrong text');
-        Acc.createInboundSession = function(id, body){ return INB[i](this, id, { type: 0, body }); };
-        Ses.decrypt = function(type, body){ return DEC[d](this, { type, body }); };
-        junk.forEach(free);
-        say('Olm adapter ✓ (' + i + ',' + d + ')');
-        return;
-      } catch (e) { errs.push(i + ',' + d + ': ' + String((e && e.message) || e).slice(0, 50)); }
-      junk.forEach(free);
-    }
-    console.error('Olm adapter failed', errs);
-    alert('Olm adapter failed.\n' + errs.slice(0, 6).join('\n') + '\narity inb=' + oInb.length + ' dec=' + oDec.length);
-  });
-})();
+<script>
+/* Absol: Olm diagnostic (temporary; remove after sending me the screenshot) */
+window.OlmReady.then(mod => {
+  if (!mod) return;
+  try {
+    const J = v => typeof v === 'string' ? JSON.parse(v) : v;
+    const sig = f => String(f).split('{')[0].replace(/\s+/g, ' ').trim().slice(0, 70);
+    const A = new mod.Account(), B = new mod.Account();
+    B.generateOneTimeKeys(1);
+    const idB = J(B.identityKeys()), ok = J(B.oneTimeKeys()), k = Object.values(ok.curve25519 || ok)[0];
+    const s = A.createOutboundSession(idB.curve25519, k);
+    const out = s.encrypt('hello');
+    const o = J(out);
+    let b0 = '?'; try { b0 = atob(o.body).charCodeAt(0); } catch {}
+    const P = mod.Account.prototype, Q = mod.Session.prototype;
+    alert([
+      'encrypt returns: ' + typeof out + ' ' + (typeof out === 'object' ? Object.keys(out).join(',') : String(out).slice(0, 40)),
+      'type=' + o.type + ' bodyLen=' + String(o.body).length + ' firstByte=' + b0,
+      'inbound: ' + sig(P.createInboundSession),
+      'outbound: ' + sig(P.createOutboundSession),
+      'decrypt: ' + sig(Q.decrypt),
+      'encrypt: ' + sig(Q.encrypt)
+    ].join('\n'));
+  } catch (e) { alert('diag failed: ' + (e && e.message || e)); }
+});
 </script>
-
+  
   
   
 </body>
