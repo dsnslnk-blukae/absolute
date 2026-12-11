@@ -21847,6 +21847,11 @@ window.OlmReady.then(mod => {
   P.createInboundSession = function(a, b){ return o.call(this, b === undefined ? a : b); };
 });
   </script>
+  <script>
+/* Absol: Olm defaults (secure chats on by default; mutes the one-time test popup) */
+try { if (localStorage.getItem('olm-dms') === null) localStorage.setItem('olm-dms', '1'); } catch {}
+(function(){ const a = window.alert; window.alert = function(m){ if (String(m).indexOf('Olm Session:') === 0) return; return a.apply(this, arguments); }; })();
+  </script>
 <script>
 /* Absol: Olm chat hook, step 4b (1:1 chats; off unless opened with ?olm=1) */
 (function(){
