@@ -21847,7 +21847,34 @@ window.OlmReady.then(mod => {
   P.createInboundSession = function(a, b){ return o.call(this, b === undefined ? a : b); };
 });
   </script>
-  
+  <script>
+/* Absol: Olm diagnostic 4 (temporary; reports to Supabase) */
+(async () => {
+  const L = [];
+  try {
+    L.push('OlmReady=' + (window.OlmReady ? 'yes' : 'no') + ' OlmStore=' + (window.OlmStore ? 'yes' : 'no') + ' OlmDM=' + (window.OlmDM ? 'yes' : 'no'));
+    const mod = await window.OlmReady;
+    L.push('mod=' + (mod ? 'ok' : 'null') + ' inbFix=' + (mod && mod.__inbFix ? 'yes' : 'no'));
+    if (window.OlmStore) {
+      L.push('flag before=' + (await OlmStore.get('selfTestOk')));
+      await OlmStore.set('selfTestOk', 0);
+    }
+    if (window.OlmDM) {
+      await OlmDM.selfTest();
+      L.push('selfTest finished');
+      L.push('flag after=' + (await OlmStore.get('selfTestOk')));
+    }
+  } catch (e) { L.push('selfTest error: ' + (e && e.message || e)); }
+  const note = 'DIAG4 ' + L.join(' | ');
+  const t = setInterval(async () => {
+    try {
+      if (typeof me === 'undefined' || !me || !me.id) return;
+      clearInterval(t);
+      await sb.from('olm_debug').insert({ note });
+    } catch {}
+  }, 1500);
+})();
+  </script>
   
 </body>
 </html>
