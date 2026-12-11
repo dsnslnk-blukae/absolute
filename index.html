@@ -21847,34 +21847,89 @@ window.OlmReady.then(mod => {
   P.createInboundSession = function(a, b){ return o.call(this, b === undefined ? a : b); };
 });
   </script>
-  <script>
-/* Absol: Olm diagnostic 4 (temporary; reports to Supabase) */
-(async () => {
-  const L = [];
-  try {
-    L.push('OlmReady=' + (window.OlmReady ? 'yes' : 'no') + ' OlmStore=' + (window.OlmStore ? 'yes' : 'no') + ' OlmDM=' + (window.OlmDM ? 'yes' : 'no'));
-    const mod = await window.OlmReady;
-    L.push('mod=' + (mod ? 'ok' : 'null') + ' inbFix=' + (mod && mod.__inbFix ? 'yes' : 'no'));
-    if (window.OlmStore) {
-      L.push('flag before=' + (await OlmStore.get('selfTestOk')));
-      await OlmStore.set('selfTestOk', 0);
-    }
-    if (window.OlmDM) {
-      await OlmDM.selfTest();
-      L.push('selfTest finished');
-      L.push('flag after=' + (await OlmStore.get('selfTestOk')));
-    }
-  } catch (e) { L.push('selfTest error: ' + (e && e.message || e)); }
-  const note = 'DIAG4 ' + L.join(' | ');
-  const t = setInterval(async () => {
-    try {
-      if (typeof me === 'undefined' || !me || !me.id) return;
-      clearInterval(t);
-      await sb.from('olm_debug').insert({ note });
-    } catch {}
-  }, 1500);
+<script>
+/* Absol: Olm chat hook, step 4b (1:1 chats; off unless opened with ?olm=1) */
+(function(){
+  try { const q = new URLSearchParams(location.search).get('olm'); if (q === '1' || q === '0') localStorage.setItem('olm-dms', q); } catch {}
+  let on = false; try { on = localStorage.getItem('olm-dms') === '1'; } catch {}
+  if (!on || !window.OlmDM) return;
+  const isOlm = m => !!m && typeof m.nonce === 'string' && m.nonce.slice(0, 4) === 'olm:';
+  const pend = new Map();
+  const _from = sb.from.bind(sb), _ch = sb.channel.bind(sb);
+
+  async function prep(row){
+    if (!row || isOlm(row) || !row.recipient_id || !row.nonce) return row;
+    const p = profiles[row.recipient_id], pub = p && p.public_key;
+    if (!pub) throw new Error('recipient keys not loaded');
+    const pt = nacl.box.open(unb64(row.ciphertext), unb64(row.nonce), unb64(pub), me.sk);
+    if (!pt) throw new Error('could not read outgoing message');
+    const text = nacl.util.encodeUTF8(pt);
+    const o = await OlmDM.encrypt(row.recipient_id, text);
+    await OlmDM.remember(o.ciphertext, text);
+    return Object.assign({}, row, o);
+  }
+  function plain(m){
+    const k = m.ciphertext;
+    if (!pend.has(k)) pend.set(k, (async () => {
+      let t = await OlmDM.recall(k);
+      if (t == null && m.sender_id !== me.id){
+        try { t = await OlmDM.decrypt(m.sender_id, parseInt(m.nonce.slice(4), 10), k); await OlmDM.remember(k, t); }
+        catch (e) { console.warn('Olm decrypt failed', e && e.message); t = null; }
+      }
+      if (t == null) pend.delete(k);
+      return t;
+    })());
+    return pend.get(k);
+  }
+  async function xlate(m){
+    if (!isOlm(m)) return m;
+    const peer = m.sender_id === me.id ? m.recipient_id : m.sender_id;
+    const text = await plain(m);
+    if (text == null) return m;
+    if (!profiles[peer]) { try { await loadProfiles([peer], true); } catch {} }
+    const pub = profiles[peer] && profiles[peer].public_key;
+    if (!pub) return m;
+    const n = nacl.randomBytes(nacl.box.nonceLength);
+    return Object.assign({}, m, { ciphertext: b64(nacl.box(nacl.util.decodeUTF8(text), n, unb64(pub), me.sk)), nonce: b64(n) });
+  }
+  async function post(res){
+    if (!res || !res.data) return res;
+    if (Array.isArray(res.data)){ const out = []; for (const m of res.data) out.push(await xlate(m)); return Object.assign({}, res, { data: out }); }
+    return Object.assign({}, res, { data: await xlate(res.data) });
+  }
+
+  sb.from = function(t){
+    if (t !== 'messages') return _from(t);
+    const calls = [];
+    const run = async () => {
+      let b = _from(t);
+      try {
+        for (const [k, a] of calls){
+          if (k === 'insert') a[0] = Array.isArray(a[0]) ? await Promise.all(a[0].map(prep)) : await prep(a[0]);
+          b = b[k](...a);
+        }
+      } catch (e) { return { data: null, error: { message: 'Secure send failed: ' + (e && e.message || e) } }; }
+      return post(await b);
+    };
+    const p = new Proxy({}, { get(_, k){
+      if (k === 'then') return (ok, no) => run().then(ok, no);
+      if (typeof k !== 'string') return undefined;
+      return (...a) => { calls.push([k, a]); return p; };
+    }});
+    return p;
+  };
+  sb.channel = function(name, opts){
+    const c = _ch(name, opts), onx = c.on.bind(c);
+    c.on = (type, f, cb) => {
+      if (type === 'postgres_changes' && f && f.table === 'messages' && (f.event === 'INSERT' || f.event === 'UPDATE') && typeof cb === 'function')
+        return onx(type, f, p => { xlate(p.new).then(n => cb(Object.assign({}, p, { new: n })), () => cb(p)); });
+      return onx(type, f, cb);
+    };
+    return c;
+  };
+  setTimeout(() => { try { window.toast && toast('Olm chats on'); } catch {} }, 1500);
 })();
-  </script>
+</script>
   
 </body>
 </html>
