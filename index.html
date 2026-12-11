@@ -21750,6 +21750,94 @@ html.vvfit.kbd body #app{padding-bottom:0}
   }, 2000);
 })();
   </script>
+  <script>
+/* Absol: Olm sessions, step 4a (core + self-test; not used by chat yet) */
+(function(){
+  const J = v => typeof v === 'string' ? JSON.parse(v) : v;
+  const say = t => { try { window.toast && toast(t); } catch {} };
+  const kv = { get: k => OlmStore.get(k), set: (k, v) => OlmStore.set(k, v) };
+  const free = o => { try { o && o.free && o.free(); } catch {} };
+  const txt = o => o instanceof Uint8Array ? new TextDecoder().decode(o) : typeof o === 'string' ? o : (o && o.plaintext != null ? txt(o.plaintext) : String(o));
+  const dec = (s, type, body) => txt(s.decrypt.length >= 2 ? s.decrypt(type, body) : s.decrypt({ type, body }));
+  const otk = o => { o = J(o); o = (o && o.curve25519) || o; return Object.entries(o || {})[0]; };
+  let queue = Promise.resolve();
+  const run = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+
+  async function peerIdKey(peer){
+    const r = await sb.from('device_keys').select('identity_key').eq('user_id', peer).maybeSingle();
+    if (r.error || !r.data) throw new Error('peer has no device keys');
+    return r.data.identity_key;
+  }
+  const encrypt = (peer, text) => run(async () => {
+    const mod = await window.OlmReady, uid = me.id, skey = 'sess:' + uid + ':' + peer;
+    let list = (await kv.get(skey)) || [], s, fresh = false;
+    if (list.length) s = mod.Session.fromPickle(list[0]);
+    else {
+      const r = await sb.rpc('claim_prekey_bundle', { target: peer });
+      if (r.error) throw r.error;
+      const b = r.data, k = b && (b.one_time_key || b.fallback_key);
+      if (!k) throw new Error('peer has no prekeys');
+      const acc = mod.Account.fromPickle(await kv.get('acct:' + uid));
+      try { s = acc.createOutboundSession(b.identity_key, k.key); fresh = true; } finally { free(acc); }
+    }
+    try {
+      const out = J(s.encrypt(text));
+      if (fresh) list.unshift(s.pickle()); else list[0] = s.pickle();
+      await kv.set(skey, list.slice(0, 4));
+      return { ciphertext: out.body, nonce: 'olm:' + out.type };
+    } finally { free(s); }
+  });
+  const decrypt = (peer, type, body) => run(async () => {
+    const mod = await window.OlmReady, uid = me.id, skey = 'sess:' + uid + ':' + peer;
+    const list = (await kv.get(skey)) || [];
+    for (let i = 0; i < list.length; i++){
+      const s = mod.Session.fromPickle(list[i]);
+      try {
+        const pt = dec(s, type, body);
+        list.splice(i, 1); list.unshift(s.pickle());
+        await kv.set(skey, list.slice(0, 4));
+        return pt;
+      } catch {} finally { free(s); }
+    }
+    if (type !== 0) throw new Error('no session matches');
+    const idk = await peerIdKey(peer);
+    const acc = mod.Account.fromPickle(await kv.get('acct:' + uid));
+    try {
+      const r = acc.createInboundSession(idk, body);
+      const pt = txt(r.plaintext), s = r.takeSession();
+      list.unshift(s.pickle()); free(s);
+      await kv.set(skey, list.slice(0, 4));
+      await kv.set('acct:' + uid, acc.pickle());
+      return pt;
+    } finally { free(acc); }
+  });
+  const key = body => nacl.util.encodeBase64(nacl.hash(nacl.util.decodeUTF8(body)).slice(0, 16));
+  const remember = (body, text) => kv.set('m:' + key(body), text);
+  const recall = body => kv.get('m:' + key(body));
+
+  async function selfTest(){
+    const mod = await window.OlmReady; if (!mod) return;
+    if (await kv.get('selfTestOk')) return;
+    const A = new mod.Account(), B = new mod.Account();
+    B.generateOneTimeKeys(1);
+    const idA = J(A.identityKeys()), idB = J(B.identityKeys()), k = otk(B.oneTimeKeys());
+    const sA = A.createOutboundSession(idB.curve25519, k[1]);
+    const m1 = J(sA.encrypt('hello'));
+    const r = B.createInboundSession(idA.curve25519, m1.body);
+    const p1 = txt(r.plaintext), sB = r.takeSession();
+    const m2 = J(sB.encrypt('hi back')), p2 = dec(sA, m2.type, m2.body);
+    const m3 = J(sA.encrypt('third')), p3 = dec(sB, m3.type, m3.body);
+    const sA2 = mod.Session.fromPickle(sA.pickle());
+    const m4 = J(sA2.encrypt('fourth')), p4 = dec(sB, m4.type, m4.body);
+    [A, B, sA, sB, sA2].forEach(free);
+    if (m1.type !== 0 || m2.type !== 1 || [p1, p2, p3, p4].join('|') !== 'hello|hi back|third|fourth') throw new Error('unexpected result: ' + [m1.type, m2.type, p1, p2, p3, p4].join(','));
+    await kv.set('selfTestOk', 1);
+    say('Olm self-test ✓');
+  }
+  window.OlmDM = { encrypt, decrypt, key, remember, recall, selfTest };
+  setTimeout(() => selfTest().catch(e => { console.error('Olm self-test', e); say('Olm self-test failed: ' + (e && e.message || e)); }), 3000);
+})();
+  </script>
 
   
 </body>
