@@ -21685,6 +21685,72 @@ html.vvfit.kbd body #app{padding-bottom:0}
   })();
 })();
   </script>
+  <script>
+/* Absol: Olm device keys, step 3 (publishes this phone's public keys) */
+(function(){
+  const TARGET = 50, LOW = 15;
+  const say = t => { try { window.toast && toast(t); } catch {} };
+  const J = v => typeof v === 'string' ? JSON.parse(v) : v;
+  const open = () => new Promise((res, rej) => {
+    const r = indexedDB.open('absol-olm', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const kvGet = async k => { const d = await open(); return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); };
+  const kvSet = async (k, v) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
+  window.OlmStore = { get: kvGet, set: kvSet };
+  const ok = r => { if (r && r.error) throw r.error; return r; };
+  const entries = o => { o = J(o); o = o && (o.curve25519 || o); return Object.entries(o || {}); };
+
+  async function setup(){
+    const mod = await window.OlmReady;
+    if (!mod) throw new Error('Olm not loaded');
+    const uid = me.id, key = 'acct:' + uid;
+    const saved = await kvGet(key);
+    const acc = saved ? mod.Account.fromPickle(saved) : new mod.Account();
+    try {
+      const idk = J(acc.identityKeys());
+      const row = ok(await sb.from('device_keys').select('identity_key').eq('user_id', uid).maybeSingle()).data;
+      const reset = !row || row.identity_key !== idk.curve25519;
+      let have = 0;
+      if (!reset){
+        const c = ok(await sb.from('one_time_keys').select('id', { count: 'exact', head: true }).eq('user_id', uid));
+        have = c.count || 0;
+        if (have >= LOW) return;
+      }
+      acc.generateOneTimeKeys(reset ? TARGET : TARGET - have);
+      let fb = null;
+      if (reset){ acc.generateFallbackKey(); fb = entries(acc.fallbackKey())[0] || null; }
+      const otks = entries(acc.oneTimeKeys()).map(([id, k]) => ({ user_id: uid, key_id: id, public_key: k }));
+      if (reset){
+        ok(await sb.from('one_time_keys').delete().eq('user_id', uid));
+        ok(await sb.from('device_keys').upsert({ user_id: uid, identity_key: idk.curve25519, signing_key: idk.ed25519, fallback_key: fb ? fb[1] : null, fallback_key_id: fb ? fb[0] : null, updated_at: new Date().toISOString() }));
+      }
+      ok(await sb.from('one_time_keys').insert(otks));
+      acc.markKeysAsPublished();
+      await kvSet(key, acc.pickle());
+      say('Device keys ready ✓');
+    } finally { if (acc.free) acc.free(); }
+  }
+
+  let doneFor = null, nextTry = 0;
+  setInterval(async () => {
+    try {
+      if (typeof me === 'undefined' || !me || !me.id || doneFor === me.id || Date.now() < nextTry) return;
+      doneFor = me.id;
+      try { await setup(); }
+      catch (e) { doneFor = null; nextTry = Date.now() + 30000; console.error('Olm setup', e); say('Device keys failed: ' + (e && e.message || e)); return; }
+      /* temporary: show the library's Session methods once */
+      if (!(await kvGet('apiShown')) && window.OlmInfo){
+        await kvSet('apiShown', 1);
+        alert('Olm Session: ' + window.OlmInfo.session.join(', ') + ' | static: ' + window.OlmInfo.statics.join(', '));
+      }
+    } catch {}
+  }, 2000);
+})();
+  </script>
+
   
 </body>
 </html>
