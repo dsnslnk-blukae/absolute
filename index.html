@@ -21911,7 +21911,15 @@ window.OlmReady.then(mod => {
   }, 1500);
 });
       </script>
-  
+  <script>
+/* Absol: Olm inbound-session fix (createInboundSession takes only the message) */
+window.OlmReady.then(mod => {
+  if (!mod || mod.__inbFix) return;
+  mod.__inbFix = 1;
+  const P = mod.Account.prototype, o = P.createInboundSession;
+  P.createInboundSession = function(a, b){ return o.call(this, b === undefined ? a : b); };
+});
+  </script>
   
   
 </body>
