@@ -22015,6 +22015,114 @@ try { if (localStorage.getItem('olm-dms') === null) localStorage.setItem('olm-dm
   window.OlmDM.decrypt = decrypt;
 })();
   </script>
-  
+  <script>
+/* Absol: chat history backup to Google Drive (step 6) */
+(function(){
+  const SCOPE = 'https://www.googleapis.com/auth/drive.appdata', API = 'https://www.googleapis.com';
+  const HOP = 'absol-hist-op', fname = uid => 'absol-history-' + uid + '.json';
+  const redirect = location.origin + location.pathname;
+  const H = t => ({ Authorization: 'Bearer ' + t });
+  const okr = r => { if (!r.ok) throw new Error('Google Drive error ' + r.status); return r; };
+  const say = t => { try { toast(t); } catch {} };
+  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('absol-olm', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const req = q => new Promise((res, rej) => { q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  async function allM(){
+    const d = await idb(), st = d.transaction('kv').objectStore('kv'), rng = IDBKeyRange.bound('m:', 'm:\uffff');
+    const [keys, vals] = await Promise.all([req(st.getAllKeys(rng)), req(st.getAll(rng))]);
+    const o = {}; keys.forEach((k, i) => { o[k] = vals[i]; }); return o;
+  }
+  const hkey = sk => nacl.hash(new Uint8Array([...nacl.util.decodeUTF8('absol-history-v1'), ...sk])).slice(0, 32);
+  async function seal(sk){
+    const data = await allM(), n = nacl.randomBytes(nacl.secretbox.nonceLength);
+    const ct = nacl.secretbox(nacl.util.decodeUTF8(JSON.stringify(data)), n, hkey(sk));
+    return { text: JSON.stringify({ v: 1, app: 'absol-history', n: b64(n), ct: b64(ct) }), count: Object.keys(data).length };
+  }
+  function unseal(text, sk){
+    const o = JSON.parse(text), pt = nacl.secretbox.open(unb64(o.ct), unb64(o.n), hkey(sk));
+    if (!pt) throw new Error('This chat backup does not match your key');
+    return JSON.parse(nacl.util.encodeUTF8(pt));
+  }
+  async function find(tok, name){
+    const q = encodeURIComponent("name='" + name + "' and 'appDataFolder' in parents");
+    const j = await okr(await fetch(API + '/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=' + q, { headers: H(tok) })).json();
+    return (j.files || [])[0] || null;
+  }
+  async function put(tok, name, text){
+    const ex = await find(tok, name);
+    if (ex) return okr(await fetch(API + '/upload/drive/v3/files/' + ex.id + '?uploadType=media', { method: 'PATCH', headers: { ...H(tok), 'Content-Type': 'application/json' }, body: text }));
+    const b = 'absolhist', body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name, parents: ['appDataFolder'] }) + '\r\n--' + b + '\r\nContent-Type: application/json\r\n\r\n' + text + '\r\n--' + b + '--';
+    return okr(await fetch(API + '/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { ...H(tok), 'Content-Type': 'multipart/related; boundary=' + b }, body }));
+  }
+  const token = async () => { const r = await sb.auth.getSession(); return (r.data.session && r.data.session.provider_token) || null; };
+  async function toGoogle(){
+    const { data: { user } } = await sb.auth.getUser();
+    const linked = ((user && user.identities) || []).some(i => i.provider === 'google');
+    const options = { redirectTo: redirect, scopes: SCOPE, skipBrowserRedirect: true, queryParams: { prompt: 'select_account consent' } };
+    const r = linked ? await sb.auth.signInWithOAuth({ provider: 'google', options }) : await sb.auth.linkIdentity({ provider: 'google', options });
+    if (r.error || !r.data || !r.data.url) throw (r.error || new Error('Google sign-in URL missing'));
+    location.assign(r.data.url);
+  }
+  async function backupNow(tok){
+    const { text, count } = await seal(me.sk);
+    if (!count) return say('No chats to back up yet');
+    await put(tok, fname(me.id), text);
+    localStorage.setItem('absol-hist-last:' + me.id, String(Date.now()));
+    say('Chats backed up ✓ (' + count + ' messages)');
+  }
+  async function restoreHist(tok){
+    const f = await find(tok, fname(me.id));
+    if (!f) return say('No chat backup found on Drive');
+    const text = await okr(await fetch(API + '/drive/v3/files/' + f.id + '?alt=media', { headers: H(tok) })).text();
+    const data = unseal(text, me.sk), keys = Object.keys(data).filter(k => k.indexOf('m:') === 0);
+    const d = await idb();
+    await new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); keys.forEach(k => s.put(data[k], k)); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    say('Restored ' + keys.length + ' messages. Reloading…');
+    setTimeout(() => location.reload(), 1500);
+  }
+  async function act(op){
+    try {
+      const tok = await token();
+      if (tok){
+        try { return await (op === 'backup' ? backupNow(tok) : restoreHist(tok)); }
+        catch (e){ if (!/Drive error 40[13]/.test(String(e && e.message))) throw e; }
+      }
+      localStorage.setItem(HOP, JSON.stringify({ op, t: Date.now() }));
+      say('Opening Google…');
+      await toGoogle();
+    } catch (e){ localStorage.removeItem(HOP); say((op === 'backup' ? 'Backup' : 'Restore') + ' failed: ' + (e && e.message || e)); }
+  }
+  const prev = start;
+  start = async function(){
+    let hop = null, wasRestore = false, tok = null;
+    try {
+      const raw = localStorage.getItem(HOP); hop = raw && JSON.parse(raw);
+      const o = localStorage.getItem('absol-drive-op'); wasRestore = !!(o && JSON.parse(o).op === 'restore');
+      tok = await token();
+    } catch {}
+    const out = await prev();
+    try {
+      for (let i = 0; i < 20 && !(typeof me !== 'undefined' && me); i++) await new Promise(r => setTimeout(r, 500));
+      if (hop) localStorage.removeItem(HOP);
+      if (tok && typeof me !== 'undefined' && me){
+        if (hop && Date.now() - hop.t < 600000) await (hop.op === 'backup' ? backupNow(tok) : restoreHist(tok));
+        else if (wasRestore) await restoreHist(tok);
+      }
+    } catch (e){ console.warn('[hist]', e); say('Chat backup step failed: ' + (e && e.message || e)); }
+    return out;
+  };
+  const btn = (label, fn) => el('button', { className: 'ghost', textContent: label, style: 'border:1px solid var(--accent);margin-top:8px', onclick: fn });
+  const anchor = $('backupBtn');
+  if (anchor) anchor.after(btn('Back up chats', () => act('backup')), btn('Restore chats', () => act('restore')));
+  setInterval(async () => {
+    try {
+      if (typeof me === 'undefined' || !me || !me.id) return;
+      const k = 'absol-hist-last:' + me.id, nag = 'absol-hist-nag:' + me.id, now = Date.now();
+      if (now - (+localStorage.getItem(k) || 0) < 3 * 86400000 || now - (+localStorage.getItem(nag) || 0) < 86400000) return;
+      localStorage.setItem(nag, String(now));
+      if (Object.keys(await allM()).length) say('Tip: back up your chats in Settings');
+    } catch {}
+  }, 20000);
+})();
+  </script>
 </body>
 </html>
