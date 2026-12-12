@@ -21935,6 +21935,86 @@ try { if (localStorage.getItem('olm-dms') === null) localStorage.setItem('olm-dm
   setTimeout(() => { try { window.toast && toast('Olm chats on'); } catch {} }, 1500);
 })();
 </script>
+  <script>
+/* Absol: Olm sessions v2 (step 5: start a new session when a contact's keys change) */
+(function(){
+  try {
+    if (new URLSearchParams(location.search).get('olm') === 'reset') {
+      indexedDB.deleteDatabase('absol-olm');
+      history.replaceState(null, '', location.pathname);
+    }
+  } catch {}
+  if (!window.OlmDM) return;
+  const J = v => typeof v === 'string' ? JSON.parse(v) : v;
+  const say = t => { try { window.toast && toast(t); } catch {} };
+  const kv = { get: k => OlmStore.get(k), set: (k, v) => OlmStore.set(k, v) };
+  const free = o => { try { o && o.free && o.free(); } catch {} };
+  const txt = o => o instanceof Uint8Array ? new TextDecoder().decode(o) : typeof o === 'string' ? o : (o && o.plaintext != null ? txt(o.plaintext) : String(o));
+  const dec = (s, type, body) => txt(s.decrypt.length >= 2 ? s.decrypt(type, body) : s.decrypt({ type, body }));
+  let queue = Promise.resolve();
+  const run = fn => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  const published = async peer => {
+    const r = await sb.from('device_keys').select('identity_key').eq('user_id', peer).maybeSingle();
+    return r && !r.error && r.data ? r.data.identity_key : null;
+  };
+
+  const encrypt = (peer, text) => run(async () => {
+    const mod = await window.OlmReady, uid = me.id;
+    const skey = 'sess:' + uid + ':' + peer, ikey = 'idk:' + uid + ':' + peer;
+    const cur = await published(peer);
+    if (!cur) throw new Error('peer has no device keys');
+    const list = (await kv.get(skey)) || [], known = await kv.get(ikey);
+    let s, used = cur, fresh = false;
+    if (list.length && (!known || known === cur)) s = mod.Session.fromPickle(list[0]);
+    else {
+      const r = await sb.rpc('claim_prekey_bundle', { target: peer });
+      if (r.error) throw r.error;
+      const b = r.data, k = b && (b.one_time_key || b.fallback_key);
+      if (!k) throw new Error('peer has no prekeys');
+      const acc = mod.Account.fromPickle(await kv.get('acct:' + uid));
+      try { s = acc.createOutboundSession(b.identity_key, k.key); } finally { free(acc); }
+      used = b.identity_key; fresh = true;
+      if (list.length) say('Secure session restarted ✓');
+    }
+    try {
+      const out = J(s.encrypt(text));
+      if (fresh) list.unshift(s.pickle()); else list[0] = s.pickle();
+      await kv.set(skey, list.slice(0, 6));
+      if (fresh || !known) await kv.set(ikey, used);
+      return { ciphertext: out.body, nonce: 'olm:' + out.type };
+    } finally { free(s); }
+  });
+
+  const decrypt = (peer, type, body) => run(async () => {
+    const mod = await window.OlmReady, uid = me.id, skey = 'sess:' + uid + ':' + peer;
+    const list = (await kv.get(skey)) || [];
+    for (let i = 0; i < list.length; i++){
+      const s = mod.Session.fromPickle(list[i]);
+      try {
+        const pt = dec(s, type, body);
+        list[i] = s.pickle();
+        await kv.set(skey, list.slice(0, 6));
+        return pt;
+      } catch {} finally { free(s); }
+    }
+    if (type !== 0) throw new Error('no session matches');
+    const acc = mod.Account.fromPickle(await kv.get('acct:' + uid));
+    try {
+      const r = acc.createInboundSession(body);
+      const pt = txt(r.plaintext), s = r.takeSession();
+      list.unshift(s.pickle()); free(s);
+      await kv.set(skey, list.slice(0, 6));
+      await kv.set('acct:' + uid, acc.pickle());
+      const cur = await published(peer);
+      if (cur) await kv.set('idk:' + uid + ':' + peer, cur);
+      return pt;
+    } finally { free(acc); }
+  });
+
+  window.OlmDM.encrypt = encrypt;
+  window.OlmDM.decrypt = decrypt;
+})();
+  </script>
   
 </body>
 </html>
