@@ -21652,6 +21652,17 @@ html body #convos .convo:active{transform:scale(.985)}
   html body #convos .convo{transition:none}
   html body #convos .convo:active{transform:none}}
 </style>
+  <style id="abs-dock-align">
+html body{--dg:8px;--dr:26px}
+html body #absTabs,
+html body #list.sled #slDock{
+  box-sizing:border-box;
+  bottom:calc(var(--dg) + env(safe-area-inset-bottom,0px))!important;
+  width:min(616px,calc(100vw - 32px))!important;
+  border-radius:var(--dr)!important}
+html body #list .card.card{
+  border-radius:calc(var(--dr) + var(--dg))!important}
+  </style>
   
 </body>
 </html>
