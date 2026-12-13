@@ -21663,26 +21663,24 @@ html body #list.sled #slDock{
 html body #list .card.card{
   border-radius:calc(var(--dr) + var(--dg))!important}
   </style>
-<script id="abs-tab-instant">
+<script id="abs-tap-log">
 (function(){
-  var btn=null,x=0,y=0,done=null,at=0;
-  function tab(e){return e.target.closest&&e.target.closest('#absTabs > button')}
-  addEventListener('pointerdown',function(e){
-    var b=tab(e);
-    btn=b&&!b.classList.contains('on')?b:null;
-    x=e.clientX;y=e.clientY;done=null;
-  },true);
-  addEventListener('pointercancel',function(){btn=null},true);
-  addEventListener('pointerup',function(e){
-    var b=btn;btn=null;
-    if(!b||Math.abs(e.clientX-x)>10||Math.abs(e.clientY-y)>10)return;
-    b.click();done=b;at=Date.now();
-  },true);
-  addEventListener('click',function(e){
-    if(e.isTrusted&&done&&tab(e)===done&&Date.now()-at<500){
-      e.stopImmediatePropagation();e.preventDefault();done=null;
-    }
-  },true);
+  var box=document.createElement('pre'),rows=[],t0=0,last=performance.now();
+  box.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483647;margin:0;padding:6px;font:11px monospace;background:#000;color:#0f0;pointer-events:none;white-space:pre-wrap';
+  document.body.appendChild(box);
+  function name(n){return n?n.tagName+(n.id?'#'+n.id:'')+(n.getAttribute&&n.getAttribute('aria-label')?'['+n.getAttribute('aria-label')+']':''):'?'}
+  function log(s){rows.push(Math.round(performance.now()-t0)+'ms '+s);rows=rows.slice(-14);box.textContent=rows.join('\n')}
+  ['pointerdown','pointerup','pointercancel','click'].forEach(function(n){
+    addEventListener(n,function(e){
+      if(n==='pointerdown')t0=performance.now();
+      log(n+' '+name(e.target.closest('button')||e.target));
+    },true);
+  });
+  new MutationObserver(function(list){list.forEach(function(m){
+    var b=m.target;
+    if(b.parentNode&&b.parentNode.id==='absTabs'&&b.classList.contains('on')&&!/\bon\b/.test(m.oldValue||''))log('SWITCHED '+name(b));
+  })}).observe(document.body,{subtree:true,attributes:true,attributeOldValue:true,attributeFilter:['class']});
+  (function tick(n){if(n-last>250)log('app froze '+Math.round(n-last)+'ms');last=n;requestAnimationFrame(tick)})(last);
 })();
 </script>
   
