@@ -21630,5 +21630,28 @@ html.vvfit.kbd body #app{padding-bottom:0}
   if (inp){ inp.setAttribute('autocomplete', 'off'); inp.setAttribute('enterkeyhint', 'send'); }
 })();
 </script>
+<style id="abs-design-test">
+html body #convos .convo{
+  margin:0 8px!important;padding:12px!important;gap:14px;
+  border:0!important;border-radius:var(--o-md)!important;
+  background:transparent}
+html body #convos .convo .av{
+  width:48px;height:48px;font-size:16px;
+  border-radius:var(--o-av)!important}
+html body #convos .convo .tx b{
+  font-size:16px!important;font-weight:600!important;line-height:1.4}
+html body #convos .convo .tx span{
+  font-size:14px!important;line-height:1.4}
+html body #convos .convo.unr:not(.abs-picked):not(.picked){
+  background:var(--surface2)!important;margin-block:4px!important}
+html body #convos .convo.unr::before{display:none!important}
+html body #convos .convo.unr .tx b{font-weight:800!important}
+html body #convos .convo{transition:transform .12s ease}
+html body #convos .convo:active{transform:scale(.985)}
+@media (prefers-reduced-motion:reduce){
+  html body #convos .convo{transition:none}
+  html body #convos .convo:active{transform:none}}
+</style>
+  
 </body>
 </html>
