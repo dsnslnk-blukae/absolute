@@ -21669,6 +21669,130 @@ addEventListener('click',function(e){
     e.stopPropagation=function(){};
 },true);
 </script>
+  <!-- ===== Heliophorus theme patch: new Lavender default (paste at the very end, before </body>) ===== -->
+<style id="hel-theme-tokens">
+:root{
+  --color-background:var(--bg);
+  --color-surface:var(--surface);
+  --color-surface-raised:var(--surface2);
+  --color-primary:var(--accent);
+  --color-primary-foreground:var(--accent-text);
+  --color-accent:var(--accent2);
+  --color-text-primary:var(--text);
+  --color-text-secondary:var(--muted);
+  --color-border:var(--border);
+  --color-error:var(--danger);
+}
+/* online dot: readable on the light foundation */
+:root[data-theme="default"][data-mode="light"] .i.online{color:#2E7D5B}
+</style>
+<script id="hel-theme-patch">
+(function(){
+  'use strict';
+  if (window.__helTheme) return; window.__helTheme = true;
+
+  const DK = 'absol-themedark';
+  const DG = '#d93a4e';
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const isDark = () => {
+    try { const v = localStorage.getItem(DK); if (v === '1') return true; if (v === '0') return false; } catch {}
+    return !!(mq && mq.matches);
+  };
+
+  // bg, surface, surface2, border, text, muted, accent, accent2, accent-text, mine, mine-text, theirs
+  const P = (bg, surface, surface2, border, text, muted, accent, accent2, at, mine, mt, theirs) =>
+    ({ bg, surface, surface2, border, text, muted, accent, accent2, 'accent-text': at, mine, 'mine-text': mt, theirs });
+  const mk = (n, hue, mode, v, x) => {
+    v = { ...v, danger: (x && x.danger) || DG };
+    v.partner = v.accent2; v.hi = v.accent;
+    if (x) { v['color-success'] = x.success; v['color-warning'] = x.warning; v.cobalt = x.cobalt; }
+    return { n, hue, mode, v };
+  };
+
+  // New default: Lavender (Foundation / Deep Lavender / Cobalt). accent2 = text-safe cobalt variant.
+  const LAV = {
+    light: P('#F4F1FA','#FBFAFE','#ECE7F6','#DCD3EE','#221B38','#655C7E','#6654A3','#2F5FD0','#FFFFFF','#6654A3','#FFFFFF','#FFFFFF'),
+    dark:  P('#191622','#211D2E','#2B2639','#383150','#ECE8F7','#A59DBA','#A18BE8','#6C91FF','#191622','#6B57B8','#FFFFFF','#2B2639'),
+    xl: { danger:'#C2334A', success:'#2E7D5B', warning:'#9A6700', cobalt:'#4778E8' },
+    xd: { danger:'#FF7A8A', success:'#5CCB95', warning:'#F0B94D', cobalt:'#6C91FF' }
+  };
+
+  // Other colour themes stay exactly as before
+  const OTHERS = {
+    blue: { n:'Blue', hue:214,
+      light: P('#dcecfb','#ebf4fd','#cce1f7','#bad3ee','#12385f','#5f84aa','#2b7de0','#1b63c0','#ffffff','#b9d6f7','#12385f','#ebf4fd'),
+      dark:  P('#0b1830','#112243','#19305a','#264079','#e6f0ff','#8fabd6','#4c9bff','#a9cdff','#06142e','#1f4d96','#eaf3ff','#19305a') },
+    green: { n:'Mint', hue:152,
+      light: P('#dcf2e6','#eaf8f0','#c8e9d8','#b5ddc8','#12402c','#5a8b72','#1a9c6a','#0f7e54','#ffffff','#b4e3cc','#12402c','#eaf8f0'),
+      dark:  P('#0a1f17','#10291f','#17392b','#235240','#e3f7ec','#86bda1','#34c88a','#a2ecc9','#04180f','#1b6a4b','#e9fbf2','#17392b') },
+    orange: { n:'Orange', hue:28,
+      light: P('#fde8d6','#fef3e8','#fad8ba','#f1c6a1','#4d2a0f','#a07a58','#e8620f','#bf4e08','#ffffff','#f8c9a0','#4d2a0f','#fef3e8'),
+      dark:  P('#231409','#2e1b0d','#3f2613','#5a3820','#ffeede','#cba17c','#ff8a3d','#ffc896','#2a1100','#8a4513','#fff1e4','#3f2613') },
+    rose: { n:'Rose', hue:345,
+      light: P('#fbe0ea','#fdeef3','#f8cbdc','#eeb9ce','#561430','#a8688a','#e03e75','#be2a5e','#ffffff','#f5bbd0','#561430','#fdeef3'),
+      dark:  P('#26101b','#321626','#451e34','#61304a','#ffe9f1','#d29ab4','#ff5c8f','#ffb3cc','#2e0716','#8f2a53','#ffedf4','#451e34') }
+  };
+
+  function build(){
+    const d = isDark(), m = d ? 'dark' : 'light';
+    ['default','dark','lavender','blue','green','orange','rose'].forEach(k => { try { delete THEMES[k]; } catch {} });
+    THEMES.default = mk('Lavender', 258, m, d ? LAV.dark : LAV.light, d ? LAV.xd : LAV.xl);
+    Object.keys(OTHERS).forEach(k => { THEMES[k] = mk(OTHERS[k].n, OTHERS[k].hue, m, OTHERS[k][m]); });
+    // hidden alias so old code that falls back to THEMES.lavender can't crash; not listed in the picker
+    Object.defineProperty(THEMES, 'lavender', { get(){ return THEMES.default; }, enumerable:false, configurable:true });
+  }
+
+  // migrate stored choices: old Lavender / Dark / unknown -> new default
+  try {
+    ['absol-theme','absol-theme-keep'].forEach(s => {
+      const v = localStorage.getItem(s);
+      if (v === 'lavender' || v === 'dark') localStorage.setItem(s, 'default');
+    });
+  } catch {}
+
+  build();
+
+  const _apply = applyTheme;
+  applyTheme = function(k){
+    if (!k || k === 'lavender' || k === 'dark' || !THEMES[k]) k = 'default';
+    return _apply.call(this, k);
+  };
+
+  const _lp = loadPrefs;
+  loadPrefs = async function(){
+    const r = await _lp.apply(this, arguments);
+    try {
+      if (prefs.theme === 'lavender' || prefs.theme === 'dark'){ prefs.theme = 'default'; savePrefs({ theme: 'default' }); }
+    } catch {}
+    return r;
+  };
+  try { if (typeof prefs !== 'undefined' && (prefs.theme === 'lavender' || prefs.theme === 'dark')) prefs.theme = 'default'; } catch {}
+
+  function setDark(v){
+    try { localStorage.setItem(DK, v ? '1' : '0'); } catch {}
+    build();
+    applyTheme(localStorage.getItem('absol-theme') || 'default');
+  }
+
+  VIEWS.theme = function(b){
+    const cur = localStorage.getItem('absol-theme') || 'default';
+    b.append(
+      scard(srow('Dark mode', pill(isDark(), v => { setDark(v); rerender(); }))),
+      el('p', { className: 'hint', textContent: 'Switches the current colour theme between its light and dark version.' }),
+      scard(...Object.entries(THEMES).map(([k, t]) => srow(t.n,
+        el('span', { className: 'dots' }, ...[t.v.bg, t.v.accent, t.v.accent2].map(c => el('i', { style: 'background:' + c })), cur === k ? ' {{check}}' : ''),
+        () => { applyTheme(k); savePrefs({ theme: k }); rerender(); }))));
+  };
+
+  // follow the phone's light/dark setting until the user picks a mode themselves
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => {
+    try { if (localStorage.getItem(DK) == null){ build(); applyTheme(localStorage.getItem('absol-theme') || 'default'); } } catch {}
+  });
+
+  applyTheme(localStorage.getItem('absol-theme') || 'default');
+})();
+</script>
+
   
 </body>
 </html>
