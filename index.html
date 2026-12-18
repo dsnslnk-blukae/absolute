@@ -21792,19 +21792,21 @@ addEventListener('click',function(e){
   applyTheme(localStorage.getItem('absol-theme') || 'default');
 })();
 </script>
-  <!-- ===== Swipe fix: release the touch-swallow right after the panel closes (paste at the very end, before </body>) ===== -->
-<script id="hel-swipe-fix">
+  <!-- ===== Swipe fix v2 (REPLACES the first swipe-fix block: delete that one, paste this at the very end, before </body>) ===== -->
+<script id="hel-swipe-fix2">
 (function(){
   'use strict';
-  if (window.__helSwipeFix) return; window.__helSwipeFix = true;
+  if (window.__helSwipeFix2) return; window.__helSwipeFix2 = true;
 
-  const isOpen = () => { const g = document.querySelector('#absTabs .ad-grid'); return !!g && g.style.visibility === 'visible'; };
+  const grid = () => document.querySelector('#absTabs .ad-grid');
+  const visible = () => { const g = grid(); return !!g && g.style.visibility === 'visible'; };
+  // fully open = visible AND accepting taps (the panel sets pointer-events:auto only at the very end of opening)
+  const stable = () => { const g = grid(); return !!g && g.style.visibility === 'visible' && g.style.pointerEvents === 'auto'; };
   const outside = t => { const n = document.getElementById('absTabs'); return !(n && t && n.contains(t)); };
 
-  let watching = false, done = 0, probe = null;
+  let closeGesture = false, cgT = 0, masked = null, done = 0, probe = null;
 
-  // The old guard keeps swallowing every outside touch for ~1.2 s and only resets on a click,
-  // but the tap that closes the panel never produces one. Send it the click it is waiting for.
+  // The old guard waits for a click to stand down, but the tap that closes the panel never makes one.
   function release(){
     if (!probe){
       probe = document.createElement('i'); probe.id = 'hel-swipe-probe'; probe.hidden = true;
@@ -21813,15 +21815,29 @@ addEventListener('click',function(e){
     try { probe.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {}
   }
 
-  const O = { capture: true, passive: true };
-  ['pointerdown', 'touchstart', 'mousedown'].forEach(n => window.addEventListener(n, e => {
-    if (isOpen() && outside(e.target)) watching = true;
-  }, O));
+  // 1) runs BEFORE the old guard
+  function before(e){
+    masked = null;
+    if (!outside(e.target)) return;
+    const now = Date.now();
+    if (closeGesture && now - cgT < 1500) return;       // pointerdown -> touchstart -> mousedown of the same tap
+    closeGesture = false;
+    if (stable()){ closeGesture = true; cgT = now; return; }   // the tap that closes the panel: old guard swallows it, as intended
+    if (visible()){ masked = grid(); masked.style.visibility = 'hidden'; }  // panel still animating shut: hide it from the old guard for this one event
+  }
+  // 2) runs AFTER the old guard (registered last on document)
+  function after(){ if (masked){ masked.style.visibility = 'visible'; masked = null; } }
+
+  const DOWN = ['pointerdown', 'touchstart', 'mousedown'];
+  DOWN.forEach(n => {
+    window.addEventListener(n, before, { capture: true, passive: true });
+    document.addEventListener(n, after, { capture: true, passive: true });
+  });
   ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(n => window.addEventListener(n, () => {
-    if (!watching) return;
+    if (!closeGesture) return;
     clearTimeout(done);
-    done = setTimeout(() => { watching = false; release(); }, 60);   // after the last up event, before the next swipe
-  }, O));
+    done = setTimeout(() => { closeGesture = false; release(); }, 20);
+  }, { capture: true, passive: true }));
 })();
 </script>
 
