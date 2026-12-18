@@ -21840,6 +21840,23 @@ addEventListener('click',function(e){
   }, { capture: true, passive: true }));
 })();
 </script>
+  <script id="abs-notes-typing-fix">
+(function(){
+  function inEd(t){
+    var n = t && (t.nodeType === 1 ? t : t.parentElement);
+    return !!(n && n.closest && n.closest('#neB, #absNoteEd [contenteditable="true"]'));
+  }
+  /* run in the capture phase on window, before the app's blocker on document */
+  ['selectstart','contextmenu'].forEach(function(ev){
+    window.addEventListener(ev, function(e){
+      if (inEd(e.target)) e.stopImmediatePropagation();
+    }, true);
+  });
+})();
+</script>
+<style>
+html body #neB{-webkit-user-select:text;user-select:text;-webkit-user-modify:read-write;caret-color:var(--accent)}
+</style>
 
 
   
