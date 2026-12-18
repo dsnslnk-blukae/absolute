@@ -21792,6 +21792,39 @@ addEventListener('click',function(e){
   applyTheme(localStorage.getItem('absol-theme') || 'default');
 })();
 </script>
+  <!-- ===== Swipe fix: release the touch-swallow right after the panel closes (paste at the very end, before </body>) ===== -->
+<script id="hel-swipe-fix">
+(function(){
+  'use strict';
+  if (window.__helSwipeFix) return; window.__helSwipeFix = true;
+
+  const isOpen = () => { const g = document.querySelector('#absTabs .ad-grid'); return !!g && g.style.visibility === 'visible'; };
+  const outside = t => { const n = document.getElementById('absTabs'); return !(n && t && n.contains(t)); };
+
+  let watching = false, done = 0, probe = null;
+
+  // The old guard keeps swallowing every outside touch for ~1.2 s and only resets on a click,
+  // but the tap that closes the panel never produces one. Send it the click it is waiting for.
+  function release(){
+    if (!probe){
+      probe = document.createElement('i'); probe.id = 'hel-swipe-probe'; probe.hidden = true;
+      (document.body || document.documentElement).appendChild(probe);
+    }
+    try { probe.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); } catch (e) {}
+  }
+
+  const O = { capture: true, passive: true };
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(n => window.addEventListener(n, e => {
+    if (isOpen() && outside(e.target)) watching = true;
+  }, O));
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(n => window.addEventListener(n, () => {
+    if (!watching) return;
+    clearTimeout(done);
+    done = setTimeout(() => { watching = false; release(); }, 60);   // after the last up event, before the next swipe
+  }, O));
+})();
+</script>
+
 
   
 </body>
